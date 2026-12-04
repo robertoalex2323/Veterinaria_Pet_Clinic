@@ -184,8 +184,9 @@ document.addEventListener('DOMContentLoaded', function () {
         } else if (m === 'Transferencia' && (!$('comprobante').files || $('comprobante').files.length === 0)) {
             error = ['Falta el voucher', 'Adjunte el voucher de la transferencia.'];
         } else if (m === 'Yape/Plin') {
-            const op = ($('numeroComprobanteYapeVisible').value || '').trim();
-            $('numeroComprobanteYape').value = op;
+            const yape = $('numeroComprobanteYape');
+            const op = (yape.value || '').trim();
+            yape.value = op;
             if (!op) error = ['Falta el N° de operación', 'Ingrese el número de operación de Yape/Plin.'];
         } else if (m === 'Efectivo') {
             const recibido = parseFloat($('montoRecibido').value) || 0;

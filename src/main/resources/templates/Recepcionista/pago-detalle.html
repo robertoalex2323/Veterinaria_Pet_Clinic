@@ -78,6 +78,12 @@
                                 <b th:text="${pago.fechaPago != null ? #temporals.format(pago.fechaPago, 'dd/MM/yyyy HH:mm') : '-'}">01/01/2026</b>
                                 <span>Método de pago</span>
                                 <b th:text="${pago.metodoPago}">Efectivo</b>
+                                <span th:if="${pago.referenciaOperacion != null}">N° de operación</span>
+                                <b th:if="${pago.referenciaOperacion != null}" th:text="${pago.referenciaOperacion}">123456789</b>
+                                <span th:if="${pago.tarjetaUltimos4 != null}">Tarjeta</span>
+                                <b th:if="${pago.tarjetaUltimos4 != null}" th:text="|${pago.tarjetaMarca} •••• ${pago.tarjetaUltimos4}|">Visa •••• 1234</b>
+                                <span th:if="${pago.voucherArchivo != null}">Voucher</span>
+                                <b th:if="${pago.voucherArchivo != null}"><a th:href="@{/recepcionista/pagos/{id}/voucher(id=${pago.id})}" target="_blank">Ver voucher</a></b>
                                 <span th:if="${pago.cita != null}">Cita de referencia</span>
                                 <b th:if="${pago.cita != null}" th:text="|#${pago.cita.id}|">#1</b>
                                 <span>Atendido por</span>

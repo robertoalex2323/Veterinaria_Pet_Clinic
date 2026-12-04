@@ -191,8 +191,7 @@
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     </div>
 
-                    <form id="pagoForm" th:action="@{/recepcionista/pagos/guardar}" method="post" novalidate>
-                        <input type="hidden" name="numeroComprobanteYape" id="numeroComprobanteYape" value="">
+                    <form id="pagoForm" th:action="@{/recepcionista/pagos/guardar}" method="post" enctype="multipart/form-data" novalidate>
                         <div class="modal-body p-0">
                             <div class="row g-0">
                                 <!-- Columna izquierda: datos -->
@@ -290,10 +289,10 @@
                                         <label class="form-label small fw-semibold">Número de tarjeta <span class="text-danger">*</span></label>
                                         <div class="input-group">
                                             <span class="input-group-text" id="cardIcon"><i class="fas fa-credit-card"></i></span>
-                                            <input type="text" id="numeroTarjeta" class="form-control" placeholder="0000 0000 0000 0000"
+                                            <input type="text" name="numeroTarjeta" id="numeroTarjeta" class="form-control" placeholder="0000 0000 0000 0000"
                                                 maxlength="19" inputmode="numeric" autocomplete="off">
                                         </div>
-                                        <div class="form-text">Solo se valida el formato; el número no se guarda. Visa, Mastercard y Amex se detectan automáticamente.</div>
+                                        <div class="form-text">Solo se guardan la marca y los últimos 4 dígitos. Visa, Mastercard y Amex se detectan automáticamente.</div>
                                     </div>
 
                                     <div id="yapeFields" class="payment-method-fields d-none">
@@ -304,7 +303,7 @@
                                             <div class="flex-grow-1">
                                                 <p class="small text-muted mb-2">El cliente escanea el QR y paga. Luego ingrese el número de operación.</p>
                                                 <label class="form-label small fw-semibold">N° de operación <span class="text-danger">*</span></label>
-                                                <input type="text" id="numeroComprobanteYapeVisible" class="form-control"
+                                                <input type="text" name="numeroComprobanteYape" id="numeroComprobanteYape" class="form-control"
                                                     placeholder="Ej. 123456789" maxlength="30">
                                             </div>
                                         </div>
@@ -312,7 +311,7 @@
 
                                     <div id="transferenciaFields" class="payment-method-fields d-none">
                                         <label class="form-label small fw-semibold">Voucher de transferencia <span class="text-danger">*</span></label>
-                                        <input type="file" id="comprobante" class="form-control" accept="image/*,application/pdf">
+                                        <input type="file" name="voucherTransferencia" id="comprobante" class="form-control" accept="image/jpeg,image/png,image/webp,application/pdf">
                                         <div class="form-text">Adjunte la captura o PDF como respaldo de la operación.</div>
                                     </div>
                                 </div>

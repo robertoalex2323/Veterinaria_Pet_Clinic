@@ -219,7 +219,7 @@
                                         <span class="badge bg-info" th:text="${pago.metodoPago}">-</span>
                                     </td>
                                     <td>
-                                        <span class="badge" th:classappend="${pago.estado == 'COMPLETADO'} ? 'bg-success' : 'bg-warning'" th:text="${pago.estado}">-</span>
+                                        <span class="badge" th:classappend="${pago.estado == 'PAGADO'} ? 'bg-success' : 'bg-warning'" th:text="${pago.estado}">-</span>
                                     </td>
                                     <td>
                                         <a th:href="@{/recepcionista/pagos/ver/{id}(id=${pago.id})}" class="btn btn-sm btn-light">

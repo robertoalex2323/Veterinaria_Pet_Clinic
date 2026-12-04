@@ -17,7 +17,6 @@
     <link rel="stylesheet" th:if="${currentPage == 'horarios'}" th:href="@{/Css/horarios.css}">
     <link rel="stylesheet" th:if="${currentPage == 'pagos'}" th:href="@{/Css/pagos.css}">
     <link rel="stylesheet" th:if="${currentPage == 'perfil'}" th:href="@{/Css/perfil.css}">
-    <link rel="stylesheet" th:if="${currentPage == 'diagnostico'}" th:href="@{/Css/diagnostico.css}">
 </head>
 
 <body>
@@ -101,8 +100,7 @@
             <div class="sidebar-user">
                 <div class="user-name" style="font-size: 0.9em; word-wrap: break-word; white-space: normal;">
                     <i class="fas fa-user-circle"></i>
-                    <!-- Mostrar el nombre del usuario real si desea -->
-                    <span>Roberto Anton</span>
+                    <span th:text="${nombreUsuarioCompleto ?: nombreUsuario}">Usuario</span>
                 </div>
                 <div class="user-role text-muted" style="font-size: 0.8em;">Recepcionista</div>
                 <a href="/logout" class="logout-link mt-2">
@@ -153,7 +151,7 @@
                         <div class="dropdown">
                             <button class="dropdown-toggle" data-bs-toggle="dropdown">
                                 <i class="fas fa-user-circle"></i>
-                                <span>Roberto Anton</span>
+                                <span th:text="${nombreUsuarioCompleto ?: nombreUsuario}">Usuario</span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end">
                                 <li><a class="dropdown-item" href="/recepcionista/perfil"><i class="fas fa-user"></i> Mi

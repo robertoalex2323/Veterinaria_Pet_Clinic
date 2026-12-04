@@ -54,7 +54,7 @@
                             </div>
                         </div>
 
-                        <form id="pagoForm" th:action="@{/recepcionista/pagos/guardar}" method="post">
+                        <form id="pagoForm" th:action="@{/recepcionista/pagos/guardar}" method="post" enctype="multipart/form-data">
 
                             <!-- Monto Principal -->
                             <div class="receipt-container mb-4">
@@ -100,9 +100,6 @@
                                             <option value="Yape/Plin">📱 Yape / Plin</option>
                                             <option value="Transferencia">🏦 Transferencia Bancaria</option>
                                         </select>
-
-                                        <!-- Hidden requerido por backend para Yape/Plin -->
-                                        <input type="hidden" name="numeroComprobanteYape" id="numeroComprobanteYape" value="">
                                     </div>
                                 </div>
 
@@ -125,14 +122,14 @@
                                     <label class="form-label fw-bold text-dark">Número de Tarjeta <span class="text-danger">*</span></label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light" id="cardIcon"><i class="fas fa-credit-card"></i></span>
-                                        <input type="text" id="numeroTarjeta" class="form-control" placeholder="0000 0000 0000 0000" maxlength="19">
+                                        <input type="text" name="numeroTarjeta" id="numeroTarjeta" class="form-control" placeholder="0000 0000 0000 0000" maxlength="19" inputmode="numeric" autocomplete="off">
                                     </div>
                                     <div class="form-text">Visa, Mastercard, Amex, etc. detectado automáticamente.</div>
                                 </div>
 
                                 <div id="transferenciaFields" class="payment-method-fields d-none">
                                     <label class="form-label fw-bold text-dark">Voucher de Transferencia <span class="text-danger">*</span></label>
-                                    <input type="file" id="comprobante" class="form-control" accept="image/*">
+                                    <input type="file" name="voucherTransferencia" id="comprobante" class="form-control" accept="image/jpeg,image/png,image/webp,application/pdf">
                                 </div>
 
                                 <div id="yapeFields" class="payment-method-fields d-none text-center">
@@ -145,7 +142,7 @@
 
                                     <div class="mb-2">
                                         <label class="form-label fw-bold text-dark">Número de operación / comprobante Yape/Plin <span class="text-danger">*</span></label>
-                                        <input type="text" id="numeroComprobanteYapeVisible" class="form-control" placeholder="Ej. 123456789" maxlength="30">
+                                        <input type="text" name="numeroComprobanteYape" id="numeroComprobanteYape" class="form-control" placeholder="Ej. 123456789" maxlength="30">
                                     </div>
                                 </div>
                             </div>

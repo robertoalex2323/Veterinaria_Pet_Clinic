@@ -29,7 +29,22 @@ public class Pago {
     
     private String comprobante;
     private String observaciones;
-    
+
+    // N° de operación de Yape/Plin
+    @Column(name = "referencia_operacion", length = 30)
+    private String referenciaOperacion;
+
+    // Tarjeta: solo se guardan marca y últimos 4 dígitos (nunca el número completo)
+    @Column(name = "tarjeta_marca", length = 20)
+    private String tarjetaMarca;
+
+    @Column(name = "tarjeta_ultimos4", length = 4)
+    private String tarjetaUltimos4;
+
+    // Transferencia: nombre del archivo del voucher guardado en disco
+    @Column(name = "voucher_archivo")
+    private String voucherArchivo;
+
     @OneToOne
     @JoinColumn(name = "cita_id")
     private Cita cita;
@@ -65,6 +80,18 @@ public class Pago {
     public String getObservaciones() { return observaciones; }
     public void setObservaciones(String observaciones) { this.observaciones = observaciones; }
     
+    public String getReferenciaOperacion() { return referenciaOperacion; }
+    public void setReferenciaOperacion(String referenciaOperacion) { this.referenciaOperacion = referenciaOperacion; }
+
+    public String getTarjetaMarca() { return tarjetaMarca; }
+    public void setTarjetaMarca(String tarjetaMarca) { this.tarjetaMarca = tarjetaMarca; }
+
+    public String getTarjetaUltimos4() { return tarjetaUltimos4; }
+    public void setTarjetaUltimos4(String tarjetaUltimos4) { this.tarjetaUltimos4 = tarjetaUltimos4; }
+
+    public String getVoucherArchivo() { return voucherArchivo; }
+    public void setVoucherArchivo(String voucherArchivo) { this.voucherArchivo = voucherArchivo; }
+
     public Cita getCita() { return cita; }
     public void setCita(Cita cita) { this.cita = cita; }
     

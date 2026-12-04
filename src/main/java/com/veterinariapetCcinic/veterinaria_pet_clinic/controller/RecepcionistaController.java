@@ -1,5 +1,13 @@
 package com.veterinariapetCcinic.veterinaria_pet_clinic.controller;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.Set;
+import java.util.UUID;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -12,7 +20,13 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
@@ -787,6 +801,8 @@ public class RecepcionistaController {
             @RequestParam String metodoPago,
             @RequestParam(required = false) Long citaId,
             @RequestParam(required = false) String numeroComprobanteYape,
+            @RequestParam(required = false) String numeroTarjeta,
+            @RequestParam(required = false) MultipartFile voucherTransferencia,
             RedirectAttributes redirectAttributes) {
 
         try {
@@ -811,6 +827,20 @@ public class RecepcionistaController {
                 }
             }
 
+            // Validación para Tarjeta (solo se conservan marca y últimos 4 dígitos)
+            String digitosTarjeta = numeroTarjeta != null ? numeroTarjeta.replaceAll("\\D", "") : "";
+            if ("Tarjeta".equals(metodoPago) && (digitosTarjeta.length() < 13 || digitosTarjeta.length() > 19)) {
+                redirectAttributes.addFlashAttribute("error", "Ingrese un número de tarjeta válido.");
+                return "redirect:/recepcionista/pagos";
+            }
+
+            // Validación para Transferencia
+            if ("Transferencia".equals(metodoPago)
+                    && (voucherTransferencia == null || voucherTransferencia.isEmpty())) {
+                redirectAttributes.addFlashAttribute("error", "Adjunte el voucher de la transferencia.");
+                return "redirect:/recepcionista/pagos";
+            }
+
             Cliente cliente = clienteService.buscarPorId(clienteId);
 
             Pago pago = new Pago();
@@ -818,6 +848,16 @@ public class RecepcionistaController {
             pago.setMonto(monto);
             pago.setMetodoPago(metodoPago);
             pago.setEstado("PAGADO");
+
+            switch (metodoPago) {
+                case "Yape/Plin" -> pago.setReferenciaOperacion(numeroComprobanteYape.trim());
+                case "Tarjeta" -> {
+                    pago.setTarjetaMarca(detectarMarcaTarjeta(digitosTarjeta));
+                    pago.setTarjetaUltimos4(digitosTarjeta.substring(digitosTarjeta.length() - 4));
+                }
+                case "Transferencia" -> pago.setVoucherArchivo(guardarVoucherTransferencia(voucherTransferencia));
+                default -> { }
+            }
 
             // Generar número de comprobante (año dinámico)
             String prefijo = "PET" + Year.now().getValue() + "-";
@@ -917,6 +957,66 @@ public class RecepcionistaController {
 
             return "redirect:/recepcionista/pagos";
         }
+    }
+
+    private static final Path CARPETA_VOUCHERS = Paths.get("uploads", "vouchers-pago").toAbsolutePath().normalize();
+    private static final Set<String> EXTENSIONES_VOUCHER = Set.of("jpg", "jpeg", "png", "webp", "pdf");
+    private static final long TAMANO_MAXIMO_VOUCHER = 5L * 1024 * 1024; // 5 MB
+
+    private static String detectarMarcaTarjeta(String digitos) {
+        if (digitos.startsWith("4")) return "Visa";
+        if (digitos.startsWith("34") || digitos.startsWith("37")) return "Amex";
+        int d2 = Integer.parseInt(digitos.substring(0, 2));
+        if (d2 >= 51 && d2 <= 55) return "Mastercard";
+        return "Otra";
+    }
+
+    // Los vouchers se guardan fuera de /static para que no sean públicos
+    private String guardarVoucherTransferencia(MultipartFile archivo) throws IOException {
+        if (archivo.getSize() > TAMANO_MAXIMO_VOUCHER) {
+            throw new IllegalArgumentException("El voucher supera el tamaño máximo permitido (5 MB).");
+        }
+        String nombreOriginal = archivo.getOriginalFilename();
+        String extension = nombreOriginal != null && nombreOriginal.contains(".")
+                ? nombreOriginal.substring(nombreOriginal.lastIndexOf('.') + 1).toLowerCase()
+                : "";
+        if (!EXTENSIONES_VOUCHER.contains(extension)) {
+            throw new IllegalArgumentException("Formato de voucher no permitido. Use JPG, PNG, WEBP o PDF.");
+        }
+        Files.createDirectories(CARPETA_VOUCHERS);
+        String nombreArchivo = UUID.randomUUID() + "." + extension;
+        Path destino = CARPETA_VOUCHERS.resolve(nombreArchivo).normalize();
+        if (!destino.startsWith(CARPETA_VOUCHERS)) {
+            throw new IllegalArgumentException("Nombre de archivo inválido.");
+        }
+        try (InputStream in = archivo.getInputStream()) {
+            Files.copy(in, destino, StandardCopyOption.REPLACE_EXISTING);
+        }
+        return nombreArchivo;
+    }
+
+    @GetMapping("/pagos/{id}/voucher")
+    public ResponseEntity<Resource> verVoucher(@PathVariable Long id) {
+        Pago pago;
+        try {
+            pago = pagoService.buscarPorId(id);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+        if (pago.getVoucherArchivo() == null) {
+            return ResponseEntity.notFound().build();
+        }
+        Path ruta = CARPETA_VOUCHERS.resolve(pago.getVoucherArchivo()).normalize();
+        if (!ruta.startsWith(CARPETA_VOUCHERS) || !Files.exists(ruta)) {
+            return ResponseEntity.notFound().build();
+        }
+        MediaType tipo = ruta.toString().endsWith(".pdf")
+                ? MediaType.APPLICATION_PDF
+                : MediaTypeFactory.getMediaType(ruta.getFileName().toString()).orElse(MediaType.APPLICATION_OCTET_STREAM);
+        return ResponseEntity.ok()
+                .contentType(tipo)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"voucher_pago_" + id + "\"")
+                .body(new FileSystemResource(ruta));
     }
 
     @GetMapping("/pagos/ver/{id}")
