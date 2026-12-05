@@ -53,7 +53,7 @@ const VET_CLINICAL_SETTINGS_STORAGE_KEY = "vetClinicalSettings";
         "Configuracion": "Settings", "Preferencias Clinicas": "Clinical Preferences", "Unidad de peso": "Weight unit",
         "Temperatura": "Temperature", "Prioridad por defecto": "Default priority", "Idioma": "Language",
         "Idioma del sistema": "System language", "Region": "Region", "Kilogramos": "Kilograms", "Libras": "Pounds",
-        "Media": "Medium", "Alta": "High", "Baja": "Low", "Historial Clinico": "Clinical History",
+        "Media": "Medium", "Alta": "High", "Baja": "Low", "Historial Clinico": "Clinical History", "Historial Clínico": "Clinical History", "Panel Veterinario": "Veterinary Dashboard",
         "Reportes Clinicos": "Clinical Reports", "Peso": "Weight", "Signos Vitales Actuales": "Current Vital Signs",
         "Consultas Anteriores": "Previous Consultations", "Editar": "Edit", "Guardar signos": "Save vital signs",
         "Cancelar": "Cancel", "Seleccionar Paciente": "Select Patient", "Vista Previa": "Preview",
@@ -175,9 +175,20 @@ function seleccionarPaciente(item) {
     const data = item.dataset;
     document.getElementById("pacienteSeleccionadoTitulo").textContent = data.nombre || "-";
 
+    // La nota rápida se guarda para el paciente seleccionado
+    const notaMascota = document.getElementById("notaRapidaMascotaId");
+    const notaNombre = document.getElementById("notaRapidaPaciente");
+    if (notaMascota) notaMascota.value = data.id || "";
+    if (notaNombre) notaNombre.textContent = data.nombre || "sin paciente";
+
     const btnHistorial = document.getElementById("btnHistorialPaciente");
     if (btnHistorial) {
         btnHistorial.href = data.historialUrl || "/veterinaria/historial";
+    }
+
+    const btnSolicitud = document.getElementById("btnSolicitudPaciente");
+    if (btnSolicitud) {
+        btnSolicitud.href = data.id ? `/veterinaria/solicitudes?mascotaId=${encodeURIComponent(data.id)}` : "/veterinaria/solicitudes";
     }
 
     const inputMascota = document.getElementById("mascotaSolicitudId");
@@ -199,87 +210,56 @@ function mostrarFichaPaciente(p) {
 
     const iconClass = iconoPorEspecie(p.especie);
     const tieneTriaje = Boolean(p.temperatura || p.fc || p.fr || p.fechaTriaje || p.observaciones);
-    const motivoCita = p.citaMotivo ? `
-        <div class="triage-note">
-            <label>Motivo de cita</label>
-            <p>${escapeHtml(p.citaMotivo)}</p>
-        </div>
-    ` : "";
-    const observaciones = p.observaciones ? `
-        <div class="triage-note">
-            <label>Observaciones</label>
-            <p>${escapeHtml(p.observaciones)}</p>
-        </div>
-    ` : "";
+    const subtitulo = [p.especie, p.raza, p.edad && p.edad !== "No registrada" ? p.edad : ""]
+        .filter(Boolean).map(escapeHtml).join(" · ");
+    const valor = (texto, vacio) => texto && !/^(no registrad[oa]|sin dueño)$/i.test(texto)
+        ? `<dd>${escapeHtml(texto)}</dd>`
+        : `<dd class="muted">${escapeHtml(texto || vacio)}</dd>`;
+    const nota = (titulo, texto) => texto ? `
+        <div class="vx-note"><label>${titulo}</label><p>${escapeHtml(texto)}</p></div>` : "";
 
     ficha.innerHTML = `
-        <div class="profile-head">
-            <div class="avatar"><i class="${iconClass}"></i></div>
-            <div class="profile-meta">
+        <div class="vx-ficha-head">
+            <div class="vx-avatar lg">
+                ${p.foto ? `<img src="${escapeHtml(p.foto)}" alt="Foto de ${escapeHtml(p.nombre || "paciente")}" onerror="this.remove()">` : ""}
+                <i class="${iconClass}"></i>
+            </div>
+            <div class="vx-ficha-id">
                 <h3>${escapeHtml(p.nombre || "Paciente")}</h3>
-                <span>${escapeHtml(p.especie || "Especie no registrada")}</span>
+                <p>${subtitulo || "Especie no registrada"}</p>
             </div>
+            <span class="vx-badge info">${escapeHtml(p.estado || "Registrado")}</span>
         </div>
 
-        <div class="profile-grid">
-            <div class="profile-box">
-                <label>Edad</label>
-                <strong>${escapeHtml(p.edad || "No registrada")}</strong>
-            </div>
-            <div class="profile-box">
-                <label>Peso</label>
-                <strong>${escapeHtml(formatWeightFromText(p.peso) || "No registrado")}</strong>
-            </div>
-            <div class="profile-box">
-                <label>Dueño</label>
-                <strong>${escapeHtml(p.dueno || "Sin dueño")}</strong>
-            </div>
-            <div class="profile-box">
-                <label>Raza</label>
-                <strong>${escapeHtml(p.raza || "No registrada")}</strong>
-            </div>
-            <div class="profile-box">
-                <label>Color</label>
-                <strong>${escapeHtml(p.color || "No registrado")}</strong>
-            </div>
-            <div class="profile-box">
-                <label>Estado</label>
-                <strong>${escapeHtml(p.estado || "Registrado")}</strong>
-            </div>
-        </div>
+        <div class="vx-section-label" style="margin-top:16px">Datos generales</div>
+        <dl class="vx-kv">
+            <div><dt>Edad</dt>${valor(p.edad, "No registrada")}</div>
+            <div><dt>Peso</dt>${valor(formatWeightFromText(p.peso), "No registrado")}</div>
+            <div><dt>Color</dt>${valor(p.color, "No registrado")}</div>
+            <div><dt>Dueño</dt>${valor(p.dueno, "Sin dueño")}</div>
+            <div><dt>Teléfono</dt>${valor(p.telefono, "No registrado")}</div>
+            <div><dt>Prioridad</dt>${valor(p.prioridadTexto, "-")}</div>
+        </dl>
 
+        <div class="vx-section-label">Triaje</div>
         ${tieneTriaje ? `
-            <div class="triage-summary">
-                <div class="triage-title">
-                    <i class="fas fa-stethoscope"></i>
-                    <span>Informacion del triaje</span>
-                </div>
-                <div class="profile-grid">
-                    <div class="profile-box">
-                        <label>Temperatura</label>
-                        <strong>${escapeHtml(formatTemperatureFromText(p.temperatura) || "-")}</strong>
-                    </div>
-                    <div class="profile-box">
-                        <label>FC</label>
-                        <strong>${escapeHtml(p.fc || "-")}</strong>
-                    </div>
-                    <div class="profile-box">
-                        <label>FR</label>
-                        <strong>${escapeHtml(p.fr || "-")}</strong>
-                    </div>
-                </div>
-                <div class="triage-meta">${escapeHtml(p.fechaTriaje ? "Registrado: " + p.fechaTriaje : "Triaje registrado")}</div>
-                ${motivoCita}
-                ${observaciones}
+            <div class="vx-vitals">
+                <div class="vx-vital"><span><i class="fas fa-temperature-half"></i> Temperatura</span><strong>${escapeHtml(formatTemperatureFromText(p.temperatura) || "-")}</strong></div>
+                <div class="vx-vital"><span><i class="fas fa-heart-pulse"></i> Frec. cardiaca</span><strong>${escapeHtml(p.fc || "-")}</strong></div>
+                <div class="vx-vital"><span><i class="fas fa-lungs"></i> Frec. respiratoria</span><strong>${escapeHtml(p.fr || "-")}</strong></div>
             </div>
+            ${p.fechaTriaje ? `<div class="vx-meta"><i class="far fa-clock"></i> Registrado el ${escapeHtml(p.fechaTriaje)}</div>` : ""}
+            ${nota("Motivo de la cita", p.citaMotivo)}
+            ${nota("Observaciones", p.observaciones)}
         ` : `
-            <div class="triage-summary triage-empty">
-                <div class="triage-title">
-                    <i class="fas fa-clock"></i>
-                    <span>Sin triaje registrado</span>
+            <div class="vx-callout">
+                <i class="fas fa-clock"></i>
+                <div>
+                    <strong>Pendiente de triaje</strong>
+                    <p>Los signos vitales aparecerán aquí cuando se registre el triaje desde Pacientes.</p>
                 </div>
-                <p>Esta mascota ya fue registrada desde recepcion. La informacion de triaje aparecera aqui cuando se inicie desde Pacientes.</p>
             </div>
+            ${nota("Motivo de la cita", p.citaMotivo)}
         `}
     `;
 }

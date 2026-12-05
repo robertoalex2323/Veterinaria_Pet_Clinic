@@ -35,6 +35,17 @@
                     </div>
 
                     <form id="iaDiagnosticoForm" class="diagnostic-form">
+                        <label class="full">
+                            <span>Paciente registrado (opcional)</span>
+                            <select id="mascotaRegistrada">
+                                <option value="">Sin paciente / caso de consulta rápida</option>
+                                <option th:each="m : ${mascotas}"
+                                        th:value="${m.id}"
+                                        th:attr="data-especie=${m.especie},data-edad=${m.edad}"
+                                        th:text="|${m.nombre} (${m.especie}${m.cliente != null ? ' · ' + m.cliente.nombre : ''})|">Max (Perro)</option>
+                            </select>
+                        </label>
+
                         <label>
                             <span>Especie</span>
                             <select id="especie" required>
@@ -82,6 +93,18 @@
                         <p>Correlacionando signos, especie y descripcion clinica.</p>
                     </div>
 
+                    <div id="estadoError" class="diagnostic-state d-none">
+                        <div class="diagnostic-icon" style="background:#FEE2E2; color:#DC2626;">
+                            <i class="fas fa-plug-circle-xmark"></i>
+                        </div>
+                        <h2>No se pudo conectar con el servicio de IA</h2>
+                        <p>Verifica que el microservicio <strong>chatbot_service</strong> esté encendido
+                            (<code>py -3 app.py</code> en esa carpeta) e intenta nuevamente.</p>
+                        <button type="button" class="btn blue" onclick="resetIA()">
+                            <i class="fas fa-rotate-right"></i> Reintentar
+                        </button>
+                    </div>
+
                     <div id="estadoResultados" class="diagnostic-results d-none">
                         <div class="diagnostic-result-head">
                             <div>
@@ -99,8 +122,18 @@
                             Este resultado es una orientacion y no reemplaza la evaluacion clinica presencial.
                         </div>
 
+                        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+                            <span id="nivelTriajeIA" class="tag info">Nivel de triaje</span>
+                            <small id="origenIA" style="color:#7a8193;"></small>
+                        </div>
+
                         <h3>Justificacion clinica</h3>
                         <p id="justificacionTexto">Basado en los sintomas registrados, se sugiere evaluacion veterinaria.</p>
+
+                        <div class="d-none">
+                            <h3>Analisis adicional</h3>
+                            <p id="analisisAdicionalIA"></p>
+                        </div>
 
                         <h3>Acciones recomendadas</h3>
                         <ul id="recomendacionesLista" class="diagnostic-list"></ul>
@@ -112,14 +145,129 @@
                             <a class="btn green" href="/veterinaria/pacientes">
                                 <i class="fas fa-notes-medical"></i> Registrar consulta
                             </a>
+                            <a th:if="${puedeAgendar}" class="btn purple" id="btnAgendarCitaIA" href="/recepcionista/citas/nueva">
+                                <i class="fas fa-calendar-plus"></i> Agendar cita
+                            </a>
                         </div>
+                        <p id="estadoGuardado" class="small" style="margin-top:10px; color:#7a8193;"></p>
                     </div>
                 </article>
+            </section>
+
+            <!-- Métricas del modelo de Machine Learning -->
+            <section class="panel ml-panel" style="margin-top:20px;">
+                <div class="panel-header">
+                    <h2><i class="fas fa-brain"></i> Modelo de Machine Learning de triaje</h2>
+                    <span class="badge" id="mlEstado">Cargando...</span>
+                </div>
+                <p class="ml-desc">Clasificador <strong>Random Forest</strong> (scikit-learn) entrenado con casos clínicos
+                    veterinarios. Clasifica el texto de síntomas en 4 niveles de prioridad de atención.</p>
+                <div id="mlContenido" class="ml-contenido">
+                    <p class="ml-desc">Consultando métricas del modelo...</p>
+                </div>
+            </section>
+
+            <section class="panel" style="margin-top:20px;" th:if="${!#lists.isEmpty(diagnosticosRecientes)}">
+                <div class="panel-header">
+                    <h2>Mis últimos diagnósticos IA</h2>
+                    <span class="badge" th:text="|${#lists.size(diagnosticosRecientes)} recientes|">0</span>
+                </div>
+                <ul class="diagnostic-list">
+                    <li th:each="d : ${diagnosticosRecientes}">
+                        <strong th:text="${d.titulo != null ? d.titulo : 'Sin resultado'}">Gastroenteritis</strong>
+                        <span th:if="${d.confianza != null}" th:text="| · ${d.confianza}%|"></span>
+                        <span style="color:#7a8193;"
+                              th:text="| · ${d.mascota != null ? d.mascota.nombre : (d.especie != null ? d.especie : 'Sin paciente')} · ${#temporals.format(d.fecha, 'dd/MM/yyyy HH:mm')}|"></span>
+                    </li>
+                </ul>
             </section>
         </main>
     </div>
 
     <script th:src="@{/Js/diagnostico.js}"></script>
+    <style>
+        .ml-desc { color: #727a8d; margin: 0 0 14px; }
+        .ml-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+        .ml-kpi { background: #f7f8fb; border-radius: 16px; padding: 14px 16px; }
+        .ml-kpi span { display: block; font-size: 12px; color: #7a8193; text-transform: uppercase; letter-spacing: .04em; }
+        .ml-kpi strong { font-size: 26px; color: #1f2233; }
+        .ml-dos { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; }
+        .ml-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .ml-tabla th { text-align: left; color: #7a8193; font-size: 11px; text-transform: uppercase; padding: 8px; border-bottom: 1px solid #eef0f4; }
+        .ml-tabla td { padding: 8px; border-bottom: 1px solid #f3f4f7; }
+        .ml-barra { height: 6px; background: #eef0f4; border-radius: 6px; overflow: hidden; margin-top: 4px; }
+        .ml-barra i { display: block; height: 100%; background: linear-gradient(90deg, #8b6cdb, #5f3fb3); }
+        .ml-matriz { border-collapse: separate; border-spacing: 4px; font-size: 12px; margin: 0 auto; }
+        .ml-matriz th { color: #7a8193; font-weight: 600; font-size: 10px; padding: 4px; text-align: center; }
+        .ml-matriz td { width: 44px; height: 38px; text-align: center; border-radius: 8px; font-weight: 700; }
+        .ml-nota { font-size: 12px; color: #7a8193; margin-top: 8px; text-align: center; }
+        @media (max-width: 900px) { .ml-kpis { grid-template-columns: repeat(2, 1fr); } .ml-dos { grid-template-columns: 1fr; } }
+    </style>
+    <script>
+        // Carga y dibuja las métricas de evaluación del modelo ML
+        (function () {
+            const estado = document.getElementById('mlEstado');
+            const cont = document.getElementById('mlContenido');
+            if (!cont) return;
+            const nombres = {
+                EMERGENCIA_CRITICA: 'Emergencia crítica',
+                URGENCIA_ALTA: 'Urgencia alta',
+                PRIORIDAD_MEDIA: 'Prioridad media',
+                CONSULTA_GENERAL: 'Consulta general'
+            };
+            const corto = { EMERGENCIA_CRITICA: 'EMER', URGENCIA_ALTA: 'URG', PRIORIDAD_MEDIA: 'MED', CONSULTA_GENERAL: 'GEN' };
+            const pct = v => (Math.round((Number(v) || 0) * 1000) / 10) + '%';
+            const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+            fetch('/veterinaria/api/ml/metricas')
+                .then(r => r.json().then(d => ({ ok: r.ok, d })))
+                .then(({ ok, d }) => {
+                    if (!ok || d.error) throw new Error(d.error || 'Sin métricas');
+                    estado.textContent = 'Servicio activo';
+                    const clases = d.clases || [];
+                    const rep = d.reporte_clasificacion || {};
+                    const macro = rep['macro avg'] || {};
+
+                    let filas = clases.map(c => {
+                        const r = rep[c] || {};
+                        return '<tr><td><strong>' + esc(nombres[c] || c) + '</strong></td>' +
+                            '<td>' + pct(r.precision) + '</td><td>' + pct(r.recall) + '</td>' +
+                            '<td>' + pct(r['f1-score']) + '<div class="ml-barra"><i style="width:' + ((r['f1-score'] || 0) * 100) + '%"></i></div></td>' +
+                            '<td>' + (r.support != null ? r.support : '-') + '</td></tr>';
+                    }).join('');
+
+                    const matriz = d.matriz_confusion || [];
+                    const maximo = Math.max(1, ...matriz.flat());
+                    let tablaMatriz = '<table class="ml-matriz"><tr><th>Real / Pred.</th>' +
+                        clases.map(c => '<th>' + esc(corto[c] || c) + '</th>').join('') + '</tr>';
+                    matriz.forEach((fila, i) => {
+                        tablaMatriz += '<tr><th>' + esc(corto[clases[i]] || clases[i]) + '</th>' + fila.map((v, j) => {
+                            const alfa = v === 0 ? 0.06 : 0.15 + 0.85 * (v / maximo);
+                            const color = i === j ? '95, 63, 179' : '224, 76, 114';
+                            const texto = alfa > 0.55 ? '#fff' : '#1f2233';
+                            return '<td style="background:rgba(' + color + ',' + alfa + '); color:' + texto + '">' + v + '</td>';
+                        }).join('') + '</tr>';
+                    });
+                    tablaMatriz += '</table>';
+
+                    cont.innerHTML =
+                        '<div class="ml-kpis">' +
+                        '<div class="ml-kpi"><span>Exactitud (accuracy)</span><strong>' + pct(d.accuracy) + '</strong></div>' +
+                        '<div class="ml-kpi"><span>F1 promedio</span><strong>' + pct(macro['f1-score']) + '</strong></div>' +
+                        '<div class="ml-kpi"><span>Casos de entrenamiento</span><strong>' + (d.muestras_entrenamiento ?? '-') + '</strong></div>' +
+                        '<div class="ml-kpi"><span>Casos de evaluación</span><strong>' + (d.muestras_evaluacion ?? '-') + '</strong></div>' +
+                        '</div>' +
+                        '<div class="ml-dos"><div><table class="ml-tabla"><thead><tr><th>Nivel</th><th>Precisión</th><th>Recall</th><th>F1</th><th>Casos</th></tr></thead><tbody>' +
+                        filas + '</tbody></table></div>' +
+                        '<div>' + tablaMatriz + '<p class="ml-nota">Matriz de confusión: la diagonal (morado) son aciertos; en rojo, confusiones entre niveles.</p></div></div>';
+                })
+                .catch(err => {
+                    estado.textContent = 'Sin conexión';
+                    cont.innerHTML = '<p class="ml-desc"><i class="fas fa-plug-circle-xmark" style="color:#e04c72"></i> ' +
+                        esc(err.message || 'No se pudo consultar el servicio de ML.') + '</p>';
+                });
+        })();
+    </script>
 </body>
 
 </html>

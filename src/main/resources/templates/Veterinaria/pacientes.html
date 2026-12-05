@@ -275,25 +275,18 @@
 
             <div class="modal-section" id="bloqueProximaCita">
                 <label class="consulta-label">Próxima Cita (fecha y horario)</label>
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-                    <div>
-                        <input type="date" name="proximaCita" aria-label="Fecha próxima cita">
-                    </div>
-                    <div>
-                     <div class="next-appointment-grid">
-    <input type="date" id="proximaCitaFecha" name="proximaCita" aria-label="Fecha próxima cita">
-    <select id="proximaCitaHora" name="proximaHora" disabled>
-        <option value="">Seleccione una fecha primero...</option>
-    </select>
-</div>
+                <div class="next-appointment-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                    <input type="date" id="proximaCitaFecha" name="proximaCita" aria-label="Fecha próxima cita">
+                    <select id="proximaCitaHora" name="proximaHora" aria-label="Horario próxima cita" disabled>
+                        <option value="">Seleccione una fecha primero...</option>
+                    </select>
+                </div>
 
-<input type="hidden" id="proximoVeterinarioId" name="proximoVeterinarioId">
+                <input type="hidden" id="proximoVeterinarioId" name="proximoVeterinarioId">
 
-<div class="next-appointment-vet">
-    <i class="fas fa-user-md"></i>
-    <span id="proximoVeterinarioNombre">Se asigna según el horario seleccionado</span>
-</div>
-                    </div>
+                <div class="next-appointment-vet" style="margin-top:10px;">
+                    <i class="fas fa-user-md"></i>
+                    <span id="proximoVeterinarioNombre">Se asigna según el horario seleccionado</span>
                 </div>
                 <div style="font-size:12px; color:#7a8193; margin-top:8px;">Se programará automáticamente en Recepción si indicas que sí.</div>
             </div>
@@ -325,6 +318,7 @@
         <form th:action="@{/veterinaria/pacientes/triaje}" method="post" id="formTriaje">
             <input type="hidden" name="citaId" id="modal-cita-id">
             <input type="hidden" name="fecha" th:value="${fecha}">
+            <input type="hidden" name="triajeMl" id="triajeMl">
 
             <div class="modal-section">
                 <h4><i class="fas fa-heartbeat" style="color:#e879b0"></i> Signos Vitales</h4>
@@ -346,6 +340,18 @@
                         <input type="number" name="frecuenciaRespiratoria" placeholder="25" required>
                     </div>
                 </div>
+            </div>
+
+            <!-- Sugerencia del modelo de Machine Learning (Random Forest de chatbot_service) -->
+            <div class="modal-section ml-triaje">
+                <div class="ml-triaje-head">
+                    <h4><i class="fas fa-brain" style="color:#5f3fb3"></i> Sugerencia de prioridad (Machine Learning)</h4>
+                    <button type="button" class="ml-triaje-btn" id="btnSugerirTriaje">
+                        <i class="fas fa-wand-magic-sparkles"></i> Sugerir
+                    </button>
+                </div>
+                <p class="ml-triaje-ayuda">Usa el motivo de la cita, la temperatura y las observaciones. Es una orientación: la decisión final es del veterinario.</p>
+                <div id="mlTriajeResultado" class="ml-triaje-resultado" hidden></div>
             </div>
 
             <div class="modal-section">
@@ -392,6 +398,13 @@
 <script>
 function abrirModalTriaje(btn) {
     document.getElementById('modal-cita-id').value = btn.dataset.citaId;
+    // Datos que usa la sugerencia de Machine Learning
+    const formTriaje = document.getElementById('formTriaje');
+    formTriaje.dataset.especie = btn.dataset.mascotaEspecie || '';
+    formTriaje.dataset.motivo = btn.dataset.motivo || '';
+    document.getElementById('triajeMl').value = '';
+    const mlRes = document.getElementById('mlTriajeResultado');
+    if (mlRes) { mlRes.hidden = true; mlRes.innerHTML = ''; }
     document.getElementById('modal-nombre').textContent = btn.dataset.mascotaNombre;
     document.getElementById('modal-raza').textContent = btn.dataset.mascotaRaza || btn.dataset.mascotaEspecie;
 
@@ -415,6 +428,9 @@ function cerrarModalTriaje() {
     document.body.style.overflow = '';
     document.getElementById('formTriaje').reset();
     document.getElementById('campoOtroTratamiento').style.display = 'none';
+    document.getElementById('triajeMl').value = '';
+    const mlRes = document.getElementById('mlTriajeResultado');
+    if (mlRes) { mlRes.hidden = true; mlRes.innerHTML = ''; }
 }
 
 function abrirModalFinalizarTriaje(btn) {
@@ -520,6 +536,99 @@ if (proximaFecha && proximaHora) {
         proximoVetNombre.textContent = selected?.dataset.veterinarioNombre || 'Se asigna según el horario seleccionado';
     });
 }
+
+// ===== Sugerencia de triaje con Machine Learning =====
+(function () {
+    const btn = document.getElementById('btnSugerirTriaje');
+    const res = document.getElementById('mlTriajeResultado');
+    const form = document.getElementById('formTriaje');
+    if (!btn || !res || !form) return;
+
+    const niveles = {
+        EMERGENCIA_CRITICA: { txt: 'Nivel 1 · Emergencia crítica', cls: 'danger', plan: 'Hospitalización' },
+        URGENCIA_ALTA: { txt: 'Nivel 2 · Urgencia alta', cls: 'warning', plan: 'Medicación inmediata' },
+        PRIORIDAD_MEDIA: { txt: 'Nivel 3 · Prioridad media', cls: 'info', plan: 'Solicitar exámenes de laboratorio' },
+        CONSULTA_GENERAL: { txt: 'Nivel 4 · Consulta general', cls: 'normal', plan: 'Control de rutina' }
+    };
+    const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    btn.addEventListener('click', async () => {
+        const motivo = form.dataset.motivo || '';
+        const obs = form.querySelector('[name="observaciones"]').value || '';
+        const sintomas = [motivo, obs].filter(Boolean).join('. ');
+        let temp = form.querySelector('[name="temperatura"]').value;
+        const clinical = window.vetClinicalSettings ? window.vetClinicalSettings.get() : {};
+        if (temp && clinical.temperatureUnit === 'fahrenheit') {
+            temp = ((Number(temp) - 32) * 5 / 9).toFixed(1); // el modelo trabaja en °C
+        }
+
+        res.hidden = false;
+        if (!sintomas.trim()) {
+            res.className = 'ml-triaje-resultado aviso';
+            res.innerHTML = '<i class="fas fa-circle-info"></i> Escribe en Observaciones los síntomas que ves para poder sugerir una prioridad.';
+            return;
+        }
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analizando...';
+        res.className = 'ml-triaje-resultado';
+        res.innerHTML = 'Consultando el modelo...';
+        try {
+            const r = await fetch('/veterinaria/api/ml/triaje', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ especie: form.dataset.especie, temperatura: temp, sintomas })
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || d.error) throw new Error(d.error || 'No se pudo obtener la sugerencia.');
+
+            const n = niveles[d.nivel_triaje] || { txt: d.titulo || 'Sin clasificación', cls: 'info', plan: '' };
+            const conf = Math.round(Number(d.confianza) || 0);
+            document.getElementById('triajeMl').value = n.txt + ' (' + conf + '% confianza)';
+            res.className = 'ml-triaje-resultado ' + n.cls;
+            res.innerHTML =
+                '<div class="ml-triaje-nivel"><span class="tag ' + n.cls + '">' + esc(n.txt) + '</span>' +
+                '<strong>' + conf + '% de confianza</strong></div>' +
+                '<p>' + esc(d.justificacion || '') + '</p>' +
+                (n.plan ? '<button type="button" class="ml-triaje-aplicar" data-plan="' + esc(n.plan) + '">' +
+                    '<i class="fas fa-check"></i> Usar plan sugerido: ' + esc(n.plan) + '</button>' : '') +
+                '<small>Se guardará en la consulta como "Triaje ML".</small>';
+            const aplicar = res.querySelector('.ml-triaje-aplicar');
+            if (aplicar) aplicar.addEventListener('click', () => {
+                const sel = document.getElementById('selectTratamiento');
+                sel.value = aplicar.dataset.plan;
+                toggleOtroTratamiento(sel);
+            });
+        } catch (e) {
+            document.getElementById('triajeMl').value = '';
+            res.className = 'ml-triaje-resultado aviso';
+            res.innerHTML = '<i class="fas fa-plug-circle-xmark"></i> ' + esc(e.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> Sugerir';
+        }
+    });
+})();
+
+// Mostrar/ocultar el bloque de próxima cita y validar antes de enviar
+(function () {
+    const form = document.getElementById('formFinalizarTriaje');
+    const bloque = document.getElementById('bloqueProximaCita');
+    if (!form || !bloque) return;
+    const radios = form.querySelectorAll('input[name="tieneProximaCita"]');
+    const quiereProxima = () => form.querySelector('input[name="tieneProximaCita"]:checked')?.value === 'true';
+    const actualizar = () => { bloque.style.display = quiereProxima() ? '' : 'none'; };
+    radios.forEach(r => r.addEventListener('change', actualizar));
+    actualizar();
+
+    form.addEventListener('submit', (e) => {
+        if (quiereProxima() && (!proximaFecha.value || !proximaHora.value || !proximoVetId.value)) {
+            e.preventDefault();
+            const msg = 'Selecciona la fecha y un horario disponible para la próxima cita, o marca "No".';
+            if (window.Swal) Swal.fire({ icon: 'warning', title: 'Falta la próxima cita', text: msg });
+            else alert(msg);
+        }
+    });
+})();
 </script>
 </body>
 </html>

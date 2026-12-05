@@ -1,231 +1,219 @@
-/* ===========================
-   RECETAS FARMACÉUTICO - TABLA
-=========================== */
+/* =====================================================================
+   Verificación de recetas (prefijo fr-)
+   Base visual en farmacia-theme.css
+   ===================================================================== */
 
-#searchReceta {
-    border-radius: 10px !important;
-    padding: 0.75rem 1rem;
-    transition: all 0.2s ease;
+/* ---------------- Tarjetas de resumen (filtran la tabla) ---------------- */
+.fr-kpi {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s, transform .15s;
 }
 
-#searchReceta:focus {
-    background-color: #fff;
-    border-color: #1D9E75 !important;
-    box-shadow: 0 0 0 3px rgba(29, 158, 117, 0.15) !important;
+.fr-kpi:hover { border-color: #d0d5dd; transform: translateY(-1px); }
+
+.fr-kpi:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--fx-primary-ring); }
+
+.fr-kpi.active {
+    border-color: var(--fx-primary-2);
+    box-shadow: 0 0 0 3px var(--fx-primary-ring);
 }
 
-/* Tabla */
-#recetasTable {
-    border-radius: 12px;
-    overflow: hidden;
+/* ---------------- Tabla ---------------- */
+.fr-id {
+    display: block;
+    font-variant-numeric: tabular-nums;
+    color: var(--fx-text);
 }
 
-#recetasTable thead {
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+.fr-date {
+    display: block;
+    font-size: 12px;
+    color: var(--fx-muted);
+    font-variant-numeric: tabular-nums;
 }
 
-#recetasTable td {
-    vertical-align: middle;
+.fr-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 320px;
 }
 
-/* Estados - Badges personalizados cartoon brutalist */
-.estado-pendiente {
-    background: #FEF3C7;
-    color: #92400E;
-    border: 2px solid #92400E;
-    border-radius: 8px;
-    padding: 0.35em 0.65em;
-    font-size: 0.8rem;
+.fr-tags span {
+    padding: 3px 9px;
+    border: 1px solid var(--fx-border);
+    border-radius: 999px;
+    background: var(--fx-subtle);
+    font-size: 12px;
+    color: #344054;
+    white-space: nowrap;
+}
+
+.fr-tags span.more {
+    background: var(--fx-primary-soft);
+    border-color: transparent;
+    color: var(--fx-primary);
     font-weight: 600;
-    box-shadow: 2px 2px 0 #92400E;
+}
+
+.fr-tags em { font-size: 12.5px; color: var(--fx-muted); }
+
+.fr-state {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+}
+
+.fr-urgent-tag {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-}
-
-.estado-validada {
-    background: #DBEAFE;
-    color: #1E40AF;
-    border: 2px solid #1E40AF;
-    border-radius: 8px;
-    padding: 0.35em 0.65em;
-    font-size: 0.8rem;
-    font-weight: 600;
-    box-shadow: 2px 2px 0 #1E40AF;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.estado-dispensada {
-    background: #D1FAE5;
-    color: #065F46;
-    border: 2px solid #065F46;
-    border-radius: 8px;
-    padding: 0.35em 0.65em;
-    font-size: 0.8rem;
-    font-weight: 600;
-    box-shadow: 2px 2px 0 #065F46;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.estado-rechazada {
-    background: #FEE2E2;
-    color: #991B1B;
-    border: 2px solid #991B1B;
-    border-radius: 8px;
-    padding: 0.35em 0.65em;
-    font-size: 0.8rem;
-    font-weight: 600;
-    box-shadow: 2px 2px 0 #991B1B;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-}
-
-/* Botones de tabla */
-#recetasTable .btn-sm {
-    border-width: 2px;
-    font-weight: 600;
-    border-radius: 8px;
-    transition: all 0.15s ease;
-    font-size: 0.8rem;
-}
-
-#recetasTable .btn-sm:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0 #111;
-}
-
-/* ===========================
-   MODAL DETALLE
-=========================== */
-
-.detalle-card {
-    background: #F9FAFB;
-    border: 2px solid #E5E7EB;
-    border-radius: 12px;
-    padding: 1rem;
-    height: 100%;
-    transition: border-color 0.2s ease;
-}
-
-.detalle-card:hover {
-    border-color: #1D9E75;
-}
-
-.detalle-titulo {
-    font-size: 0.8rem;
+    font-size: 11px;
     font-weight: 700;
+    letter-spacing: .03em;
     text-transform: uppercase;
-    letter-spacing: 0.4px;
-    color: #6B7280;
-    margin-bottom: 0.5rem;
+    color: var(--fx-bad);
 }
 
-.detalle-contenido {
-    font-size: 1rem;
+.fx-table tbody tr.fr-urgent td:first-child { box-shadow: inset 3px 0 0 var(--fx-bad); }
+
+.fr-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+/* ---------------- Modal de detalle ---------------- */
+.fr-info {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 16px;
+}
+
+.fr-info > div {
+    padding: 10px 12px;
+    border: 1px solid var(--fx-border);
+    border-radius: 12px;
+    background: var(--fx-subtle);
+    min-width: 0;
+}
+
+.fr-info dt {
+    margin-bottom: 3px;
+    font-size: 11px;
     font-weight: 600;
-    color: #111;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--fx-muted);
+}
+
+.fr-info dt i { margin-right: 4px; color: var(--fx-primary-2); }
+
+.fr-info dd {
     margin: 0;
-}
-
-/* Tabla de items en modal */
-#detalleItemsBody td {
-    vertical-align: middle;
-    font-size: 0.9rem;
-}
-
-#detalleItemsBody .badge {
-    border-radius: 8px;
     font-weight: 600;
-    padding: 0.3em 0.6em;
-    font-size: 0.8rem;
+    color: var(--fx-text);
+    overflow-wrap: anywhere;
 }
 
-/* Background soft reutilizable */
-.bg-success-soft {
-    background-color: rgba(25, 135, 84, 0.12);
+.fr-notes {
+    margin-bottom: 18px;
+    padding: 12px 14px;
+    border-left: 3px solid var(--fx-primary-2);
+    border-radius: 0 12px 12px 0;
+    background: var(--fx-primary-soft);
 }
 
-.bg-danger-soft {
-    background-color: rgba(220, 53, 69, 0.12);
+.fr-notes span {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--fx-primary);
 }
 
-.bg-primary-soft {
-    background-color: rgba(13, 110, 253, 0.12);
+.fr-notes p { margin: 0; color: #344054; white-space: pre-line; }
+
+.fr-subtitle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 18px 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--fx-text);
 }
 
-.bg-secondary-soft {
-    background-color: rgba(108, 117, 125, 0.12);
+.fr-items { display: grid; gap: 8px; }
+
+.fr-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--fx-border);
+    border-radius: 12px;
+    background: #fff;
 }
 
-/* Alertas en modal */
-#validacionMensajes .alert {
-    border: 2px solid;
-    border-radius: 10px;
-    font-size: 0.9rem;
+.fr-item.is-bad { border-color: var(--fx-bad-line); background: var(--fx-bad-soft); }
+
+.fr-item-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+
+.fr-item-main b { color: var(--fx-text); }
+
+.fr-item-main small { font-size: 12.5px; color: var(--fx-muted); }
+
+.fr-item-note { color: #475467 !important; font-style: italic; }
+
+.fr-item-qty {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+    flex-shrink: 0;
 }
 
-#validacionMensajes .alert-danger {
-    border-color: #DC2626;
-    background: #FEF2F2;
+.fr-item-qty b { font-size: 16px; font-variant-numeric: tabular-nums; }
+
+.fr-callout {
+    margin-bottom: 8px;
+    padding: 12px 14px;
+    border: 1px solid;
+    border-radius: 12px;
+    font-size: 13.5px;
 }
 
-#validacionMensajes .alert-warning {
-    border-color: #D97706;
-    background: #FFFBEB;
+.fr-callout b { display: flex; align-items: center; gap: 6px; }
+
+.fr-callout ul { margin: 6px 0 0; padding-left: 20px; }
+
+.fr-callout.ok { border-color: var(--fx-ok-line); background: var(--fx-ok-soft); color: var(--fx-ok); }
+.fr-callout.warn { border-color: var(--fx-warn-line); background: var(--fx-warn-soft); color: var(--fx-warn); }
+.fr-callout.bad { border-color: var(--fx-bad-line); background: var(--fx-bad-soft); color: var(--fx-bad); }
+
+.fr-loading {
+    margin: 0;
+    padding: 18px;
+    text-align: center;
+    color: var(--fx-muted);
+    border: 1px dashed var(--fx-border);
+    border-radius: 12px;
 }
 
-#validacionMensajes .alert-success {
-    border-color: #059669;
-    background: #ECFDF5;
-}
+/* Contenido de SweetAlert */
+.fr-swal { text-align: left; font-size: 14px; }
+.fr-swal ul { margin: 4px 0 10px; padding-left: 20px; }
 
-#validacionMensajes ul {
-    padding-left: 1.5rem;
-    margin-top: 0.25rem;
-}
-
-#validacionMensajes ul li {
-    margin-bottom: 0.2rem;
-}
-
-/* Modal resultado */
-#resultadoModalHeader.bg-success {
-    background: #1D9E75 !important;
-}
-
-#resultadoModalHeader.bg-danger {
-    background: #DC2626 !important;
-}
-
-/* Botones en encabezado */
-.btn-outline-primary.btn-lg {
-    border-width: 2px;
-    font-weight: 600;
-    border-radius: 10px;
-}
-
-/* Responsive */
 @media (max-width: 768px) {
-    #recetasTable {
-        font-size: 0.85rem;
-    }
-    
-    .detalle-card {
-        padding: 0.75rem;
-    }
-
-    .estado-pendiente,
-    .estado-validada,
-    .estado-dispensada,
-    .estado-rechazada {
-        font-size: 0.7rem;
-        padding: 0.25em 0.5em;
-    }
+    .fr-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fr-tags { max-width: none; }
 }

@@ -8,6 +8,35 @@
     <link rel="stylesheet" th:href="@{/Css/dashboard-veterinaria.css}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/x-icon" th:href="@{/Imagen/Iconos/logo.png}">
+    <style>
+        .perfil-hero {
+            display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+            background: linear-gradient(135deg, rgba(var(--vet-accent-rgb, 181, 155, 232), .22), rgba(var(--vet-accent-rgb, 181, 155, 232), .06));
+            border-radius: 26px; padding: 24px 28px; margin-bottom: 22px;
+        }
+        .perfil-avatar {
+            width: 84px; height: 84px; border-radius: 26px; display: grid; place-items: center;
+            background: var(--vet-accent, #b59be8); color: #fff; font-size: 32px; font-weight: 700;
+            box-shadow: 0 10px 24px rgba(var(--vet-accent-rgb, 181, 155, 232), .45);
+        }
+        .perfil-hero h1 { margin: 0; font-size: 30px; }
+        .perfil-hero p { margin: 4px 0 0; color: var(--vet-muted, #727a8d); }
+        .perfil-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .perfil-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; }
+        .perfil-form { display: grid; gap: 14px; }
+        .perfil-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--vet-muted, #5f6779); }
+        .perfil-form input {
+            border: 1px solid var(--vet-border, #e3e6ee); border-radius: 12px; padding: 11px 12px; font: inherit;
+            background: var(--vet-surface-solid, #fff); color: inherit;
+        }
+        .perfil-form input[readonly] { background: #f3f4f7; color: #7a8193; }
+        .perfil-acciones { display: flex; gap: 10px; flex-wrap: wrap; }
+        .perfil-lista { list-style: none; margin: 0; padding: 0; }
+        .perfil-lista li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--vet-border, #f0f1f5); }
+        .perfil-lista li:last-child { border-bottom: none; }
+        .perfil-lista small { color: var(--vet-muted, #7a8193); }
+        @media (max-width: 1000px) { .perfil-grid { grid-template-columns: 1fr; } }
+    </style>
 </head>
 
 <body>
@@ -22,36 +51,90 @@
                 </a>
             </header>
 
-            <section class="hero">
-                <h1>Perfil</h1>
-                <p>Informacion de sesion y accesos del modulo veterinario.</p>
+            <div th:if="${success}" class="vet-flash ok"><i class="fas fa-check-circle"></i> <span th:text="${success}"></span></div>
+            <div th:if="${error}" class="vet-flash err"><i class="fas fa-exclamation-circle"></i> <span th:text="${error}"></span></div>
+
+            <section class="perfil-hero">
+                <div class="perfil-avatar"
+                     th:text="${usuario != null and usuario.nombre != null and !#strings.isEmpty(usuario.nombre) ? #strings.toUpperCase(#strings.substring(#strings.replace(usuario.nombre, 'Dra. ', '').replace('Dr. ', ''), 0, 1)) : 'V'}">V</div>
+                <div>
+                    <h1 th:text="${usuario != null ? usuario.nombre : 'Veterinario'}">Veterinario</h1>
+                    <p th:text="${usuario != null ? '@' + usuario.username + ' · ' + usuario.email : ''}">@usuario</p>
+                    <div class="perfil-chips">
+                        <span class="tag info"><i class="fas fa-user-md"></i> Médico veterinario</span>
+                        <span class="tag normal" th:if="${usuario != null and usuario.fechaCreacion != null}"
+                              th:text="'Miembro desde ' + ${#temporals.format(usuario.fechaCreacion, 'MM/yyyy')}">Miembro desde</span>
+                    </div>
+                </div>
             </section>
 
-            <section class="simple-grid">
+            <section class="stats-grid" th:if="${usuario != null}">
+                <div class="stat-card purple">
+                    <span class="stat-label"><i class="fas fa-stethoscope"></i> Consultas este mes</span>
+                    <span class="stat-value" th:text="${consultasMes}">0</span>
+                </div>
+                <div class="stat-card blue">
+                    <span class="stat-label"><i class="fas fa-paw"></i> Pacientes atendidos</span>
+                    <span class="stat-value" th:text="${pacientesAtendidos}">0</span>
+                </div>
+                <div class="stat-card green">
+                    <span class="stat-label"><i class="fas fa-syringe"></i> Vacunas aplicadas</span>
+                    <span class="stat-value" th:text="${vacunasAplicadas}">0</span>
+                </div>
+                <div class="stat-card orange">
+                    <span class="stat-label"><i class="fas fa-brain"></i> Diagnósticos IA</span>
+                    <span class="stat-value" th:text="${diagnosticosIa}">0</span>
+                </div>
+            </section>
+
+            <section class="perfil-grid">
                 <article class="panel">
                     <div class="panel-header">
-                        <h2>Usuario activo</h2>
-                        <span class="badge">Veterinario</span>
+                        <h2><i class="fas fa-id-card"></i> Datos personales</h2>
                     </div>
-                    <div class="profile-summary">
-                        <div class="profile-avatar">
-                            <i class="fas fa-user-doctor"></i>
+                    <form class="perfil-form" th:action="@{/veterinaria/perfil}" method="post" th:if="${usuario != null}">
+                        <label>
+                            Nombre completo
+                            <input type="text" name="nombre" th:value="${usuario.nombre}" minlength="3" maxlength="100" required>
+                        </label>
+                        <label>
+                            Correo electrónico
+                            <input type="email" name="email" th:value="${usuario.email}" maxlength="100" required>
+                        </label>
+                        <label>
+                            Usuario de acceso
+                            <input type="text" th:value="${usuario.username}" readonly>
+                        </label>
+                        <div class="perfil-acciones">
+                            <button type="submit" class="btn purple"><i class="fas fa-save"></i> Guardar cambios</button>
+                            <a class="btn blue" href="/veterinaria/settings"><i class="fas fa-key"></i> Cambiar contraseña</a>
                         </div>
-                        <div>
-                            <strong th:text="${nombreUsuario != null ? nombreUsuario : 'Veterinario'}">Veterinario</strong>
-                            <p>Rol con acceso a pacientes, historial, agenda, alertas, solicitudes y reportes clinicos.</p>
-                        </div>
-                    </div>
+                    </form>
                 </article>
 
                 <article class="panel">
                     <div class="panel-header">
-                        <h2>Accesos rapidos</h2>
+                        <h2><i class="fas fa-clock-rotate-left"></i> Mis últimas consultas</h2>
+                        <span class="badge" th:text="${(totalConsultas != null ? totalConsultas : 0) + ' en total'}">0</span>
                     </div>
-                    <div class="simple-actions">
-                        <a class="btn blue" href="/veterinaria/pacientes"><i class="fas fa-user-injured"></i> Pacientes</a>
-                        <a class="btn purple" href="/veterinaria/historial"><i class="fas fa-file-medical"></i> Historial</a>
-                        <a class="btn green" href="/veterinaria/solicitudes"><i class="fas fa-pills"></i> Solicitudes</a>
+                    <ul class="perfil-lista" th:if="${!#lists.isEmpty(ultimasConsultas)}">
+                        <li th:each="c : ${ultimasConsultas}">
+                            <div>
+                                <strong th:text="${c.mascota != null ? c.mascota.nombre : 'Paciente'}">Paciente</strong>
+                                <div><small th:text="${c.motivoConsulta != null ? c.motivoConsulta : 'Sin motivo registrado'}">Motivo</small></div>
+                            </div>
+                            <div style="text-align:right;">
+                                <small th:text="${c.fechaConsulta != null ? #temporals.format(c.fechaConsulta, 'dd/MM/yyyy HH:mm') : '-'}">fecha</small>
+                                <div>
+                                    <a th:if="${c.mascota != null}" th:href="@{/veterinaria/historial/{id}(id=${c.mascota.id})}"
+                                       class="tag info" style="text-decoration:none;">Historial</a>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                    <div class="empty-state" th:if="${#lists.isEmpty(ultimasConsultas)}">
+                        <i class="fas fa-stethoscope"></i>
+                        <p>Aún no registraste consultas.</p>
                     </div>
                 </article>
             </section>

@@ -2599,3 +2599,177 @@ html[data-vet-theme-mode="dark"] .notification-card {
         justify-self: start;
     }
 }
+
+/* =====================================================================
+   MEJORAS DE DISEÑO (v2): sidebar fijo con etiquetas, navegación móvil,
+   pulido de paneles y bloques de Machine Learning
+   ===================================================================== */
+
+/* Sidebar fijo mientras se hace scroll */
+.sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    z-index: 50;
+    flex-shrink: 0;
+    gap: 18px;
+}
+.sidebar .logo { text-decoration: none; }
+.sidebar-spacer { flex: 1; }
+.sidebar-nav {
+    padding-top: 24px;
+    gap: 14px;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+.sidebar-nav::-webkit-scrollbar { display: none; }
+.nav-link { position: relative; text-decoration: none; }
+.nav-link i { font-size: 1.25rem; }
+
+/* Etiqueta flotante al pasar el mouse (escritorio) */
+@media (hover: hover) and (min-width: 769px) {
+    .nav-link[data-label]::after {
+        content: attr(data-label);
+        position: absolute;
+        left: calc(100% + 12px);
+        top: 50%;
+        transform: translateY(-50%) translateX(-4px);
+        background: #1f2233;
+        color: #fff;
+        font-size: 12.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        padding: 6px 10px;
+        border-radius: 8px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .15s, transform .15s;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+    }
+    .nav-link[data-label]:hover::after {
+        opacity: 1;
+        transform: translateY(-50%) translateX(0);
+    }
+    .sidebar-nav { overflow: visible; }
+}
+
+/* Indicador lateral del enlace activo */
+.nav-link.active::before {
+    content: "";
+    position: absolute;
+    left: -14px;
+    top: 10px;
+    bottom: 10px;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--vet-accent, #ff0080);
+}
+
+/* Paneles un poco más vivos */
+.panel { transition: box-shadow .2s, transform .2s; }
+.panel:hover { box-shadow: 0 12px 30px rgba(17, 24, 39, .07); }
+.stat-card { transition: transform .2s; }
+.stat-card:hover { transform: translateY(-2px); }
+.stat-label i { margin-right: 4px; opacity: .8; }
+.btn { text-decoration: none; cursor: pointer; border: none; }
+.btn:hover { filter: brightness(.97); }
+
+/* Pantallas grandes / TV */
+@media (min-width: 1920px) {
+    .main { padding: 32px 48px; }
+    .main > * { max-width: 1760px; margin-left: auto; margin-right: auto; }
+    .sidebar { width: 84px; }
+    .nav-link { width: 52px; height: 52px; }
+    .nav-link i { font-size: 1.45rem; }
+}
+
+/* Móvil: el sidebar pasa a ser una barra inferior deslizable */
+@media (max-width: 768px) {
+    .app { flex-direction: column; }
+    .sidebar {
+        display: flex !important;
+        position: fixed;
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 64px;
+        flex-direction: row;
+        align-items: center;
+        padding: 0 8px;
+        gap: 4px;
+        border-right: none;
+        border-top: 1px solid rgba(0, 0, 0, .06);
+        box-shadow: 0 -6px 20px rgba(0, 0, 0, .06);
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .sidebar::-webkit-scrollbar { display: none; }
+    .sidebar .logo, .sidebar-spacer { display: none; }
+    .sidebar-nav, .sidebar-user {
+        flex-direction: row;
+        padding: 0;
+        gap: 4px;
+        overflow: visible;
+    }
+    .nav-link { width: 46px; height: 46px; flex-shrink: 0; border-radius: 12px; }
+    .nav-link.active::before { left: 10px; right: 10px; top: auto; bottom: -6px; width: auto; height: 3px; border-radius: 3px; }
+    .main { padding: 16px 14px 88px; }
+    .hero h1 { font-size: 30px; }
+    .header { flex-wrap: wrap; gap: 10px; }
+}
+
+/* ===== Sugerencia de triaje con Machine Learning (modal de Pacientes) ===== */
+.ml-triaje { background: linear-gradient(180deg, #f6f1ff, #fbf9ff); border-radius: 14px; padding: 14px 16px; }
+.ml-triaje-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ml-triaje-head h4 { margin: 0; }
+.ml-triaje-ayuda { font-size: 12px; color: #7a8193; margin: 6px 0 0; }
+.ml-triaje-btn {
+    border: none; border-radius: 10px; padding: 8px 14px; cursor: pointer; font-weight: 600;
+    background: #5f3fb3; color: #fff; white-space: nowrap;
+}
+.ml-triaje-btn:disabled { opacity: .7; cursor: wait; }
+.ml-triaje-resultado {
+    margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #fff;
+    border-left: 4px solid #a78bfa; font-size: 13.5px; color: #374151;
+}
+.ml-triaje-resultado.danger { border-left-color: #e04c72; }
+.ml-triaje-resultado.warning { border-left-color: #d68a00; }
+.ml-triaje-resultado.info { border-left-color: #2360b8; }
+.ml-triaje-resultado.normal { border-left-color: #2f8f57; }
+.ml-triaje-resultado.aviso { border-left-color: #9ca3af; color: #6b7280; }
+.ml-triaje-resultado p { margin: 8px 0; }
+.ml-triaje-resultado small { color: #7a8193; display: block; margin-top: 6px; }
+.ml-triaje-nivel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ml-triaje-aplicar {
+    border: 1px dashed #a78bfa; background: #f6f1ff; color: #5f3fb3; border-radius: 10px;
+    padding: 6px 10px; font-size: 12.5px; cursor: pointer; font-weight: 600;
+}
+.ml-triaje-aplicar:hover { background: #ede4ff; }
+
+/* ===== Nota rápida y seguimientos (dashboard) ===== */
+.nota-rapida-form { display: grid; gap: 8px; }
+.nota-rapida-form select,
+.nota-rapida-form input[type="date"] {
+    border: 1px solid var(--vet-border, #e3e6ee); border-radius: 12px; padding: 9px 10px;
+    font: inherit; background: var(--vet-surface-solid, #fff); color: inherit; width: 100%;
+}
+.nota-rapida-fila { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.nota-rapida-ok { font-size: 12.5px; color: #2f8f57; }
+.seguimiento-acciones { display: flex; gap: 6px; align-items: center; }
+.seguimiento-acciones form { margin: 0; }
+.seguimiento-check {
+    border: none; border-radius: 8px; width: 30px; height: 30px; cursor: pointer;
+    background: #e2f5ea; color: #2f8f57;
+}
+.seguimiento-check:hover { background: #c9ecd8; }
+
+/* Mensajes de éxito / error del panel veterinario */
+.vet-flash {
+    padding: 12px 16px; border-radius: 14px; margin-bottom: 16px; font-weight: 500;
+    animation: vetFlash 5s forwards;
+}
+.vet-flash.ok { background: #e2f5ea; color: #2f8f57; }
+.vet-flash.err { background: #ffe0e8; color: #c43a5e; }
+@keyframes vetFlash { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }

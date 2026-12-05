@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Agenda;
@@ -40,6 +41,13 @@ import com.veterinariapetCcinic.veterinaria_pet_clinic.model.RecetaMedica;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.SignosVitales;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Usuario;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.CitaRepository;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.DiagnosticoIaRepository;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.model.DiagnosticoIa;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.model.VacunaAplicada;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.service.VacunaService;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.service.ReporteClinicoPdfService;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.service.ReporteClinicoExcelService;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.service.VacunaAplicadaService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.UsuarioRepository;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.AgendaService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.AlertaCriticaService;
@@ -74,6 +82,11 @@ public class VeterinariaController {
     private final NotificacionService notificacionService;
     private final PdfReportService pdfReportService;
     private final PasswordEncoder passwordEncoder;
+    private final DiagnosticoIaRepository diagnosticoIaRepository;
+    private final VacunaService vacunaService;
+    private final VacunaAplicadaService vacunaAplicadaService;
+    private final ReporteClinicoPdfService reporteClinicoPdfService;
+    private final ReporteClinicoExcelService reporteClinicoExcelService;
 
     public VeterinariaController(CitaRepository citaRepository,
                                   CitaService citaService,
@@ -88,7 +101,12 @@ public class VeterinariaController {
                                   FarmaceuticoService farmaceuticoService,
                                   NotificacionService notificacionService,
                                   PdfReportService pdfReportService,
-                                  PasswordEncoder passwordEncoder) {
+                                  PasswordEncoder passwordEncoder,
+                                  DiagnosticoIaRepository diagnosticoIaRepository,
+                                  VacunaService vacunaService,
+                                  VacunaAplicadaService vacunaAplicadaService,
+                                  ReporteClinicoPdfService reporteClinicoPdfService,
+                                  ReporteClinicoExcelService reporteClinicoExcelService) {
         this.citaRepository = citaRepository;
         this.citaService = citaService;
         this.mascotaService = mascotaService;
@@ -103,6 +121,11 @@ public class VeterinariaController {
         this.notificacionService = notificacionService;
         this.pdfReportService = pdfReportService;
         this.passwordEncoder = passwordEncoder;
+        this.diagnosticoIaRepository = diagnosticoIaRepository;
+        this.vacunaService = vacunaService;
+        this.vacunaAplicadaService = vacunaAplicadaService;
+        this.reporteClinicoPdfService = reporteClinicoPdfService;
+        this.reporteClinicoExcelService = reporteClinicoExcelService;
     }
 
     private String getUsername() {
@@ -144,6 +167,20 @@ public class VeterinariaController {
 
     model.addAttribute("alertasCriticas", alertasCriticas);
     model.addAttribute("criticosHoy", alertasCriticas.size());
+
+        // Panel "Vacunas Pendientes": refuerzos vencidos o que vencen en los próximos 30 días
+        List<VacunaAplicada> vacunasPendientes = vacunaAplicadaService.listarPendientes(30);
+        model.addAttribute("vacunasPendientes", vacunasPendientes.stream().limit(5).toList());
+        model.addAttribute("totalVacunasPendientes", vacunasPendientes.size());
+
+        // Notas rápidas / seguimientos pendientes (los atrasados y de hoy primero, luego sin fecha)
+        model.addAttribute("seguimientosPendientes", seguimientoService.buscarPorEstado("PENDIENTE").stream()
+                .sorted(Comparator.comparing(
+                        com.veterinariapetCcinic.veterinaria_pet_clinic.model.Seguimiento::getFechaProgramada,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .limit(6)
+                .toList());
+        model.addAttribute("hoy", hoy);
 
         Map<Long, SignosVitales> ultimoSignoPorMascota = new HashMap<>();
         Map<Long, String> estadoPorMascota = new HashMap<>();
@@ -350,7 +387,7 @@ public class VeterinariaController {
     }
 
     @GetMapping("/solicitudes")
-    public String solicitudes(Model model) {
+    public String solicitudes(@RequestParam(required = false) Long mascotaId, Model model) {
         model.addAttribute("currentPage", "solicitudes");
         usuarioRepository.findByUsername(getUsername()).ifPresent(u ->
             model.addAttribute("nombreUsuario", u.getNombre()));
@@ -373,6 +410,29 @@ public class VeterinariaController {
         model.addAttribute("solicitudesDispensadas", solicitudes.stream()
                 .filter(r -> r.getEstado() == RecetaEstado.DISPENSADA)
                 .count());
+        model.addAttribute("solicitudesValidadas", solicitudes.stream()
+                .filter(r -> r.getEstado() == RecetaEstado.VALIDADA)
+                .count());
+        model.addAttribute("solicitudesRechazadas", solicitudes.stream()
+                .filter(r -> r.getEstado() == RecetaEstado.RECHAZADA)
+                .count());
+
+        // Paciente preseleccionado (p. ej. desde la ficha del Panel Veterinario)
+        Long preseleccion = mascotas.stream()
+                .map(Mascota::getId)
+                .filter(id -> id.equals(mascotaId))
+                .findFirst()
+                .orElse(mascotas.isEmpty() ? null : mascotas.get(0).getId());
+        model.addAttribute("mascotaPreseleccionadaId", preseleccion);
+
+        // Las recetas guardan un "Paciente" (por nombre); se enlaza con la foto de la mascota registrada en recepción
+        java.util.Map<String, String> fotoPorNombre = new java.util.HashMap<>();
+        mascotas.forEach(m -> {
+            if (m.getNombre() != null && m.getFotoUrl() != null && !m.getFotoUrl().isBlank()) {
+                fotoPorNombre.putIfAbsent(m.getNombre(), m.getFotoUrl());
+            }
+        });
+        model.addAttribute("fotoPorNombre", fotoPorNombre);
         return "Veterinaria/solicitudes";
     }
 
@@ -436,6 +496,7 @@ public String reportes(
         model.addAttribute("signos", signos != null ? signos : new ArrayList<>());
         model.addAttribute("ultimoSigno", ultimoSigno);
         model.addAttribute("alertas", alertas);
+        model.addAttribute("vacunas", vacunaAplicadaService.historialCompletoMascota(id));
     }
 
     return "Veterinaria/reportes";
@@ -444,10 +505,30 @@ public String reportes(
     @GetMapping("/reportes/pdf")
     public ResponseEntity<byte[]> descargarReportePdf(@RequestParam Long mascotaId,
                                                       @RequestParam(defaultValue = "consulta") String tipo) {
+        DatosReporte d = cargarDatosReporte(mascotaId, tipo);
+        byte[] pdf = reporteClinicoPdfService.generar(d.mascota(), d.tipo(), d.consultas(), d.signos(),
+                d.alertas(), d.vacunas(), d.generadoPor());
+        return archivoDescarga(pdf, nombreArchivoReporte(d, "pdf"), MediaType.APPLICATION_PDF);
+    }
+
+    @GetMapping("/reportes/excel")
+    public ResponseEntity<byte[]> descargarReporteExcel(@RequestParam Long mascotaId,
+                                                        @RequestParam(defaultValue = "consulta") String tipo) {
+        DatosReporte d = cargarDatosReporte(mascotaId, tipo);
+        byte[] xlsx = reporteClinicoExcelService.generar(d.mascota(), d.tipo(), d.consultas(), d.signos(),
+                d.alertas(), d.vacunas(), d.generadoPor());
+        return archivoDescarga(xlsx, nombreArchivoReporte(d, "xlsx"),
+                MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+    }
+
+    /** Datos comunes de los reportes clínicos descargables (PDF y Excel). */
+    private record DatosReporte(Mascota mascota, String tipo, List<Consulta> consultas, List<SignosVitales> signos,
+                                List<AlertaCritica> alertas, List<VacunaAplicada> vacunas, String generadoPor) {}
+
+    private DatosReporte cargarDatosReporte(Long mascotaId, String tipo) {
         if (!List.of("consulta", "tratamiento", "completo").contains(tipo)) {
             tipo = "consulta";
         }
-
         Mascota mascota = mascotaService.buscarPorIdConCliente(mascotaId);
         List<Consulta> consultas = new ArrayList<>(consultaService.buscarPorMascota(mascotaId));
         consultas.sort(Comparator.comparing(Consulta::getFechaConsulta,
@@ -456,22 +537,26 @@ public String reportes(
         List<AlertaCritica> alertas = alertaCriticaService.buscarPorMascota(mascotaId).stream()
                 .filter(alerta -> !"RESUELTA".equalsIgnoreCase(alerta.getEstado()))
                 .toList();
+        Usuario usuario = getUsuarioActual();
+        return new DatosReporte(mascota, tipo, consultas, signos, alertas,
+                vacunaAplicadaService.historialCompletoMascota(mascotaId),
+                usuario != null ? usuario.getNombre() : null);
+    }
 
-        SignosVitales ultimoSigno = signos == null || signos.isEmpty() ? null : signos.get(0);
-        byte[] pdf = pdfReportService.generarReporteClinico(
-                mascota,
-                tipo,
-                consultas != null ? consultas : List.of(),
-                ultimoSigno,
-                alertas
-        );
+    private String nombreArchivoReporte(DatosReporte d, String extension) {
+        String nombre = d.mascota().getNombre() != null
+                ? java.text.Normalizer.normalize(d.mascota().getNombre(), java.text.Normalizer.Form.NFD)
+                        .replaceAll("\\p{M}", "").replaceAll("[^A-Za-z0-9]+", "-").toLowerCase()
+                : "paciente";
+        return "reporte-" + d.tipo() + "-" + nombre + "-" + d.mascota().getId() + "-" + LocalDate.now() + "." + extension;
+    }
 
-        String nombreArchivo = "reporte-" + tipo + "-" + mascota.getId() + ".pdf";
+    private ResponseEntity<byte[]> archivoDescarga(byte[] contenido, String nombreArchivo, MediaType tipo) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentType(tipo);
         headers.setContentDisposition(ContentDisposition.attachment().filename(nombreArchivo).build());
-        headers.setContentLength(pdf.length);
-        return ResponseEntity.ok().headers(headers).body(pdf);
+        headers.setContentLength(contenido.length);
+        return ResponseEntity.ok().headers(headers).body(contenido);
     }
 
     // ============ INICIAR TRIAJE ============
@@ -485,6 +570,7 @@ public String reportes(
             @RequestParam(required = false) String observaciones,
             @RequestParam(required = false) String planTratamiento,
             @RequestParam(required = false) String planTratamientoPersonalizado,
+            @RequestParam(required = false) String triajeMl,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
             RedirectAttributes redirectAttributes) {
         try {
@@ -498,6 +584,11 @@ public String reportes(
             String obsCompleta = (observaciones != null && !observaciones.isBlank() ? observaciones : "");
             if (planFinal != null && !planFinal.isBlank()) {
                 obsCompleta += (obsCompleta.isEmpty() ? "" : " | ") + "Plan: " + planFinal;
+            }
+            // Sugerencia del modelo de Machine Learning, si el veterinario la solicitó en el modal
+            if (triajeMl != null && !triajeMl.isBlank()) {
+                String ml = triajeMl.trim();
+                obsCompleta += (obsCompleta.isEmpty() ? "" : " | ") + "Triaje ML: " + (ml.length() > 150 ? ml.substring(0, 150) : ml);
             }
 
             // Crear consulta
@@ -544,7 +635,7 @@ clasificarYGuardarSignos(signos, cita.getMascota(), consulta);
             @RequestParam(required = false) String recomendaciones,
             @RequestParam(required = false) Boolean tieneProximaCita,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate proximaCita,
-            @RequestParam(required = false) java.time.LocalTime proximaHora,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) java.time.LocalTime proximaHora,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
             @RequestParam(required = false) Long proximoVeterinarioId,
             RedirectAttributes redirectAttributes) {
@@ -553,45 +644,44 @@ clasificarYGuardarSignos(signos, cita.getMascota(), consulta);
             Long mascotaId = cita.getMascota().getId();
             Consulta consulta = obtenerUltimaConsulta(mascotaId);
 
+            // Validar la próxima cita ANTES de cerrar la consulta, para no dejarla a medias si falta algo
+            Cita proxima = null;
+            if (Boolean.TRUE.equals(tieneProximaCita)) {
+                if (proximaCita == null || proximaHora == null || proximoVeterinarioId == null) {
+                    throw new IllegalArgumentException("Debes seleccionar fecha y horario disponible para la próxima cita.");
+                }
+                // Se busca el turno del veterinario elegido (puede haber varios veterinarios a la misma hora)
+                Agenda agendaDisponible = agendaService.buscarAgendaDisponible(proximaCita, proximaHora, proximoVeterinarioId);
+                if (agendaDisponible == null || agendaDisponible.getVeterinario() == null) {
+                    throw new IllegalArgumentException("El horario seleccionado ya no está disponible.");
+                }
+                proxima = new Cita();
+                proxima.setMascota(cita.getMascota());
+                proxima.setVeterinario(agendaDisponible.getVeterinario());
+                proxima.setMotivo("Control / seguimiento");
+                proxima.setEstado("AGENDADA");
+                proxima.setFechaHora(LocalDateTime.of(proximaCita, proximaHora));
+            }
+
             if (consulta != null) {
                 consulta.setEstado("FINALIZADA");
                 consulta.setObservaciones(unirBloques(
                         consulta.getObservaciones(),
                         bloque("Urgencia clasificada", urgencia),
-                        bloque("Sintomas observados", sintomas),
-                        bloque("Diagnostico", diagnostico),
+                        bloque("Síntomas observados", sintomas),
+                        bloque("Diagnóstico", diagnostico),
                         bloque("Plan de tratamiento", tratamiento),
-                        bloque("Medicacion prescrita", medicacion),
+                        bloque("Medicación prescrita", medicacion),
                         bloque("Recomendaciones y cuidados", recomendaciones)
                 ));
                 consultaService.actualizar(consulta);
             }
 
             // Si el veterinario marca que SÍ hay próxima cita, se crea y se bloquea el horario en Agenda.
-            if (Boolean.TRUE.equals(tieneProximaCita)) {
-            if (proximaCita == null || proximaHora == null || proximoVeterinarioId == null) {
-          throw new IllegalArgumentException("Debes seleccionar fecha y horario disponible para la próxima cita.");
+            if (proxima != null) {
+                synchronized (CitaService.LOCK_AGENDAMIENTO) {
+                    citaService.guardar(proxima);
                 }
-
-            Agenda agendaDisponible = agendaService.buscarAgendaDisponible(proximaCita, proximaHora);
-            if (agendaDisponible == null) {
-            throw new IllegalArgumentException("El horario seleccionado ya no está disponible.");
-        }
-
-if (agendaDisponible.getVeterinario() == null
-        || agendaDisponible.getVeterinario().getId() == null
-        || !agendaDisponible.getVeterinario().getId().equals(proximoVeterinarioId)) {
-    throw new IllegalArgumentException("El horario seleccionado no corresponde al veterinario asignado.");
-}
-
-Cita proxima = new Cita();
-proxima.setMascota(cita.getMascota());
-proxima.setVeterinario(agendaDisponible.getVeterinario());
-proxima.setMotivo("Control / seguimiento");
-proxima.setEstado("AGENDADA");
-proxima.setFechaHora(LocalDateTime.of(proximaCita, proximaHora));
-
-citaService.guardar(proxima);
             }
 
             // Actualizar estado de la cita actual
@@ -1187,10 +1277,134 @@ public ResponseEntity<List<Map<String, String>>> horariosDisponiblesVeterinaria(
     return ResponseEntity.ok(payload);
 }    
 
+    // ============ NOTAS RÁPIDAS / SEGUIMIENTOS ============
+    @PostMapping("/seguimientos/nota")
+    public String guardarNotaRapida(@RequestParam(required = false) Long mascotaId,
+                                    @RequestParam String descripcion,
+                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaProgramada,
+                                    RedirectAttributes redirectAttributes) {
+        try {
+            String texto = descripcion != null ? descripcion.trim() : "";
+            if (texto.isEmpty()) {
+                throw new IllegalArgumentException("La nota no puede estar vacía.");
+            }
+            if (texto.length() > 255) {
+                texto = texto.substring(0, 255);
+            }
+            // Se asocia a la última consulta del paciente, si existe
+            Consulta ultima = mascotaId != null ? obtenerUltimaConsulta(mascotaId) : null;
+            seguimientoService.crearSeguimiento(mascotaId, ultima != null ? ultima.getId() : null,
+                    texto, "PENDIENTE", fechaProgramada, null);
+            redirectAttributes.addFlashAttribute("success", "Nota guardada"
+                    + (fechaProgramada != null ? " con recordatorio para el "
+                            + fechaProgramada.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "") + ".");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "No se pudo guardar la nota: " + e.getMessage());
+        }
+        return "redirect:/veterinaria/dashboard";
+    }
+
+    @PostMapping("/seguimientos/{id}/realizado")
+    public String marcarSeguimientoRealizado(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            seguimientoService.marcarComoRealizado(id, LocalDate.now());
+            redirectAttributes.addFlashAttribute("success", "Seguimiento marcado como realizado.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "No se pudo actualizar el seguimiento: " + e.getMessage());
+        }
+        return "redirect:/veterinaria/dashboard";
+    }
+
     @GetMapping("/vacunas")
-    public String vacunas(Model model) {
+    public String vacunas(@RequestParam(required = false) Long mascotaId, Model model) {
         model.addAttribute("currentPage", "vacunas");
+        vacunaService.asegurarCatalogoBasico();
+
+        LocalDate hoy = LocalDate.now();
+        List<VacunaAplicada> pendientes = vacunaAplicadaService.listarPendientes(30);
+        long vencidas = pendientes.stream().filter(v -> v.getProximaDosis().isBefore(hoy)).count();
+        long aplicadasMes = vacunaAplicadaService
+                .buscarPorRangoFechasAplicacion(hoy.withDayOfMonth(1), hoy).size();
+
+        List<VacunaAplicada> historial;
+        Mascota mascotaFiltro = null;
+        if (mascotaId != null) {
+            try {
+                mascotaFiltro = mascotaService.buscarPorId(mascotaId);
+                historial = vacunaAplicadaService.historialCompletoMascota(mascotaId);
+            } catch (Exception e) {
+                historial = vacunaAplicadaService.listarRecientes(50);
+            }
+        } else {
+            historial = vacunaAplicadaService.listarRecientes(50);
+        }
+
+        model.addAttribute("hoy", hoy);
+        model.addAttribute("pendientes", pendientes);
+        model.addAttribute("totalVencidas", vencidas);
+        model.addAttribute("totalPorVencer", pendientes.size() - vencidas);
+        model.addAttribute("aplicadasMes", aplicadasMes);
+        model.addAttribute("historial", historial);
+        model.addAttribute("mascotaFiltro", mascotaFiltro);
+        model.addAttribute("catalogo", vacunaService.listarTodas().stream()
+                .sorted(java.util.Comparator.comparing(v -> v.getNombre() != null ? v.getNombre().toLowerCase() : ""))
+                .toList());
+        model.addAttribute("mascotas", filtrarActivas(mascotaService.listarTodosConCliente()));
         return "Veterinaria/vacunas";
+    }
+
+    @PostMapping("/vacunas/registrar")
+    public String registrarVacuna(@RequestParam Long mascotaId,
+                                  @RequestParam Long vacunaId,
+                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaAplicacion,
+                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate proximaDosis,
+                                  @RequestParam(required = false) String observaciones,
+                                  @RequestParam(required = false) String volverA,
+                                  RedirectAttributes redirectAttributes) {
+        try {
+            Usuario vet = getUsuarioActual();
+            if (vet == null) {
+                throw new IllegalStateException("No se pudo identificar al veterinario de la sesión.");
+            }
+            VacunaAplicada va = vacunaAplicadaService.registrarAplicacion(mascotaId, vacunaId, vet.getId(),
+                    fechaAplicacion, proximaDosis, observaciones != null && !observaciones.isBlank() ? observaciones.trim() : null);
+            redirectAttributes.addFlashAttribute("success", "Vacuna «" + va.getVacuna().getNombre()
+                    + "» registrada para " + va.getMascota().getNombre()
+                    + (proximaDosis != null ? ". Próxima dosis: " + proximaDosis.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "."));
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "No se pudo registrar la vacuna: " + e.getMessage());
+        }
+        return "mascota".equals(volverA)
+                ? "redirect:/veterinaria/vacunas?mascotaId=" + mascotaId
+                : "redirect:/veterinaria/vacunas";
+    }
+
+    @PostMapping("/vacunas/catalogo")
+    public String agregarVacunaCatalogo(@RequestParam String nombre, RedirectAttributes redirectAttributes) {
+        try {
+            String limpio = nombre != null ? nombre.trim() : "";
+            if (limpio.isEmpty()) {
+                throw new IllegalArgumentException("El nombre es obligatorio.");
+            }
+            com.veterinariapetCcinic.veterinaria_pet_clinic.model.Vacuna v = new com.veterinariapetCcinic.veterinaria_pet_clinic.model.Vacuna();
+            v.setNombre(limpio);
+            vacunaService.guardar(v);
+            redirectAttributes.addFlashAttribute("success", "Vacuna «" + limpio + "» agregada al catálogo.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/veterinaria/vacunas";
+    }
+
+    @PostMapping("/vacunas/{id}/eliminar")
+    public String eliminarVacunaAplicada(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            vacunaAplicadaService.eliminar(id);
+            redirectAttributes.addFlashAttribute("success", "Registro de vacuna eliminado.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "No se pudo eliminar: " + e.getMessage());
+        }
+        return "redirect:/veterinaria/vacunas";
     }
 
     @GetMapping("/alertas")
@@ -1230,13 +1444,142 @@ public String resolverAlerta(@PathVariable Long id, RedirectAttributes redirectA
     @GetMapping("/diagnostico-ia")
     public String diagnosticoIA(Model model) {
         model.addAttribute("currentPage", "diagnostico");
+        model.addAttribute("mascotas", filtrarActivas(mascotaService.listarTodosConCliente()));
+        Usuario usuario = getUsuarioActual();
+        model.addAttribute("diagnosticosRecientes", usuario != null
+                ? diagnosticoIaRepository.findTop5ByVeterinarioIdOrderByFechaDesc(usuario.getId())
+                : List.of());
+        // El formulario de nueva cita está en /recepcionista/**: solo un administrador puede abrirlo desde aquí
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean puedeAgendar = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_ADMINISTRADOR")
+                        || a.getAuthority().equals("ROLE_RECEPCIONISTA"));
+        model.addAttribute("puedeAgendar", puedeAgendar);
         return "Veterinaria/diagnostico-ia";
+    }
+
+    /** Guarda el resultado que devolvió el microservicio de IA (lo llama diagnostico.js). */
+    @PostMapping("/diagnostico-ia/guardar")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> guardarDiagnosticoIA(@RequestBody Map<String, Object> body) {
+        try {
+            String sintomas = texto(body.get("sintomas"));
+            if (sintomas == null || sintomas.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("ok", false, "error", "Los síntomas son obligatorios."));
+            }
+            DiagnosticoIa d = new DiagnosticoIa();
+            d.setVeterinario(getUsuarioActual());
+            Long mascotaId = numeroLong(body.get("mascotaId"));
+            if (mascotaId != null) {
+                d.setMascota(mascotaService.buscarPorId(mascotaId));
+            }
+            d.setEspecie(recortar(texto(body.get("especie")), 30));
+            d.setEdad(numeroDouble(body.get("edad")));
+            d.setTemperatura(numeroDouble(body.get("temperatura")));
+            d.setSintomas(sintomas.trim());
+            d.setTitulo(recortar(texto(body.get("titulo")), 200));
+            Double confianza = numeroDouble(body.get("confianza"));
+            d.setConfianza(confianza != null ? (int) Math.round(confianza) : null);
+            d.setJustificacion(texto(body.get("justificacion")));
+            Object recs = body.get("recomendaciones");
+            if (recs instanceof List<?> lista) {
+                d.setRecomendaciones(String.join(System.lineSeparator(), lista.stream().map(String::valueOf).toList()));
+            }
+            DiagnosticoIa guardado = diagnosticoIaRepository.save(d);
+            return ResponseEntity.ok(Map.of("ok", true, "id", guardado.getId()));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "error",
+                    e.getMessage() != null ? e.getMessage() : "No se pudo guardar el diagnóstico."));
+        }
+    }
+
+    private static String texto(Object o) {
+        return o == null ? null : String.valueOf(o);
+    }
+
+    private static String recortar(String s, int max) {
+        return s != null && s.length() > max ? s.substring(0, max) : s;
+    }
+
+    private static Double numeroDouble(Object o) {
+        if (o == null) return null;
+        if (o instanceof Number n) return n.doubleValue();
+        String s = String.valueOf(o).trim().replace(',', '.');
+        if (s.isEmpty()) return null;
+        try {
+            return Double.valueOf(s);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static Long numeroLong(Object o) {
+        Double d = numeroDouble(o);
+        return d != null ? d.longValue() : null;
     }
 
     @GetMapping("/perfil")
     public String perfil(Model model) {
         model.addAttribute("currentPage", "perfil");
+        Usuario usuario = getUsuarioActual();
+        model.addAttribute("usuario", usuario);
+        if (usuario != null) {
+            model.addAttribute("nombreUsuario", usuario.getNombre());
+            List<Consulta> consultas = new ArrayList<>(consultaService.buscarPorVeterinario(usuario.getId()));
+            consultas.sort(Comparator.comparing(Consulta::getFechaConsulta,
+                    Comparator.nullsLast(Comparator.reverseOrder())));
+            LocalDate hoy = LocalDate.now();
+            model.addAttribute("totalConsultas", consultas.size());
+            model.addAttribute("consultasMes", consultas.stream()
+                    .filter(c -> c.getFechaConsulta() != null
+                            && c.getFechaConsulta().getYear() == hoy.getYear()
+                            && c.getFechaConsulta().getMonth() == hoy.getMonth())
+                    .count());
+            model.addAttribute("pacientesAtendidos", consultas.stream()
+                    .filter(c -> c.getMascota() != null)
+                    .map(c -> c.getMascota().getId())
+                    .distinct()
+                    .count());
+            model.addAttribute("vacunasAplicadas", vacunaAplicadaService.buscarPorVeterinario(usuario.getId()).size());
+            model.addAttribute("diagnosticosIa", diagnosticoIaRepository.countByVeterinarioId(usuario.getId()));
+            model.addAttribute("ultimasConsultas", consultas.stream().limit(6).toList());
+        } else {
+            model.addAttribute("ultimasConsultas", List.of());
+        }
         return "Veterinaria/perfil";
+    }
+
+    @PostMapping("/perfil")
+    public String actualizarPerfil(@RequestParam String nombre,
+                                   @RequestParam String email,
+                                   RedirectAttributes redirectAttributes) {
+        try {
+            Usuario usuario = getUsuarioActual();
+            if (usuario == null) {
+                throw new IllegalStateException("Sesión no válida.");
+            }
+            String nombreLimpio = nombre != null ? nombre.trim() : "";
+            String emailLimpio = email != null ? email.trim().toLowerCase() : "";
+            if (nombreLimpio.length() < 3) {
+                throw new IllegalArgumentException("El nombre debe tener al menos 3 caracteres.");
+            }
+            if (!emailLimpio.matches("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$")) {
+                throw new IllegalArgumentException("El correo no tiene un formato válido.");
+            }
+            Usuario conMismoCorreo = usuarioRepository.findByEmail(emailLimpio).orElse(null);
+            if (conMismoCorreo != null && !conMismoCorreo.getId().equals(usuario.getId())) {
+                throw new IllegalArgumentException("Ese correo ya lo usa otro usuario.");
+            }
+            usuario.setNombre(nombreLimpio);
+            usuario.setEmail(emailLimpio);
+            usuario.setFechaActualizacion(LocalDateTime.now());
+            usuario.setEditadoPor(usuario.getUsername());
+            usuarioRepository.save(usuario);
+            redirectAttributes.addFlashAttribute("success", "Perfil actualizado correctamente.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/veterinaria/perfil";
     }
 
     @GetMapping("/settings")
@@ -1256,7 +1599,9 @@ public String resolverAlerta(@PathVariable Long id, RedirectAttributes redirectA
             model.addAttribute("consultasMes", 0L);
         }
         model.addAttribute("pacientesActivos", filtrarActivas(mascotaService.listarTodosConCliente()).size());
-        model.addAttribute("diagnosticosIa", 0L);
+        model.addAttribute("diagnosticosIa", usuario != null
+                ? diagnosticoIaRepository.countByVeterinarioId(usuario.getId())
+                : diagnosticoIaRepository.count());
         return "Veterinaria/settings";
     }
 

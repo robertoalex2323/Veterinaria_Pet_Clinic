@@ -74,11 +74,10 @@ class DashboardFarmaceutico {
         this.bajoStockCount = num('[data-bajo-stock]');
         this.recetasPendientes = num('[data-recetas-pendientes]');
 
-        const cajas = document.querySelectorAll('.stat-box-value');
-        if (cajas.length >= 1) this.totalMedicamentos = parseInt(cajas[0].textContent) || 0;
-        if (cajas.length >= 2) this.recetasCompletadas = parseInt(cajas[1].textContent) || 0;
-        if (cajas.length >= 3) this.proveedoresActivos = parseInt(cajas[2].textContent) || 0;
-        if (cajas.length >= 4) this.eficienciaPorc = parseInt(cajas[3].textContent) || 0;
+        this.totalMedicamentos = num('[data-kpi="totalMedicamentos"]');
+        this.recetasCompletadas = num('[data-kpi="recetasCompletadas"]');
+        this.proveedoresActivos = num('[data-kpi="proveedoresActivos"]');
+        this.eficienciaPorc = num('[data-kpi="eficienciaPorc"]');
 
         this.stockNormalCount = Math.max(this.totalMedicamentos - this.bajoStockCount, 0);
     }
@@ -113,6 +112,14 @@ class DashboardFarmaceutico {
         return isNaN(n) ? 0 : n;
     }
 
+    _soles(n) {
+        return 'S/ ' + Number(n || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    _esc(v) {
+        return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     _metodoPago(v) {
         return v.metodoPago || v.metodo_pago || v.metodo || 'Efectivo';
     }
@@ -145,6 +152,8 @@ class DashboardFarmaceutico {
             labels,
             datos: buckets.map(n => Math.round(n * 100) / 100)
         };
+        const total = document.getElementById('totalSemana');
+        if (total) total.textContent = this._soles(buckets.reduce((a, b) => a + b, 0));
     }
 
     // ---------- Grafico de ventas (linea) ----------
@@ -154,22 +163,17 @@ class DashboardFarmaceutico {
         if (this.ventasChart) this.ventasChart.destroy();
 
         this.ventasChart = new Chart(canvas.getContext('2d'), {
-            type: 'line',
+            type: 'bar',
             data: {
                 labels: this.datosVentas7Dias.labels,
                 datasets: [{
                     label: 'Ventas (S/)',
                     data: this.datosVentas7Dias.datos,
-                    borderColor: '#10B981',
-                    backgroundColor: 'rgba(16,185,129,.15)',
-                    borderWidth: 3,
-                    fill: true,
-                    tension: .4,
-                    pointRadius: 5,
-                    pointBackgroundColor: '#10B981',
-                    pointBorderColor: '#fff',
-                    pointBorderWidth: 2,
-                    pointHoverRadius: 7
+                    backgroundColor: this.datosVentas7Dias.datos.map((_, i, arr) => i === arr.length - 1 ? '#0f6e56' : '#1d9e75cc'),
+                    hoverBackgroundColor: '#0f6e56',
+                    borderRadius: 6,
+                    borderSkipped: false,
+                    maxBarThickness: 44
                 }]
             },
             options: {
@@ -177,20 +181,23 @@ class DashboardFarmaceutico {
                 maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { labels: { font: { size: 13, weight: '600' }, usePointStyle: true, pointStyle: 'circle' } },
+                    legend: { display: false },
                     tooltip: {
-                        backgroundColor: 'rgba(0,0,0,.8)',
-                        padding: 12,
-                        callbacks: { label: c => 'Ventas: S/ ' + c.parsed.y.toFixed(2) }
+                        backgroundColor: '#101828',
+                        padding: 10,
+                        cornerRadius: 8,
+                        displayColors: false,
+                        callbacks: { label: c => 'Ventas: ' + this._soles(c.parsed.y) }
                     }
                 },
                 scales: {
                     y: {
                         beginAtZero: true,
-                        ticks: { callback: v => 'S/ ' + v, color: '#6b7280', font: { size: 11 } },
-                        grid: { color: '#f3f4f6' }
+                        ticks: { callback: v => 'S/ ' + v, color: '#667085', font: { size: 11 } },
+                        grid: { color: '#eef0f3' },
+                        border: { display: false }
                     },
-                    x: { ticks: { color: '#6b7280', font: { size: 11 } }, grid: { display: false } }
+                    x: { ticks: { color: '#667085', font: { size: 11 } }, grid: { display: false }, border: { display: false } }
                 }
             }
         });
@@ -211,23 +218,22 @@ class DashboardFarmaceutico {
                 labels: ['Stock Normal', 'Stock Bajo'],
                 datasets: [{
                     data: [normal, bajo],
-                    backgroundColor: ['#10B981', '#EF4444'],
+                    backgroundColor: ['#1d9e75', '#f04438'],
                     borderColor: '#fff',
-                    borderWidth: 2,
-                    hoverOffset: 8
+                    borderWidth: 3,
+                    hoverOffset: 6
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                cutout: '72%',
                 plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: { font: { size: 12, weight: '600' }, usePointStyle: true, pointStyle: 'circle', padding: 15 }
-                    },
+                    legend: { display: false },
                     tooltip: {
-                        backgroundColor: 'rgba(0,0,0,.8)',
-                        padding: 12,
+                        backgroundColor: '#101828',
+                        padding: 10,
+                        cornerRadius: 8,
                         callbacks: {
                             label: c => {
                                 const total = c.dataset.data.reduce((a, b) => a + b, 0) || 1;
@@ -247,7 +253,7 @@ class DashboardFarmaceutico {
         if (!tbody) return;
 
         if (!this.ventas.length) {
-            tbody.innerHTML = '<tr><td colspan="4" class="tabla-vacia">No hay ventas registradas todavia.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="4" class="fd-table-empty">Aún no hay ventas registradas.</td></tr>';
             return;
         }
 
@@ -262,10 +268,10 @@ class DashboardFarmaceutico {
             const fechaTxt = f ? f.toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
             const total = this._totalVenta(v);
             return '<tr>' +
-                '<td>' + id + '</td>' +
-                '<td>' + fechaTxt + '</td>' +
-                '<td><span class="pill">' + this._metodoPago(v) + '</span></td>' +
-                '<td class="text-right">S/ ' + total.toFixed(2) + '</td>' +
+                '<td class="fd-sale-id">' + this._esc(id) + '</td>' +
+                '<td class="muted">' + this._esc(fechaTxt) + '</td>' +
+                '<td><span class="fx-badge">' + this._esc(this._metodoPago(v)) + '</span></td>' +
+                '<td class="right num"><b>' + this._soles(total) + '</b></td>' +
                 '</tr>';
         }).join('');
     }
@@ -282,7 +288,6 @@ class DashboardFarmaceutico {
                 ? 'Tienes 1 medicamento con stock bajo. Actualiza el inventario.'
                 : 'Tienes ' + n + ' medicamentos con stock bajo. Actualiza el inventario.';
             alerta.classList.remove('d-none');
-            alerta.style.animation = 'pulse 2s infinite';
         } else {
             alerta.classList.add('d-none');
         }
@@ -290,8 +295,9 @@ class DashboardFarmaceutico {
 
     // ---------- Animaciones ----------
     animarTarjetas() {
-        document.querySelectorAll('.stat-card').forEach((c, i) => {
-            c.style.animation = 'slideInUp .5s ease-out ' + (i * 0.1) + 's both';
+        document.querySelectorAll('.fx-kpi').forEach((c, i) => {
+            c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
+                { duration: 300, delay: i * 60, easing: 'ease-out', fill: 'backwards' });
         });
     }
 
@@ -353,15 +359,22 @@ class DashboardFarmaceutico {
     pintarEstadisticas() {
         const setTxt = (sel, val) => { const el = document.querySelector(sel); if (el) el.textContent = val; };
 
-        setTxt('[data-ventas-hoy]', 'S/ ' + this.ventasHoy);
+        setTxt('[data-ventas-hoy]', this._soles(this.ventasHoy));
         setTxt('[data-bajo-stock]', this.bajoStockCount);
         setTxt('[data-recetas-pendientes]', this.recetasPendientes);
 
-        const cajas = document.querySelectorAll('.stat-box-value');
-        if (cajas[0]) { cajas[0].textContent = this.totalMedicamentos; this._flash(cajas[0]); }
-        if (cajas[1]) { cajas[1].textContent = this.recetasCompletadas; this._flash(cajas[1]); }
-        if (cajas[2]) { cajas[2].textContent = this.proveedoresActivos; this._flash(cajas[2]); }
-        if (cajas[3]) { cajas[3].textContent = this.eficienciaPorc + '%'; this._flash(cajas[3]); }
+        const kpis = {
+            totalMedicamentos: this.totalMedicamentos,
+            recetasCompletadas: this.recetasCompletadas,
+            proveedoresActivos: this.proveedoresActivos,
+            eficienciaPorc: this.eficienciaPorc + '%'
+        };
+        Object.entries(kpis).forEach(([clave, valor]) => {
+            const el = document.querySelector(`[data-kpi="${clave}"]`);
+            if (el && el.textContent !== String(valor)) { el.textContent = valor; this._flash(el); }
+        });
+        const barra = document.querySelector('[data-kpi-bar="eficienciaPorc"]');
+        if (barra) barra.style.width = Math.min(Math.max(this.eficienciaPorc, 0), 100) + '%';
     }
 
     _flash(el) {
@@ -375,7 +388,7 @@ class DashboardFarmaceutico {
         tipo = tipo || 'info';
         const toast = document.createElement('div');
         toast.className = 'toast-notif toast-' + tipo;
-        toast.innerHTML = '<strong>' + titulo + '</strong><p>' + mensaje + '</p>';
+        toast.innerHTML = '<strong>' + this._esc(titulo) + '</strong><p>' + this._esc(mensaje) + '</p>';
         document.body.appendChild(toast);
         setTimeout(() => {
             toast.style.animation = 'slideOutRight .3s ease-out forwards';

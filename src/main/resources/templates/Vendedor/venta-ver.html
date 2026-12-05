@@ -5,91 +5,319 @@
 <head>
     <meta charset="UTF-8">
     <title>Detalle de Venta - Vendedor</title>
-    <link rel="stylesheet" th:href="@{/Css/historial_ventas-vendedor.css}" />
 </head>
 
 <body>
 <div id="content">
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="mb-0"><i class="fas fa-receipt text-primary"></i> Detalle de Venta</h2>
-            <p class="text-muted mb-0" th:text="${venta != null ? 'Venta #' + venta.id : ''}"></p>
-        </div>
-        <div>
-            <a class="btn btn-outline-secondary shadow-sm" th:href="@{/vendedor/ventas/historial}">
-                <i class="fas fa-arrow-left me-2"></i> Volver
-            </a>
-        </div>
+    <!-- Estilos propios de la página (van dentro del contenido porque el layout reemplaza el <head>) -->
+    <style>
+        .dv-hero {
+            background: linear-gradient(135deg, #0F6E56 0%, #1D9E75 60%, #34c08f 100%);
+            border-radius: 18px;
+            color: #fff;
+            padding: 28px 32px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(15, 110, 86, .25);
+        }
+        .dv-hero::after {
+            content: "";
+            position: absolute;
+            right: -60px; top: -60px;
+            width: 220px; height: 220px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .08);
+        }
+        .dv-hero .dv-icon {
+            width: 58px; height: 58px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, .18);
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 1.6rem;
+            flex-shrink: 0;
+        }
+        .dv-hero .dv-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; opacity: .8; }
+        .dv-hero .dv-total { font-size: 2.2rem; font-weight: 800; line-height: 1.1; }
+        .dv-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 12px; border-radius: 999px;
+            font-size: .8rem; font-weight: 600;
+            background: rgba(255, 255, 255, .2); color: #fff;
+        }
+
+        .dv-card {
+            background: #fff;
+            border-radius: 16px;
+            border: 1px solid #eef0f4;
+            box-shadow: 0 2px 10px rgba(17, 24, 39, .04);
+            height: 100%;
+        }
+        .dv-info { padding: 20px 22px; display: flex; gap: 14px; align-items: flex-start; }
+        .dv-info .dv-info-icon {
+            width: 44px; height: 44px; border-radius: 12px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 1.1rem; flex-shrink: 0;
+        }
+        .dv-info-icon.verde { background: #E1F5EE; color: #0F6E56; }
+        .dv-info-icon.azul { background: #E0ECFF; color: #2563EB; }
+        .dv-info-icon.ambar { background: #FFF4D6; color: #B7791F; }
+        .dv-info .dv-k { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: #6B7280; font-weight: 600; }
+        .dv-info .dv-v { font-weight: 700; color: #111827; font-size: 1.02rem; word-break: break-word; }
+        .dv-info .dv-s { font-size: .85rem; color: #6B7280; }
+
+        .dv-card-header {
+            padding: 16px 22px;
+            border-bottom: 1px solid #eef0f4;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .dv-card-header h6 { margin: 0; font-weight: 700; color: #111827; }
+
+        .dv-table { margin: 0; }
+        .dv-table thead th {
+            background: #F8FAFC;
+            color: #6B7280;
+            font-size: .75rem; text-transform: uppercase; letter-spacing: .05em;
+            font-weight: 700; border-bottom: 1px solid #eef0f4;
+            padding: 12px 22px; white-space: nowrap;
+        }
+        .dv-table tbody td { padding: 14px 22px; border-color: #f1f3f6; vertical-align: middle; }
+        .dv-table tbody tr:hover { background: #FAFCFB; }
+        .dv-thumb {
+            width: 44px; height: 44px; border-radius: 10px;
+            object-fit: cover; background: #E1F5EE; color: #0F6E56;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-weight: 700; flex-shrink: 0;
+        }
+        .dv-qty {
+            display: inline-block; min-width: 38px; text-align: center;
+            padding: 3px 10px; border-radius: 8px;
+            background: #F3F4F6; font-weight: 700;
+        }
+
+        .dv-resumen { padding: 22px; }
+        .dv-resumen .dv-row { display: flex; justify-content: space-between; padding: 7px 0; color: #374151; }
+        .dv-resumen .dv-row.descuento { color: #DC2626; }
+        .dv-resumen .dv-total-row {
+            margin-top: 10px; padding: 16px 18px; border-radius: 12px;
+            background: #E1F5EE; color: #0F6E56;
+            display: flex; justify-content: space-between; align-items: center;
+            font-weight: 800; font-size: 1.35rem;
+        }
+
+        @media (max-width: 576px) {
+            .dv-hero { padding: 22px 20px; }
+            .dv-hero .dv-total { font-size: 1.7rem; }
+            .dv-table thead { display: none; }
+            .dv-table tbody tr {
+                display: grid;
+                grid-template-columns: 1fr auto;
+                gap: 4px 12px;
+                padding: 12px 16px;
+                border-bottom: 1px solid #f1f3f6;
+            }
+            .dv-table tbody td { padding: 0; border: none; }
+            .dv-table tbody td.dv-col-prod { grid-column: 1 / -1; }
+            .dv-table tbody td[data-label]::before {
+                content: attr(data-label) ": ";
+                color: #6B7280; font-size: .8rem;
+            }
+            .dv-table tbody td.dv-col-sub { text-align: right; }
+        }
+
+        @media print {
+            .sidebar, .navbar-custom, .dv-acciones, .sidebar-toggle, .alert { display: none !important; }
+            .main-content { margin: 0 !important; }
+            .dv-hero { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .dv-card { box-shadow: none; }
+        }
+    </style>
+
+    <!-- Encabezado -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 dv-acciones">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a th:href="@{/vendedor/ventas/historial}" class="text-decoration-none">Historial de ventas</a></li>
+                <li class="breadcrumb-item active" aria-current="page" th:text="${venta != null ? 'Venta #' + venta.id : 'Detalle'}">Venta</li>
+            </ol>
+        </nav>
+        <a class="btn btn-outline-secondary shadow-sm" th:href="@{/vendedor/ventas/historial}">
+            <i class="fas fa-arrow-left me-2"></i> Volver
+        </a>
     </div>
 
     <div th:if="${venta == null}" class="alert alert-warning">
-        Venta no encontrada.
+        <i class="fas fa-exclamation-triangle me-2"></i> Venta no encontrada.
     </div>
 
-    <div th:if="${venta != null}" class="card shadow-sm">
-        <div class="card-body p-4">
-            <div class="row g-4 mb-3">
-                <div class="col-md-6">
-                    <div class="text-muted small">Cliente</div>
-                    <div class="fw-bold" th:text="${venta.cliente != null ? venta.cliente.nombre : '-'}"></div>
-                    <div class="text-muted small" th:text="${venta.cliente != null ? venta.cliente.telefono : ''}"></div>
-                </div>
-                <div class="col-md-3">
-                    <div class="text-muted small">Método de pago</div>
-                    <div class="fw-bold" th:text="${venta.metodoPago}"></div>
-                </div>
-                <div class="col-md-3">
-                    <div class="text-muted small">Fecha</div>
-                    <div class="fw-bold" th:text="${venta.fecha}"></div>
-                </div>
-            </div>
+    <th:block th:if="${venta != null}">
 
-            <div class="table-responsive">
-                <table class="table table-hover align-middle">
-                    <thead>
-                    <tr>
-                        <th>Producto</th>
-                        <th>Cantidad</th>
-                        <th>Precio unitario</th>
-                        <th>Subtotal</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="d : ${venta.detalles}">
-                        <td th:text="${d.producto != null ? d.producto.nombre : '-'}"></td>
-                        <td th:text="${d.cantidad}"></td>
-                        <td th:text="${d.precioUnitario}"></td>
-                        <td th:text="${d.subtotal}"></td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="row justify-content-end mt-3">
-                <div class="col-md-4">
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">Subtotal</span>
-                        <span th:text="${venta.subtotal}"></span>
-                    </div>
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">IGV</span>
-                        <span th:text="${venta.igv}"></span>
-                    </div>
-                    <div class="d-flex justify-content-between fw-bold fs-5">
-                        <span>Total</span>
-                        <span th:text="${venta.total}"></span>
+        <!-- Hero con número y total -->
+        <div class="dv-hero mb-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 position-relative" style="z-index:1">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="dv-icon"><i class="fas fa-receipt"></i></span>
+                    <div>
+                        <div class="dv-label">Comprobante de venta</div>
+                        <h2 class="mb-1 fw-bold" th:text="|Venta #${#numbers.formatInteger(venta.id, 6)}|">Venta #000001</h2>
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="dv-chip">
+                                <i class="far fa-calendar"></i>
+                                <span th:text="${venta.fecha != null ? #temporals.format(venta.fecha, 'dd/MM/yyyy') : '-'}">01/01/2026</span>
+                            </span>
+                            <span class="dv-chip">
+                                <i class="far fa-clock"></i>
+                                <span th:text="${venta.fecha != null ? #temporals.format(venta.fecha, 'HH:mm') : '-'}">10:00</span>
+                            </span>
+                            <span class="dv-chip" th:if="${venta.comprobanteEnviado != null and venta.comprobanteEnviado}">
+                                <i class="fas fa-envelope-circle-check"></i> Comprobante enviado
+                            </span>
+                        </div>
                     </div>
                 </div>
-            </div>
-
-            <div class="d-flex justify-content-end mt-4">
-                <a class="btn btn-primary shadow-sm" th:href="@{/vendedor/ventas/{id}/boleta.pdf(id=${venta.id})}">
-                    <i class="fas fa-file-pdf me-2"></i> Descargar boleta
-                </a>
+                <div class="text-md-end">
+                    <div class="dv-label">Total pagado</div>
+                    <div class="dv-total" th:text="|S/ ${venta.total != null ? #numbers.formatDecimal(venta.total, 1, 'COMMA', 2, 'POINT') : '0.00'}|">S/ 0.00</div>
+                    <div class="small opacity-75" th:text="|${#lists.size(venta.detalles)} producto(s)|">0 productos</div>
+                </div>
             </div>
         </div>
-    </div>
+
+        <!-- Tarjetas de información -->
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-md-4">
+                <div class="dv-card dv-info">
+                    <span class="dv-info-icon verde"><i class="fas fa-user"></i></span>
+                    <div style="min-width:0">
+                        <div class="dv-k">Cliente</div>
+                        <div class="dv-v" th:text="${venta.cliente != null ? venta.cliente.nombre : 'Cliente general'}">Cliente</div>
+                        <div class="dv-s" th:if="${venta.cliente != null and venta.cliente.telefono != null}">
+                            <i class="fas fa-phone-alt me-1"></i><span th:text="${venta.cliente.telefono}"></span>
+                        </div>
+                        <div class="dv-s" th:if="${venta.cliente != null and venta.cliente.email != null}">
+                            <i class="fas fa-envelope me-1"></i><span th:text="${venta.cliente.email}"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="dv-card dv-info">
+                    <span class="dv-info-icon azul">
+                        <i th:class="${venta.metodoPago != null and #strings.containsIgnoreCase(venta.metodoPago, 'tarjeta')} ? 'fas fa-credit-card'
+                                   : (${venta.metodoPago != null and (#strings.containsIgnoreCase(venta.metodoPago, 'yape') or #strings.containsIgnoreCase(venta.metodoPago, 'plin'))} ? 'fas fa-mobile-alt'
+                                   : 'fas fa-money-bill-wave')"></i>
+                    </span>
+                    <div>
+                        <div class="dv-k">Método de pago</div>
+                        <div class="dv-v" th:text="${venta.metodoPago != null ? venta.metodoPago : '-'}">EFECTIVO</div>
+                        <div class="dv-s" th:if="${venta.codigoOperacion != null and !#strings.isEmpty(venta.codigoOperacion)}">
+                            Op. <span class="fw-semibold" th:text="${venta.codigoOperacion}"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="dv-card dv-info">
+                    <span class="dv-info-icon ambar"><i class="fas fa-user-tie"></i></span>
+                    <div>
+                        <div class="dv-k">Atendido por</div>
+                        <div class="dv-v" th:text="${venta.usuario != null ? venta.usuario.nombre : '-'}">Vendedor</div>
+                        <div class="dv-s" th:if="${venta.recetaMedica != null}">
+                            <i class="fas fa-prescription me-1"></i> Con receta médica
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Productos -->
+            <div class="col-12 col-xl-8">
+                <div class="dv-card">
+                    <div class="dv-card-header">
+                        <h6><i class="fas fa-box-open text-success me-2"></i>Productos vendidos</h6>
+                        <span class="badge rounded-pill text-bg-light border" th:text="|${#lists.size(venta.detalles)} ítem(s)|">0</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table dv-table align-middle">
+                            <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-center">Cantidad</th>
+                                <th class="text-end">Precio unit.</th>
+                                <th class="text-end">Subtotal</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="d : ${venta.detalles}"
+                                th:with="nombreItem=${d.producto != null ? d.producto.nombre : (d.medicamento != null ? d.medicamento.nombre : 'Producto')}">
+                                <td class="dv-col-prod">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <img th:if="${d.producto != null and d.producto.foto != null and !#strings.isEmpty(d.producto.foto)}"
+                                             th:src="${d.producto.foto}" class="dv-thumb" alt="">
+                                        <span th:unless="${d.producto != null and d.producto.foto != null and !#strings.isEmpty(d.producto.foto)}"
+                                              class="dv-thumb">
+                                            <i th:class="${d.medicamento != null} ? 'fas fa-pills' : 'fas fa-box'"></i>
+                                        </span>
+                                        <div>
+                                            <div class="fw-semibold" th:text="${nombreItem}">Producto</div>
+                                            <div class="small text-muted"
+                                                 th:text="${d.producto != null ? (d.producto.categoria != null ? d.producto.categoria : 'Producto') : (d.medicamento != null ? 'Medicamento' + (d.medicamento.presentacion != null ? ' · ' + d.medicamento.presentacion : '') : '')}">Categoría</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-center" data-label="Cant."><span class="dv-qty" th:text="${d.cantidad}">1</span></td>
+                                <td class="text-end" data-label="P. unit."
+                                    th:text="|S/ ${d.precioUnitario != null ? #numbers.formatDecimal(d.precioUnitario, 1, 'COMMA', 2, 'POINT') : '0.00'}|">S/ 0.00</td>
+                                <td class="text-end fw-bold dv-col-sub"
+                                    th:text="|S/ ${d.subtotal != null ? #numbers.formatDecimal(d.subtotal, 1, 'COMMA', 2, 'POINT') : '0.00'}|">S/ 0.00</td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(venta.detalles)}">
+                                <td colspan="4" class="text-center text-muted py-4">Esta venta no tiene productos registrados.</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resumen -->
+            <div class="col-12 col-xl-4">
+                <div class="dv-card">
+                    <div class="dv-card-header">
+                        <h6><i class="fas fa-calculator text-success me-2"></i>Resumen</h6>
+                    </div>
+                    <div class="dv-resumen">
+                        <div class="dv-row">
+                            <span>Subtotal</span>
+                            <span th:text="|S/ ${venta.subtotal != null ? #numbers.formatDecimal(venta.subtotal, 1, 'COMMA', 2, 'POINT') : '0.00'}|">S/ 0.00</span>
+                        </div>
+                        <div class="dv-row descuento" th:if="${venta.descuentoAplicado != null and venta.descuentoAplicado.signum() > 0}">
+                            <span><i class="fas fa-tag me-1"></i>Descuento</span>
+                            <span th:text="|- S/ ${#numbers.formatDecimal(venta.descuentoAplicado, 1, 'COMMA', 2, 'POINT')}|">- S/ 0.00</span>
+                        </div>
+                        <div class="dv-row">
+                            <span>IGV (18%)</span>
+                            <span th:text="|S/ ${venta.igv != null ? #numbers.formatDecimal(venta.igv, 1, 'COMMA', 2, 'POINT') : '0.00'}|">S/ 0.00</span>
+                        </div>
+                        <div class="dv-total-row">
+                            <span>Total</span>
+                            <span th:text="|S/ ${venta.total != null ? #numbers.formatDecimal(venta.total, 1, 'COMMA', 2, 'POINT') : '0.00'}|">S/ 0.00</span>
+                        </div>
+
+                        <div class="d-grid gap-2 mt-4 dv-acciones">
+                            <a class="btn btn-success btn-lg shadow-sm" th:href="@{/vendedor/ventas/{id}/boleta.pdf(id=${venta.id})}">
+                                <i class="fas fa-file-pdf me-2"></i> Descargar boleta
+                            </a>
+                            <button type="button" class="btn btn-outline-secondary" onclick="window.print()">
+                                <i class="fas fa-print me-2"></i> Imprimir
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </th:block>
 
 </div>
 </body>

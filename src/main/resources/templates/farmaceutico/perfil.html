@@ -5,153 +5,209 @@
     <title>Mi Perfil - Farmacéutico</title>
 </head>
 <body>
-<div id="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="mb-0"><i class="fas fa-user-circle text-primary"></i> Mi Perfil</h2>
-            <p class="text-muted mb-0">Gestiona tu información personal y configuración de seguridad</p>
-        </div>
-    </div>
+<div id="content" class="pf"
+     th:with="nom=${usuario != null and usuario.nombre != null and !#strings.isEmpty(usuario.nombre) ? usuario.nombre : nombreUsuario},
+              userLogin=${usuario != null ? usuario.username : nombreUsuario},
+              foto=${usuario != null and usuario.fotoUrl != null and !#strings.isEmpty(usuario.fotoUrl) ? usuario.fotoUrl : null},
+              portada=${usuario != null and usuario.portadaUrl != null and !#strings.isEmpty(usuario.portadaUrl) ? usuario.portadaUrl : null},
+              rolTexto='Farmacéutico',
+              accion=@{/farmaceutico/perfil/actualizar}">
+
+    <!-- ============ ENCABEZADO ============ -->
+    <header class="pf-head">
+        <span class="pf-eyebrow"><i class="fas fa-user-gear"></i> Cuenta</span>
+        <h1>Mi perfil</h1>
+        <p>Gestiona tu información personal y la seguridad de tu acceso.</p>
+    </header>
 
     <!-- Alertas -->
-    <div th:if="${success}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
-        <i class="fas fa-check-circle me-1"></i> <span th:text="${success}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <div th:if="${success}" class="pf-alert ok alert alert-dismissible fade show" role="alert">
+        <i class="fas fa-circle-check"></i> <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
-        <i class="fas fa-exclamation-circle me-1"></i> <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <div th:if="${error}" class="pf-alert bad alert alert-dismissible fade show" role="alert">
+        <i class="fas fa-circle-exclamation"></i> <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
 
-    <div class="row">
-        <!-- Tarjeta de Resumen Izquierda -->
-        <div class="col-lg-4 mb-4">
-            <div class="perfil-card h-100">
-                <div class="perfil-header-bg">
-                    <div class="avatar-container">
-                        <!-- Generar inicial de nombre si no hay foto -->
-                        <div class="avatar-placeholder fw-bold">
-                            <span th:text="${usuario != null and usuario.nombre != null and !usuario.nombre.empty ? usuario.nombre.substring(0,1).toUpperCase() : 'F'}">F</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="perfil-info-section px-4">
-                    <h4 class="fw-bold mb-1" th:text="${usuario != null ? usuario.nombre : nombreUsuario}">Nombre de Usuario</h4>
-                    <p class="text-primary fw-bold mb-0" th:text="${usuario != null ? 'Rol: ' + usuario.rol : 'FARMACÉUTICO'}">FARMACÉUTICO</p>
-                    <p class="text-muted small mt-2 mb-0"><i class="fas fa-at me-1"></i> <span th:text="${usuario != null ? usuario.username : 'usuario'}">@usuario</span></p>
-                </div>
-
-                <div class="p-4">
-                    <div class="nav flex-column nav-pills" id="v-pills-tab" role="tablist" aria-orientation="vertical">
-                        <button class="nav-link active text-start" id="v-pills-perfil-tab" data-bs-toggle="pill" data-bs-target="#v-pills-perfil" type="button" role="tab">
-                            <i class="fas fa-id-card me-2"></i> Información Personal
-                        </button>
-                        <button class="nav-link text-start" id="v-pills-seguridad-tab" data-bs-toggle="pill" data-bs-target="#v-pills-seguridad" type="button" role="tab">
-                            <i class="fas fa-shield-alt me-2"></i> Seguridad y Clave
-                        </button>
-                    </div>
+    <!-- ============ TARJETA DE IDENTIDAD ============ -->
+    <section class="pf-card pf-hero">
+        <div class="pf-cover" th:classappend="${portada != null} ? ' has-image' : ''">
+            <img class="pf-cover-img" th:if="${portada != null}" th:src="@{${portada}}" alt="Portada del perfil">
+            <div class="pf-cover-actions">
+                <label class="pf-cover-btn" for="pfPortadaInput" role="button">
+                    <i class="fas fa-camera"></i> <span data-pf-portada-texto th:text="${portada != null ? 'Cambiar portada' : 'Agregar portada'}">Agregar portada</span>
+                </label>
+                <button type="button" class="pf-cover-btn icon" data-pf-quitar="portada" th:hidden="${portada == null}" title="Quitar portada" aria-label="Quitar portada">
+                    <i class="far fa-trash-can"></i>
+                </button>
+            </div>
+            <input type="file" id="pfPortadaInput" accept="image/png,image/jpeg,image/webp,image/gif" data-pf-upload="portada" hidden>
+        </div>
+        <div class="pf-identity">
+            <div class="pf-avatar-wrap">
+                <span class="pf-avatar" th:classappend="${foto != null} ? ' has-image' : ''">
+                    <img th:if="${foto != null}" th:src="@{${foto}}" alt="Foto de perfil">
+                    <span class="pf-initial" th:text="${nom != null and !#strings.isEmpty(nom) ? #strings.toUpperCase(#strings.substring(nom, 0, 1)) : '?'}">U</span>
+                </span>
+                <label class="pf-avatar-btn" for="pfFotoInput" role="button" title="Cambiar foto de perfil" aria-label="Cambiar foto de perfil">
+                    <i class="fas fa-camera"></i>
+                </label>
+                <input type="file" id="pfFotoInput" accept="image/png,image/jpeg,image/webp,image/gif" data-pf-upload="foto" hidden>
+            </div>
+            <div class="pf-who">
+                <h2 th:text="${nom}">Nombre de usuario</h2>
+                <div class="pf-meta">
+                    <span class="pf-badge" th:text="${rolTexto}">Rol</span>
+                    <span><i class="fas fa-at"></i> <span th:text="${userLogin}">usuario</span></span>
+                    <span th:if="${usuario != null and usuario.email != null and !#strings.isEmpty(usuario.email)}"><i class="far fa-envelope"></i> <span th:text="${usuario.email}">correo@dominio.com</span></span>
                 </div>
             </div>
+            <div class="pf-identity-actions">
+                <label class="pf-btn" for="pfFotoInput" role="button"><i class="fas fa-camera"></i> <span data-pf-foto-texto th:text="${foto != null ? 'Cambiar foto' : 'Agregar foto'}">Agregar foto</span></label>
+                <button type="button" class="pf-btn danger" data-pf-quitar="foto" th:hidden="${foto == null}"><i class="far fa-trash-can"></i> Quitar foto</button>
+            </div>
         </div>
+        <dl class="pf-stats">
+            <div>
+                <dt><i class="fas fa-box-open"></i> Recetas dispensadas</dt>
+                <dd th:text="${perfilRecetasDispensadas ?: 0}">0</dd>
+            </div>
+            <div>
+                <dt><i class="far fa-clock"></i> Recetas por atender</dt>
+                <dd th:text="${perfilRecetasPendientes ?: 0}">0</dd>
+            </div>
+            <div>
+                <dt><i class="fas fa-pills"></i> Medicamentos en inventario</dt>
+                <dd th:text="${perfilMedicamentos ?: 0}">0</dd>
+            </div>
+        </dl>
+    </section>
 
-        <!-- Contenido Central Derecha -->
-        <div class="col-lg-8">
-            <div class="perfil-card h-100 p-4 p-md-5">
-                <div class="tab-content" id="v-pills-tabContent">
+    <!-- ============ CONFIGURACIÓN ============ -->
+    <div class="pf-layout">
+        <aside class="pf-card pf-nav">
+            <div class="nav flex-column nav-pills" id="v-pills-tab" role="tablist" aria-orientation="vertical">
+                <button class="nav-link active" id="v-pills-perfil-tab" data-bs-toggle="pill" data-bs-target="#v-pills-perfil" type="button" role="tab" aria-controls="v-pills-perfil" aria-selected="true">
+                    <span class="pf-ico"><i class="far fa-id-card"></i></span>
+                    <span><b>Información personal</b><small>Nombre y correo</small></span>
+                </button>
+                <button class="nav-link" id="v-pills-seguridad-tab" data-bs-toggle="pill" data-bs-target="#v-pills-seguridad" type="button" role="tab" aria-controls="v-pills-seguridad" aria-selected="false">
+                    <span class="pf-ico info"><i class="fas fa-shield-halved"></i></span>
+                    <span><b>Seguridad</b><small>Cambio de contraseña</small></span>
+                </button>
+            </div>
+        </aside>
 
-                    <!-- TAB: INFO PERSONAL -->
-                    <div class="tab-pane fade show active" id="v-pills-perfil" role="tabpanel">
-                        <h4 class="mb-4 fw-bold text-dark"><i class="fas fa-user-edit text-primary me-2"></i> Editar Información</h4>
-                        <form th:action="@{/farmaceutico/perfil/actualizar}" method="post">
-                            <div class="row g-4">
-                                <div class="col-md-6">
-                                    <label class="form-label fw-bold text-dark">Nombre Completo <span class="text-danger">*</span></label>
+        <section class="pf-card pf-panel">
+            <div class="tab-content" id="v-pills-tabContent">
+
+                <!-- TAB: INFORMACIÓN PERSONAL -->
+                <div class="tab-pane fade show active" id="v-pills-perfil" role="tabpanel" aria-labelledby="v-pills-perfil-tab">
+                    <form th:action="${accion}" method="post">
+                        <header class="pf-panel-head">
+                            <h3>Información personal</h3>
+                            <p>Estos datos se muestran en el sistema y en los documentos que generes.</p>
+                        </header>
+
+                        <div class="pf-panel-body">
+                            <div class="pf-grid">
+                                <div class="pf-field">
+                                    <label for="nombre">Nombre completo <span class="req">*</span></label>
                                     <div class="input-group">
                                         <span class="input-group-text"><i class="fas fa-user"></i></span>
                                         <input type="text" class="form-control" name="nombre" id="nombre" th:value="${usuario != null ? usuario.nombre : ''}" required>
                                     </div>
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label fw-bold text-dark">Nombre de Usuario (Login)</label>
+                                <div class="pf-field">
+                                    <label for="email">Correo electrónico <span class="req">*</span></label>
                                     <div class="input-group">
-                                        <span class="input-group-text"><i class="fas fa-at"></i></span>
-                                        <input type="text" class="form-control" th:value="${usuario != null ? usuario.username : nombreUsuario}" disabled readonly>
-                                    </div>
-                                    <div class="form-text">El usuario de acceso no puede ser modificado.</div>
-                                </div>
-                                <div class="col-md-12">
-                                    <label class="form-label fw-bold text-dark">Correo Electrónico <span class="text-danger">*</span></label>
-                                    <div class="input-group">
-                                        <span class="input-group-text"><i class="fas fa-envelope"></i></span>
+                                        <span class="input-group-text"><i class="far fa-envelope"></i></span>
                                         <input type="email" class="form-control" name="email" id="email" th:value="${usuario != null ? usuario.email : ''}" required>
                                     </div>
                                 </div>
-                                <div class="col-md-12">
-                                    <label class="form-label fw-bold text-dark">Rol Asignado</label>
+                                <div class="pf-field">
+                                    <label for="loginUsuario">Usuario de acceso</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-at"></i></span>
+                                        <input type="text" class="form-control" id="loginUsuario" th:value="${userLogin}" disabled readonly>
+                                        <span class="input-group-text pf-lock" title="No editable"><i class="fas fa-lock"></i></span>
+                                    </div>
+                                    <span class="pf-help">El usuario de acceso no se puede modificar.</span>
+                                </div>
+                                <div class="pf-field">
+                                    <label for="rolUsuario">Rol asignado</label>
                                     <div class="input-group">
                                         <span class="input-group-text"><i class="fas fa-briefcase"></i></span>
-                                        <input type="text" class="form-control" th:value="${usuario != null ? usuario.rol : 'FARMACEUTICO'}" disabled readonly>
+                                        <input type="text" class="form-control" id="rolUsuario" th:value="${rolTexto}" disabled readonly>
+                                        <span class="input-group-text pf-lock" title="No editable"><i class="fas fa-lock"></i></span>
                                     </div>
+                                    <span class="pf-help">Lo asigna el administrador.</span>
                                 </div>
                             </div>
-
-                            <hr class="my-4">
-                            <div class="text-end">
-                                <button type="submit" class="btn btn-primary shadow-sm"><i class="fas fa-save me-2"></i> Guardar Cambios</button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <!-- TAB: SEGURIDAD -->
-                    <div class="tab-pane fade" id="v-pills-seguridad" role="tabpanel">
-                        <h4 class="mb-4 fw-bold text-dark"><i class="fas fa-lock text-primary me-2"></i> Cambio de Contraseña</h4>
-                        <div class="alert alert-warning mb-4">
-                            <i class="fas fa-info-circle me-2"></i> Por razones de seguridad, asegúrate de utilizar una contraseña fuerte (combinación de letras, números y símbolos).
                         </div>
 
-                        <!-- Mismo endpoint que la pestaña de información, enviando los campos ocultos requeridos -->
-                        <form id="formSeguridad" th:action="@{/farmaceutico/perfil/actualizar}" method="post">
-                            <input type="hidden" name="nombre" id="hiddenNombre" th:value="${usuario != null ? usuario.nombre : ''}">
-                            <input type="hidden" name="email" id="hiddenEmail" th:value="${usuario != null ? usuario.email : ''}">
+                        <footer class="pf-panel-foot">
+                            <button type="reset" class="pf-btn">Descartar</button>
+                            <button type="submit" class="pf-btn primary"><i class="fas fa-check"></i> Guardar cambios</button>
+                        </footer>
+                    </form>
+                </div>
 
-                            <div class="row g-4">
-                                <div class="col-md-12">
-                                    <label class="form-label fw-bold text-dark">Contraseña Actual</label>
+                <!-- TAB: SEGURIDAD -->
+                <div class="tab-pane fade" id="v-pills-seguridad" role="tabpanel" aria-labelledby="v-pills-seguridad-tab">
+                    <!-- Mismo endpoint que la pestaña de información: perfil.js copia nombre y email en los campos ocultos -->
+                    <form id="formSeguridad" th:action="${accion}" method="post">
+                        <input type="hidden" name="nombre" id="hiddenNombre" th:value="${usuario != null ? usuario.nombre : ''}">
+                        <input type="hidden" name="email" id="hiddenEmail" th:value="${usuario != null ? usuario.email : ''}">
+
+                        <header class="pf-panel-head">
+                            <h3>Cambiar contraseña</h3>
+                            <p>Usa una contraseña que no utilices en otros sitios.</p>
+                        </header>
+
+                        <div class="pf-panel-body">
+                            <div class="pf-tip">
+                                <i class="fas fa-shield-halved"></i>
+                                <p>Una contraseña segura combina <b>mayúsculas</b>, <b>números</b> y <b>símbolos</b>, y tiene al menos 6 caracteres.</p>
+                            </div>
+
+                            <div class="pf-grid">
+                                <div class="pf-field span-all">
+                                    <label for="currentPassword">Contraseña actual</label>
                                     <div class="input-group">
                                         <span class="input-group-text"><i class="fas fa-key"></i></span>
-                                        <input type="password" class="form-control" name="currentPassword" id="currentPassword" placeholder="Ingrese su clave actual">
-                                        <span class="input-group-text bg-light password-toggle"><i class="fas fa-eye text-muted"></i></span>
+                                        <input type="password" class="form-control" name="currentPassword" id="currentPassword" placeholder="Tu contraseña actual" autocomplete="current-password">
+                                        <span class="input-group-text password-toggle" role="button" title="Mostrar u ocultar"><i class="fas fa-eye"></i></span>
                                     </div>
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label fw-bold text-dark">Nueva Contraseña</label>
+                                <div class="pf-field">
+                                    <label for="newPassword">Nueva contraseña</label>
                                     <div class="input-group">
                                         <span class="input-group-text"><i class="fas fa-lock"></i></span>
-                                        <input type="password" class="form-control" name="newPassword" id="newPassword" placeholder="Mínimo 6 caracteres">
-                                        <span class="input-group-text bg-light password-toggle"><i class="fas fa-eye text-muted"></i></span>
+                                        <input type="password" class="form-control" name="newPassword" id="newPassword" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+                                        <span class="input-group-text password-toggle" role="button" title="Mostrar u ocultar"><i class="fas fa-eye"></i></span>
                                     </div>
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label fw-bold text-dark">Confirmar Contraseña</label>
+                                <div class="pf-field">
+                                    <label for="confirmPassword">Confirmar contraseña</label>
                                     <div class="input-group">
                                         <span class="input-group-text"><i class="fas fa-lock"></i></span>
-                                        <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" placeholder="Repita la nueva clave">
-                                        <span class="input-group-text bg-light password-toggle"><i class="fas fa-eye text-muted"></i></span>
+                                        <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" placeholder="Repite la nueva contraseña" autocomplete="new-password">
+                                        <span class="input-group-text password-toggle" role="button" title="Mostrar u ocultar"><i class="fas fa-eye"></i></span>
                                     </div>
                                 </div>
                             </div>
+                        </div>
 
-                            <hr class="my-4">
-                            <div class="text-end">
-                                <button type="submit" class="btn btn-primary shadow-sm"><i class="fas fa-key me-2"></i> Actualizar Contraseña</button>
-                            </div>
-                        </form>
-                    </div>
-
+                        <footer class="pf-panel-foot">
+                            <button type="submit" class="pf-btn primary"><i class="fas fa-key"></i> Actualizar contraseña</button>
+                        </footer>
+                    </form>
                 </div>
+
             </div>
-        </div>
+        </section>
     </div>
 
     <script th:src="@{/Js/perfil.js}"></script>

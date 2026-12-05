@@ -6,227 +6,185 @@
 </head>
 <body>
 <div id="content">
-    <!-- Encabezado -->
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+
+    <!-- ============ ENCABEZADO ============ -->
+    <header class="fx-head">
         <div>
-            <h2 class="fw-bold mb-0 text-dark"><i class="fas fa-file-prescription me-2 text-primary"></i>Verificación de Recetas</h2>
-            <p class="text-muted">Valida y dispensa las recetas emitidas por los veterinarios.</p>
+            <span class="fx-eyebrow"><i class="fas fa-file-prescription"></i> Recetas</span>
+            <h1>Verificación de recetas</h1>
+            <p>Valida las recetas que envían los veterinarios y dispénsalas: el stock se descuenta automáticamente.</p>
         </div>
-        <div class="d-flex gap-2">
-            <button class="btn btn-outline-primary btn-lg shadow-sm" onclick="filtrarRecetas('todas')">
-                <i class="fas fa-list me-2"></i>Todas
-            </button>
-            <button class="btn btn-warning btn-lg shadow-sm" onclick="filtrarRecetas('pendientes')">
-                <i class="fas fa-clock me-2"></i>Pendientes
-                <span class="badge bg-dark ms-1" id="pendientesCount">0</span>
-            </button>
-        </div>
-    </div>
+    </header>
 
-    <!-- Buscador -->
-    <div class="mb-4">
-        <div class="input-group shadow-sm">
-            <span class="input-group-text bg-light border-0"><i class="fas fa-search text-muted"></i></span>
-            <input type="text" id="searchReceta" class="form-control border-0" placeholder="Buscar por paciente, veterinario o medicamento...">
-        </div>
-    </div>
+    <!-- ============ RESUMEN POR ESTADO (también filtra) ============ -->
+    <section class="fx-kpis fr-kpis">
+        <button type="button" class="fx-card fx-kpi fr-kpi" data-filtro="PENDIENTE">
+            <span class="fx-kpi-top">Por validar <span class="fx-ico warn"><i class="far fa-clock"></i></span></span>
+            <span class="fx-kpi-value" th:text="${(conteoRecetas?.get('PENDIENTE') ?: 0)}">0</span>
+            <span class="fx-kpi-foot">Esperan revisión</span>
+        </button>
+        <button type="button" class="fx-card fx-kpi fr-kpi" data-filtro="VALIDADA">
+            <span class="fx-kpi-top">Por dispensar <span class="fx-ico info"><i class="fas fa-clipboard-check"></i></span></span>
+            <span class="fx-kpi-value" th:text="${(conteoRecetas?.get('VALIDADA') ?: 0)}">0</span>
+            <span class="fx-kpi-foot">Validadas, listas para entregar</span>
+        </button>
+        <button type="button" class="fx-card fx-kpi fr-kpi" data-filtro="DISPENSADA">
+            <span class="fx-kpi-top">Dispensadas <span class="fx-ico"><i class="fas fa-box-open"></i></span></span>
+            <span class="fx-kpi-value" th:text="${(conteoRecetas?.get('DISPENSADA') ?: 0)}">0</span>
+            <span class="fx-kpi-foot">Entregadas al cliente</span>
+        </button>
+        <button type="button" class="fx-card fx-kpi fr-kpi" data-filtro="RECHAZADA">
+            <span class="fx-kpi-top">Rechazadas <span class="fx-ico bad"><i class="fas fa-ban"></i></span></span>
+            <span class="fx-kpi-value" th:text="${(conteoRecetas?.get('RECHAZADA') ?: 0)}">0</span>
+            <span class="fx-kpi-foot">No se pudieron atender</span>
+        </button>
+    </section>
 
-    <!-- Tabla de Recetas -->
-    <div class="card border-0 shadow-sm">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" id="recetasTable">
-                <thead class="table-light">
+    <!-- ============ TABLA ============ -->
+    <section class="fx-card">
+        <div class="fx-toolbar">
+            <div class="fx-search">
+                <i class="fas fa-search"></i>
+                <input type="search" id="searchReceta" placeholder="Buscar por paciente, veterinario o medicamento...">
+            </div>
+            <div class="fx-filters" role="group" aria-label="Filtrar por estado">
+                <button type="button" class="active" data-filtro="TODAS">Todas <span th:text="${#lists.size(recetasMedicas)}">0</span></button>
+                <button type="button" data-filtro="ACCION">Requieren acción <span id="pendientesCount" th:text="${(conteoRecetas?.get('PENDIENTE') ?: 0) + (conteoRecetas?.get('VALIDADA') ?: 0)}">0</span></button>
+                <button type="button" data-filtro="DISPENSADA">Dispensadas</button>
+                <button type="button" data-filtro="RECHAZADA">Rechazadas</button>
+            </div>
+        </div>
+
+        <div class="fx-table-wrap" th:if="${!#lists.isEmpty(recetasMedicas)}">
+            <table class="fx-table" id="recetasTable">
+                <thead>
                 <tr>
-                    <th>#</th>
+                    <th>Receta</th>
                     <th>Paciente</th>
-                    <th>Especie</th>
                     <th>Veterinario</th>
-                    <th>Fecha</th>
                     <th>Medicamentos</th>
                     <th>Estado</th>
-                    <th class="text-center">Acciones</th>
+                    <th class="right">Acciones</th>
                 </tr>
                 </thead>
                 <tbody id="recetasTableBody">
-                <tr th:each="receta, iter : ${recetasMedicas}">
-                    <td class="fw-bold" th:text="${receta.id}">1</td>
+                <tr th:each="receta : ${recetasMedicas}"
+                    th:with="urgente=${receta.observaciones != null and #strings.contains(receta.observaciones, 'Prioridad: Urgente')},
+                             estado=${receta.estado.name()}"
+                    th:attr="data-id=${receta.id}, data-estado=${estado},
+                             data-paciente=${receta.paciente != null ? receta.paciente.nombre : ''},
+                             data-especie=${receta.paciente != null ? ((receta.paciente.especie ?: '') + (receta.paciente.raza != null ? ' / ' + receta.paciente.raza : '')) : ''},
+                             data-veterinario=${receta.veterinario != null ? receta.veterinario.nombre : ''},
+                             data-fecha=${receta.fecha != null ? #temporals.format(receta.fecha, 'dd/MM/yyyy') : ''}"
+                    th:classappend="${urgente and (estado == 'PENDIENTE' or estado == 'VALIDADA')} ? 'fr-urgent' : ''">
                     <td>
-                        <span class="fw-bold" th:text="${receta.paciente?.nombre}">Luna</span>
-                    </td>
-                    <td th:text="${receta.paciente?.especie}">Perro</td>
-                    <td th:text="${receta.veterinario?.nombre}">Dr. Gómez</td>
-                    <td th:text="${receta.fecha != null ? #temporals.format(receta.fecha, 'dd/MM/yyyy') : ''}">19/06/2026</td>
-                    <td>
-                        <span class="badge bg-primary-soft text-primary" 
-                              th:text="${receta.items?.size() + ' medicamento(s)'}"
-                              th:if="${receta.items != null and !receta.items.isEmpty()}">
-                            2 medicamento(s)
-                        </span>
-                        <span class="badge bg-secondary-soft text-secondary" th:unless="${receta.items != null and !receta.items.isEmpty()}">
-                            Sin items
-                        </span>
+                        <b class="fr-id" th:text="${'#' + receta.id}">#1</b>
+                        <small class="fr-date" th:text="${receta.fecha != null ? #temporals.format(receta.fecha, 'dd/MM/yyyy') : 'Sin fecha'}">19/06/2026</small>
                     </td>
                     <td>
-                        <span th:if="${receta.estado.name() == 'PENDIENTE'}" class="badge estado-pendiente">
-                            <i class="fas fa-clock me-1"></i>Pendiente
-                        </span>
-                        <span th:if="${receta.estado.name() == 'VALIDADA'}" class="badge estado-validada">
-                            <i class="fas fa-check-circle me-1"></i>Validada
-                        </span>
-                        <span th:if="${receta.estado.name() == 'DISPENSADA'}" class="badge estado-dispensada">
-                            <i class="fas fa-prescription-bottle me-1"></i>Dispensada
-                        </span>
-                        <span th:if="${receta.estado.name() == 'RECHAZADA'}" class="badge estado-rechazada">
-                            <i class="fas fa-times-circle me-1"></i>Rechazada
-                        </span>
+                        <div class="fx-cell-main">
+                            <span class="fx-avatar"><i class="fas fa-paw"></i></span>
+                            <div>
+                                <b th:text="${receta.paciente != null ? receta.paciente.nombre : 'Sin paciente'}">Luna</b>
+                                <small th:text="${receta.paciente != null and receta.paciente.especie != null ? receta.paciente.especie : '—'}">Perro</small>
+                            </div>
+                        </div>
                     </td>
-                    <td class="text-center">
-                        <div class="d-flex gap-1 justify-content-center" th:if="${receta.estado.name() == 'PENDIENTE'}">
-                            <button class="btn btn-sm btn-success" 
-                                    th:attr="data-id=${receta.id}"
-                                    onclick="validarReceta(this)" 
-                                    title="Validar receta">
-                                <i class="fas fa-check-circle"></i> Validar
+                    <td th:text="${receta.veterinario != null ? receta.veterinario.nombre : '—'}">Dr. Gómez</td>
+                    <td>
+                        <div class="fr-tags">
+                            <span th:each="item, it : ${receta.items}" th:if="${it.index < 2}"
+                                  th:text="${(item.medicamento != null ? item.medicamento.nombre : 'Medicamento') + (item.cantidad != null ? ' ×' + item.cantidad : '')}">Amoxicilina ×1</span>
+                            <span class="more" th:if="${receta.items != null and receta.items.size() > 2}" th:text="${'+' + (receta.items.size() - 2)}">+1</span>
+                            <em th:if="${receta.items == null or receta.items.isEmpty()}">Sin ítems</em>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="fr-state">
+                            <span th:if="${estado == 'PENDIENTE'}" class="fx-badge warn dot">Por validar</span>
+                            <span th:if="${estado == 'VALIDADA'}" class="fx-badge info dot">Por dispensar</span>
+                            <span th:if="${estado == 'DISPENSADA'}" class="fx-badge ok dot">Dispensada</span>
+                            <span th:if="${estado == 'RECHAZADA'}" class="fx-badge bad dot">Rechazada</span>
+                            <span th:if="${urgente and (estado == 'PENDIENTE' or estado == 'VALIDADA')}" class="fr-urgent-tag"><i class="fas fa-bolt"></i> Urgente</span>
+                        </div>
+                    </td>
+                    <td class="right">
+                        <div class="fr-actions">
+                            <button th:if="${estado == 'PENDIENTE'}" type="button" class="fx-btn sm primary" data-action="validar" th:attr="data-id=${receta.id}">
+                                <i class="fas fa-clipboard-check"></i> Validar
                             </button>
-                            <button class="btn btn-sm btn-primary" 
-                                    th:attr="data-id=${receta.id}"
-                                    onclick="verDetalleReceta(this)" 
-                                    title="Ver detalle">
-                                <i class="fas fa-eye"></i>
+                            <button th:if="${estado == 'VALIDADA'}" type="button" class="fx-btn sm primary" data-action="dispensar" th:attr="data-id=${receta.id}">
+                                <i class="fas fa-box-open"></i> Dispensar
+                            </button>
+                            <button type="button" class="fx-icon-btn" data-action="detalle" th:attr="data-id=${receta.id}" title="Ver detalle" aria-label="Ver detalle">
+                                <i class="far fa-eye"></i>
                             </button>
                         </div>
-                        <div class="d-flex gap-1 justify-content-center" th:if="${receta.estado.name() == 'VALIDADA'}">
-                            <button class="btn btn-sm btn-success" 
-                                    th:attr="data-id=${receta.id}"
-                                    onclick="dispensarReceta(this)" 
-                                    title="Dispensar">
-                                <i class="fas fa-prescription-bottle"></i> Dispensar
-                            </button>
-                            <button class="btn btn-sm btn-outline-info" 
-                                    th:attr="data-id=${receta.id}"
-                                    onclick="verDetalleReceta(this)" 
-                                    title="Ver detalle">
-                                <i class="fas fa-eye"></i>
-                            </button>
-                        </div>
-                        <span th:if="${receta.estado.name() == 'DISPENSADA'}" class="text-success fw-bold">
-                            <i class="fas fa-check"></i> Completada
-                        </span>
-                        <span th:if="${receta.estado.name() == 'RECHAZADA'}" class="text-danger fw-bold">
-                            <i class="fas fa-ban"></i> Rechazada
-                        </span>
-                    </td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(recetasMedicas)}">
-                    <td colspan="8" class="text-center py-5">
-                        <i class="fas fa-file-prescription fa-3x text-muted mb-3"></i>
-                        <h5 class="text-muted">No hay recetas registradas</h5>
-                        <p class="text-muted">Las recetas creadas por los veterinarios aparecerán aquí.</p>
                     </td>
                 </tr>
                 </tbody>
             </table>
+            <div class="fx-empty" id="recetasSinResultados" hidden>
+                <i class="fas fa-magnifying-glass"></i>
+                <strong>Sin resultados</strong>
+                <p>No hay recetas que coincidan con el filtro o la búsqueda.</p>
+            </div>
         </div>
-    </div>
-<!-- Modal de Detalle de Receta -->
-<div class="modal fade" id="detalleRecetaModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title"><i class="fas fa-file-prescription me-2"></i>Detalle de Receta #<span id="detalleRecetaId"></span></h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body p-4">
-                <div class="row g-3 mb-4">
-                    <div class="col-md-6">
-                        <div class="detalle-card">
-                            <h6 class="detalle-titulo"><i class="fas fa-user me-2 text-primary"></i>Paciente</h6>
-                            <p class="detalle-contenido" id="detallePaciente">-</p>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="detalle-card">
-                            <h6 class="detalle-titulo"><i class="fas fa-paw me-2 text-success"></i>Especie / Raza</h6>
-                            <p class="detalle-contenido" id="detalleEspecie">-</p>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="detalle-card">
-                            <h6 class="detalle-titulo"><i class="fas fa-user-md me-2 text-info"></i>Veterinario</h6>
-                            <p class="detalle-contenido" id="detalleVeterinario">-</p>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="detalle-card">
-                            <h6 class="detalle-titulo"><i class="fas fa-calendar me-2 text-warning"></i>Fecha de Emisión</h6>
-                            <p class="detalle-contenido" id="detalleFecha">-</p>
-                        </div>
-                    </div>
-                    <div class="col-12">
-                        <div class="detalle-card">
-                            <h6 class="detalle-titulo"><i class="fas fa-stethoscope me-2 text-secondary"></i>Observaciones</h6>
-                            <p class="detalle-contenido" id="detalleObservaciones">-</p>
-                        </div>
-                    </div>
-                </div>
 
-                <h6 class="fw-bold mb-3"><i class="fas fa-pills me-2 text-primary"></i>Medicamentos Recetados</h6>
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Medicamento</th>
-                                <th>Cantidad</th>
-                                <th>Dosis</th>
-                                <th>Unidad</th>
-                                <th>Via</th>
-                                <th>Frecuencia</th>
-                                <th>Duracion</th>
-                                <th>Notas</th>
-                                <th>Stock Actual</th>
-                                <th>Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody id="detalleItemsBody">
-                        </tbody>
-                    </table>
-                </div>
+        <div class="fx-empty" th:if="${#lists.isEmpty(recetasMedicas)}">
+            <i class="fas fa-file-prescription"></i>
+            <strong>No hay recetas registradas</strong>
+            <p>Las recetas que envíen los veterinarios aparecerán aquí.</p>
+        </div>
+    </section>
 
-                <!-- Resultado de validación -->
-                <div id="validacionResultado" class="mt-3 d-none">
-                    <hr>
-                    <h6 class="fw-bold mb-3"><i class="fas fa-clipboard-check me-2 text-primary"></i>Resultado de Validación</h6>
-                    <div id="validacionMensajes"></div>
+    <!-- ============ MODAL DETALLE ============ -->
+    <div class="modal fade" id="detalleRecetaModal" tabindex="-1" aria-labelledby="detalleRecetaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content fx-modal">
+                <div class="modal-header">
+                    <span class="fx-modal-icon"><i class="fas fa-file-prescription"></i></span>
+                    <div>
+                        <h5 class="modal-title" id="detalleRecetaTitulo">Receta #<span id="detalleRecetaId"></span></h5>
+                        <p class="fx-modal-sub"><span id="detalleEstadoBadge" class="fx-badge">-</span> <span id="detalleFechaSub"></span></p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                <button type="button" class="btn btn-success d-none" id="btnDispensarDesdeModal" onclick="dispensarDesdeModal()">
-                    <i class="fas fa-prescription-bottle me-2"></i>Dispensar
-                </button>
+                <div class="modal-body">
+                    <dl class="fr-info">
+                        <div><dt><i class="fas fa-paw"></i> Paciente</dt><dd id="detallePaciente">-</dd></div>
+                        <div><dt><i class="fas fa-dna"></i> Especie / raza</dt><dd id="detalleEspecie">-</dd></div>
+                        <div><dt><i class="fas fa-user-doctor"></i> Veterinario</dt><dd id="detalleVeterinario">-</dd></div>
+                        <div><dt><i class="far fa-calendar"></i> Fecha de emisión</dt><dd id="detalleFecha">-</dd></div>
+                    </dl>
+
+                    <div class="fr-notes">
+                        <span>Indicaciones del veterinario</span>
+                        <p id="detalleObservaciones">-</p>
+                    </div>
+
+                    <h6 class="fr-subtitle">Medicamentos recetados <span id="detalleItemsCount" class="fx-badge">0</span></h6>
+                    <div id="detalleItems" class="fr-items"></div>
+
+                    <div id="validacionResultado" hidden>
+                        <h6 class="fr-subtitle">Resultado de la validación</h6>
+                        <div id="validacionMensajes"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="fx-btn" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="button" class="fx-btn primary" id="btnValidarDesdeModal" hidden>
+                        <i class="fas fa-clipboard-check"></i> Validar receta
+                    </button>
+                    <button type="button" class="fx-btn primary" id="btnDispensarDesdeModal" hidden>
+                        <i class="fas fa-box-open"></i> Dispensar
+                    </button>
+                </div>
             </div>
         </div>
     </div>
-</div>
 
-<!-- Modal de Resultado de Dispensa -->
-<div class="modal fade" id="resultadoModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header" id="resultadoModalHeader">
-                <h5 class="modal-title" id="resultadoModalTitle">Resultado</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body" id="resultadoModalBody">
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script th:src="@{/Js/recetas-farmaceutico.js}"></script>
+    <script th:src="@{/Js/recetas-farmaceutico.js}"></script>
 </div>
 </body>
 </html>

@@ -12,7 +12,7 @@
     <link rel="stylesheet" th:href="@{/Css/dashboard.css}">
     <link rel="stylesheet" th:if="${currentPage == 'clientes'}" th:href="@{/Css/clientes.css}">
     <link rel="stylesheet" th:if="${currentPage == 'mascotas'}" th:href="@{/Css/mascotas.css}">
-    <link rel="stylesheet" th:if="${currentPage == 'citas'}" th:href="@{/Css/citas.css}">
+    <link rel="stylesheet" th:if="${currentPage == 'citas' || currentPage == 'cola-espera'}" th:href="@{/Css/citas.css}">
     <link rel="stylesheet" th:if="${currentPage == 'agenda'}" th:href="@{/Css/agenda.css}">
     <link rel="stylesheet" th:if="${currentPage == 'horarios'}" th:href="@{/Css/horarios.css}">
     <link rel="stylesheet" th:if="${currentPage == 'pagos'}" th:href="@{/Css/pagos.css}">
@@ -114,7 +114,7 @@
             <div class="navbar-custom">
                 <div class="d-flex justify-content-between align-items-center">
                     <h4 class="mb-0">
-                        <i class="fas fa-clinic-medical"></i> Veterinaria Pet Clinic
+                        <i class="fas fa-clinic-medical"></i> <span class="brand-text">Veterinaria Pet Clinic</span>
                     </h4>
                     <div class="d-flex align-items-center">
                         <link rel="stylesheet" th:href="@{/css/busqueda-universal.css}" th:if="${currentPage == 'agenda' || currentPage == 'citas'}">
@@ -214,6 +214,7 @@
             }, 5000);
         });
     </script>
+    <script th:src="@{/Js/sidebar-responsive.js}"></script>
 </body>
 
 </html>

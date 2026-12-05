@@ -1,232 +1,182 @@
-/* ===========================
-   PROVEEDORES - CARDS
-=========================== */
+/* =====================================================================
+   Proveedores del farmacéutico (prefijo fp-)
+   Base visual en farmacia-theme.css
+   ===================================================================== */
 
-.card-proveedor {
+.fp-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.fp-count { font-size: 13px; color: var(--fx-muted); white-space: nowrap; }
+.fp-count b { color: var(--fx-text); font-variant-numeric: tabular-nums; }
+
+/* ---------------- Directorio ---------------- */
+.fp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 16px;
+    padding: 18px;
+}
+
+.fp-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--fx-border);
+    border-radius: var(--fx-radius);
     background: #fff;
-    border-radius: 16px;
-    border: 2px solid #111;
-    box-shadow: 6px 6px 0 #111;
-    overflow: hidden;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
+    transition: border-color .15s, box-shadow .15s, transform .15s;
 }
 
-.card-proveedor:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 8px 8px 0 #111;
+.fp-grid .fp-card:hover {
+    border-color: #c7e9dc;
+    box-shadow: 0 8px 24px rgba(16, 24, 40, .08);
+    transform: translateY(-2px);
 }
 
-/* Header */
-.card-proveedor-header {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 1.25rem 1.25rem 0.75rem;
-}
-
-.prov-avatar {
-    width: 52px;
-    height: 52px;
-    border-radius: 12px;
-    border: 2px solid #111;
-    background: #E8F5E9;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.5rem;
-    color: #1D9E75;
-    flex-shrink: 0;
-}
-
-.prov-header-info {
-    flex: 1;
-    min-width: 0;
-}
-
-.prov-nombre {
-    font-size: 1.1rem;
-    font-weight: 700;
-    margin: 0 0 2px;
-    color: #111;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.prov-ruc {
-    font-size: 0.8rem;
-    color: #6B7280;
-    font-weight: 600;
-    letter-spacing: 0.3px;
-}
-
-/* Body */
-.card-proveedor-body {
-    padding: 0.5rem 1.25rem 1rem;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-}
-
-.prov-detalle {
+.fp-card-head {
     display: flex;
     align-items: flex-start;
-    gap: 0.75rem;
+    gap: 12px;
+    padding: 16px 16px 12px;
 }
 
-.detalle-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    border: 1.5px solid #E5E7EB;
-    background: #F9FAFB;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.8rem;
-    color: #6B7280;
+.fp-avatar {
+    width: 44px;
+    height: 44px;
     flex-shrink: 0;
-    margin-top: 2px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--fx-primary-2), var(--fx-primary));
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
 }
 
-.prov-detalle div {
+.fp-title { flex: 1; min-width: 0; }
+
+.fp-title h3 {
+    margin: 0 0 3px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--fx-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fp-ruc {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--fx-muted);
+}
+
+.fp-ruc b {
+    font-weight: 600;
+    color: #344054;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .02em;
+}
+
+.fp-card-head .fx-badge { flex-shrink: 0; gap: 5px; }
+
+.fp-details {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 12px 16px 14px;
+    list-style: none;
+    border-top: 1px solid #f0f2f5;
     flex: 1;
+}
+
+.fp-details li {
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    align-items: start;
+    gap: 8px;
+    font-size: 13.5px;
+    color: #344054;
     min-width: 0;
 }
 
-.detalle-label {
-    display: block;
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: #9CA3AF;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-}
+.fp-details li > i { margin-top: 3px; text-align: center; color: #98a2b3; font-size: 12.5px; }
 
-.detalle-valor {
-    display: block;
-    font-size: 0.85rem;
-    color: #111;
-    font-weight: 500;
-    word-break: break-word;
-}
+.fp-details li > span,
+.fp-details li > a { overflow-wrap: anywhere; }
 
-/* Footer */
-.card-proveedor-footer {
+.fp-details a { color: var(--fx-primary); text-decoration: none; font-weight: 500; }
+.fp-details a:hover { text-decoration: underline; }
+
+.fp-details em { font-style: normal; color: #98a2b3; }
+
+.fp-card-foot {
     display: flex;
-    gap: 0.5rem;
-    padding: 0.75rem 1.25rem 1.25rem;
-    border-top: 1px solid #E5E7EB;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-top: 1px solid #f0f2f5;
+    background: var(--fx-subtle);
+    border-radius: 0 0 var(--fx-radius) var(--fx-radius);
 }
 
-.card-proveedor-footer .btn {
-    flex: 1;
-    font-weight: 600;
-    font-size: 0.85rem;
-    border-radius: 8px;
-    border-width: 2px;
-}
-
-/* Buscador */
-#searchProveedor {
-    border-radius: 10px !important;
-    padding: 0.75rem 1rem;
-    transition: all 0.2s ease;
-}
-#searchProveedor:focus {
-    background-color: #fff;
-    border-color: #1D9E75 !important;
-    box-shadow: 0 0 0 3px rgba(29, 158, 117, 0.15) !important;
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-    .card-proveedor {
-        box-shadow: 4px 4px 0 #111;
-    }
-    .prov-avatar {
-        width: 44px;
-        height: 44px;
-        font-size: 1.2rem;
-    }
-}
-
-/* ===========================
-   BARRA DE ESTADÍSTICAS
-=========================== */
-.proveedores-stats-bar {
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-}
-
-.stat-chip {
+/* ---------------- Formulario ---------------- */
+.fp-back {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
-    background: #E8F5E9;
-    border: 2px solid #111;
-    border-radius: 999px;
-    padding: 0.5rem 1.1rem;
-    font-size: 0.9rem;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 13px;
     font-weight: 600;
-    color: #111;
+    color: var(--fx-muted);
+    text-decoration: none;
 }
 
-.stat-chip i {
-    color: #1D9E75;
+.fp-back:hover { color: var(--fx-primary); }
+
+.fp-form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 20px;
+    align-items: start;
 }
 
-.stat-chip strong {
-    color: #1D9E75;
-    font-size: 1rem;
+.fp-form-foot {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--fx-border);
+    background: var(--fx-subtle);
+    border-radius: 0 0 var(--fx-radius) var(--fx-radius);
 }
 
-/* ===========================
-   FORMULARIO: VALIDACIÓN RUC
-=========================== */
-#rucInput.is-valid {
-    border-color: #1D9E75 !important;
-    background-image: none;
-}
+.fp-form-foot .fx-footer-note { margin-right: auto; font-size: 12.5px; color: var(--fx-muted); }
+.fp-form-foot .req { color: #d92d20; }
 
-#rucInput.is-invalid {
-    border-color: #EF4444 !important;
-    background-image: none;
-}
+#formProveedor .fx-card-body { padding: 20px 22px; }
 
-/* ===========================
-   VISTA PREVIA (form-proveedor)
-=========================== */
-.preview-label {
-    font-size: 0.8rem;
+.fp-preview { position: sticky; top: 20px; display: grid; gap: 10px; }
+
+.fp-preview-label {
+    margin: 0;
+    font-size: 11px;
     font-weight: 700;
+    letter-spacing: .05em;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: #6B7280;
-    margin-bottom: 0.75rem;
+    color: var(--fx-muted);
 }
 
-.preview-sticky {
-    position: sticky;
-    top: 1.5rem;
+.fp-preview .fx-help { margin: 0; }
+
+@media (max-width: 1100px) {
+    .fp-form-layout { grid-template-columns: 1fr; }
+    .fp-preview { position: static; }
 }
 
-.preview-sticky .card-proveedor {
-    box-shadow: 5px 5px 0 #111;
-}
-
-.preview-sticky .card-proveedor-footer {
-    display: none;
-}
-
-@media (max-width: 991px) {
-    .preview-sticky {
-        position: static;
-        margin-top: 1.5rem;
-    }
+@media (max-width: 768px) {
+    .fp-kpis { grid-template-columns: 1fr; }
+    .fp-grid { padding: 14px; grid-template-columns: 1fr; }
 }

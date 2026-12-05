@@ -5,567 +5,406 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Solicitudes de Medicamentos</title>
     <link rel="stylesheet" th:href="@{/Css/dashboard-veterinaria.css}">
+    <link rel="stylesheet" th:href="@{/Css/solicitudes-veterinaria.css}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="icon" type="image/x-icon" th:href="@{/Imagen/Iconos/logo.png}">
 </head>
-<body>
+<body class="sq-body">
 <div class="app">
     <div th:replace="~{fragments/sidebar-veterinaria :: sidebar}"></div>
-    <main class="main solicitudes-page">
-        <header class="header">
-            <div class="status-pill"><span class="status-dot"></span>Sistema activo</div>
+
+    <main class="main sq-page">
+        <!-- Encabezado -->
+        <header class="sq-head">
+            <div>
+                <span class="sq-eyebrow"><i class="fas fa-prescription-bottle-medical"></i> Farmacia</span>
+                <h1>Solicitudes de medicamentos</h1>
+                <p>Prepara la receta del paciente y envíala a farmacia. Aquí también puedes seguir su estado.</p>
+            </div>
+            <span class="sq-system">Sistema activo</span>
         </header>
 
-        <section class="hero solicitudes-hero">
-            <h1>Solicitudes de Medicamentos</h1>
-            <p>Envia solicitudes a farmacia y visualiza el dashboard del farmaceutico.</p>
+        <div th:if="${success}" class="sq-flash ok"><i class="fas fa-circle-check"></i> <span th:text="${success}"></span></div>
+        <div th:if="${error}" class="sq-flash err"><i class="fas fa-circle-exclamation"></i> <span th:text="${error}"></span></div>
+
+        <!-- Indicadores -->
+        <section class="sq-kpis">
+            <article class="sq-kpi">
+                <span class="sq-kpi-icon purple"><i class="fas fa-file-prescription"></i></span>
+                <div><b th:text="${totalSolicitudes}">0</b><small>Total enviadas</small></div>
+            </article>
+            <article class="sq-kpi">
+                <span class="sq-kpi-icon amber"><i class="far fa-clock"></i></span>
+                <div><b th:text="${solicitudesPendientes}">0</b><small>Pendientes</small></div>
+            </article>
+            <article class="sq-kpi">
+                <span class="sq-kpi-icon blue"><i class="fas fa-clipboard-check"></i></span>
+                <div><b th:text="${solicitudesValidadas ?: 0}">0</b><small>Validadas</small></div>
+            </article>
+            <article class="sq-kpi">
+                <span class="sq-kpi-icon green"><i class="fas fa-box-open"></i></span>
+                <div><b th:text="${solicitudesDispensadas}">0</b><small>Dispensadas</small></div>
+            </article>
+            <article class="sq-kpi">
+                <span class="sq-kpi-icon red"><i class="fas fa-ban"></i></span>
+                <div><b th:text="${solicitudesRechazadas ?: 0}">0</b><small>Rechazadas</small></div>
+            </article>
         </section>
 
-        <div class="request-tabs">
-            <button class="request-tab active" type="button" data-request-view="form">
-                <i class="fas fa-capsules"></i>
-                Solicitar Medicamentos
-            </button>
-            <button class="request-tab" type="button" data-request-view="pharmacy">
-                <i class="fas fa-receipt"></i>
-                Vista Farmaceutico
-                <span th:if="${solicitudesPendientes > 0}" th:text="${solicitudesPendientes + ' pendiente'}">1 pendiente</span>
-            </button>
+        <!-- Pestañas -->
+        <div class="sq-tabbar">
+            <nav class="sq-tabs" role="tablist" aria-label="Secciones de solicitudes">
+                <button type="button" class="sq-tab active" role="tab" aria-selected="true" data-sq-tab="nueva">
+                    <i class="fas fa-file-circle-plus"></i> Nueva solicitud
+                </button>
+                <button type="button" class="sq-tab" role="tab" aria-selected="false" data-sq-tab="historial">
+                    <i class="fas fa-clock-rotate-left"></i> Mis solicitudes
+                    <span class="sq-tab-count" th:text="${totalSolicitudes}">0</span>
+                </button>
+            </nav>
+            <p class="sq-tabbar-hint" th:if="${solicitudesPendientes > 0}">
+                <span class="sq-dot"></span>
+                <span th:text="${solicitudesPendientes == 1 ? '1 solicitud esperando revisión de farmacia' : solicitudesPendientes + ' solicitudes esperando revisión de farmacia'}">1 solicitud esperando revisión</span>
+            </p>
         </div>
 
-        <div th:if="${success}" class="alert success-alert request-alert" th:text="${success}"></div>
-        <div th:if="${error}" class="alert error-alert request-alert" th:text="${error}"></div>
+        <!-- ================= NUEVA SOLICITUD ================= -->
+        <section class="sq-view" id="sqVistaNueva" data-sq-view="nueva">
+            <form th:action="@{/veterinaria/solicitud-medicamentos}" method="post" class="sq-new" id="sqForm" novalidate>
+                <div class="sq-form">
 
-        <section class="request-layout" id="solicitudFormView">
-            <form th:action="@{/veterinaria/solicitud-medicamentos}" method="post" class="request-workspace">
-                <section class="panel request-card patient-request-card">
-                    <div class="section-title">
-                        <div class="section-icon blue"><i class="fas fa-pills"></i></div>
-                        <div>
-                            <h2>Nueva Solicitud de Medicamentos</h2>
-                            <p>La solicitud llegara al dashboard del farmaceutico.</p>
-                        </div>
-                    </div>
-
-                    <label class="field-label">Paciente</label>
-                    <div class="patient-choice-grid" th:if="${!#lists.isEmpty(mascotas)}">
-                        <label class="patient-choice" th:each="mascota, iter : ${mascotas}">
-                            <input type="radio" name="mascotaId" th:value="${mascota.id}" th:checked="${iter.index == 0}" required>
-                            <span class="pet-emoji"
-                                  th:text="${#strings.containsIgnoreCase(mascota.especie ?: '', 'gato') ? 'G' : (#strings.containsIgnoreCase(mascota.especie ?: '', 'ave') ? 'A' : (#strings.containsIgnoreCase(mascota.especie ?: '', 'reptil') ? 'R' : 'P'))}">P</span>
-                            <strong th:text="${mascota.nombre}">Luna</strong>
-                            <small th:text="${mascota.especie}">Perro</small>
-                        </label>
-                    </div>
-                    <div class="empty-state compact-empty" th:if="${#lists.isEmpty(mascotas)}">
-                        <p>No hay pacientes activos para solicitar medicamentos.</p>
-                    </div>
-
-                    <div class="patient-meta-row">
-                        <div>
-                            <span>Pacientes</span>
-                            <strong th:text="${#lists.size(mascotas)}">0</strong>
-                        </div>
-                        <div>
-                            <span>Solicitudes</span>
-                            <strong th:text="${totalSolicitudes}">0</strong>
-                        </div>
-                        <div>
-                            <span>Pendientes</span>
-                            <strong th:text="${solicitudesPendientes}">0</strong>
-                        </div>
-                        <div>
-                            <span>Dispensadas</span>
-                            <strong th:text="${solicitudesDispensadas}">0</strong>
-                        </div>
-                    </div>
-
-                    <div class="request-field-grid">
-                        <label>
-                            <span>Diagnostico</span>
-                            <input type="text" name="diagnostico" placeholder="Ej: Infeccion bacteriana, gastritis...">
-                        </label>
-                        <label>
-                            <span>Prioridad</span>
-                            <select name="prioridad">
-                                <option value="Normal">Normal</option>
-                                <option value="Urgente">Urgente</option>
-                            </select>
-                        </label>
-                    </div>
-                </section>
-
-                <section class="panel medicine-builder-card">
-                    <div class="medicine-builder-header">
-                        <h2>Medicamentos</h2>
-                        <button type="button" class="mini-action-button" id="addMedicationBtn">
-                            <i class="fas fa-plus"></i>
-                            Agregar
-                        </button>
-                    </div>
-
-                    <div id="medicationItems" class="medication-items">
-                        <article class="medication-request-item" data-medication-item>
-                            <div class="medication-item-top">
-                                <span>Medicamento #<b data-medication-number>1</b></span>
-                                <button type="button" class="icon-only remove-medication" title="Eliminar medicamento">
-                                    <i class="far fa-trash-alt"></i>
-                                </button>
+                    <!-- 1. Paciente -->
+                    <section class="sq-card">
+                        <header class="sq-card-head">
+                            <h2><span class="sq-num">1</span> Paciente</h2>
+                            <div class="sq-search sm" th:if="${#lists.size(mascotas) > 6}">
+                                <i class="fas fa-search"></i>
+                                <input type="search" id="sqBuscarPaciente" placeholder="Buscar paciente o dueño...">
                             </div>
+                        </header>
 
-                            <div class="medication-row primary">
-                                <select name="medicamentoIds" required>
-                                    <option value="">Nombre del medicamento</option>
-                                    <option th:each="med : ${medicamentos}"
-                                            th:value="${med.id}"
-                                            th:attr="data-stock=${med.stock != null ? med.stock : 0}"
-                                            th:text="${med.nombre + ' (stock: ' + med.stock + ')'}"></option>
-                                </select>
-                                <select name="vias">
-                                    <option>Oral</option>
-                                    <option>Topica</option>
-                                    <option>Inyectable</option>
-                                    <option>Oftalmica</option>
-                                    <option>Otica</option>
-                                </select>
-                            </div>
+                        <div class="sq-patients" th:if="${!#lists.isEmpty(mascotas)}">
+                            <label class="sq-patient" th:each="mascota, iter : ${mascotas}"
+                                   th:attr="data-search=${#strings.toLowerCase(mascota.nombre + ' ' + (mascota.cliente != null ? mascota.cliente.nombre : '') + ' ' + mascota.especie)}">
+                                <input type="radio" name="mascotaId" th:value="${mascota.id}"
+                                       th:checked="${mascotaPreseleccionadaId != null ? mascota.id == mascotaPreseleccionadaId : iter.index == 0}" required
+                                       th:attr="data-nombre=${mascota.nombre},
+                                                data-detalle=${mascota.especie + (mascota.raza != null ? ' · ' + mascota.raza : '')},
+                                                data-alergias=${mascota.alergias != null ? mascota.alergias : ''}">
+                                <span class="sq-avatar">
+                                    <img th:if="${mascota.fotoUrl != null and !#strings.isEmpty(mascota.fotoUrl)}"
+                                         th:src="${mascota.fotoUrl}" alt="" loading="lazy" onerror="this.remove()">
+                                    <i th:class="${#strings.containsIgnoreCase(mascota.especie ?: '', 'gato') ? 'fas fa-cat' : (#strings.containsIgnoreCase(mascota.especie ?: '', 'perro') ? 'fas fa-dog' : (#strings.containsIgnoreCase(mascota.especie ?: '', 'ave') ? 'fas fa-dove' : 'fas fa-paw'))}"></i>
+                                </span>
+                                <span class="sq-patient-text">
+                                    <b th:text="${mascota.nombre}">Luna</b>
+                                    <small th:text="${mascota.especie + (mascota.cliente != null ? ' · ' + mascota.cliente.nombre : '')}">Perro · Dueño</small>
+                                </span>
+                                <i class="fas fa-circle-check sq-patient-check"></i>
+                            </label>
+                        </div>
+                        <p class="sq-empty-inline" id="sqSinCoincidencias" hidden>Ningún paciente coincide con la búsqueda.</p>
+                        <div class="sq-empty" th:if="${#lists.isEmpty(mascotas)}">
+                            <i class="fas fa-paw"></i>
+                            <strong>No hay pacientes activos</strong>
+                            <p>Registra o readmite un paciente para poder solicitar medicamentos.</p>
+                        </div>
+                    </section>
 
-                            <div class="medication-row details">
-                                <input type="number" name="cantidades" min="1" value="1" placeholder="Cantidad" required>
-                                <input type="text" name="dosis" placeholder="Dosis" required>
-                                <select name="unidades">
-                                    <option>mg</option>
-                                    <option>ml</option>
-                                    <option>tableta(s)</option>
-                                    <option>gota(s)</option>
-                                    <option>capsula(s)</option>
-                                </select>
-                                <select name="frecuencias">
-                                    <option>Cada 12 horas</option>
-                                    <option>Cada 8 horas</option>
-                                    <option>Cada 24 horas</option>
-                                    <option>Una vez al dia</option>
-                                    <option>Segun indicacion</option>
-                                </select>
-                                <select name="duraciones">
-                                    <option>7 dias</option>
-                                    <option>3 dias</option>
-                                    <option>5 dias</option>
-                                    <option>10 dias</option>
-                                    <option>14 dias</option>
-                                </select>
-                            </div>
-
-                            <input type="text" name="notasItems" class="medication-note" placeholder="Notas adicionales (opcional)...">
-                        </article>
-                    </div>
-
-                    <label class="clinical-notes">
-                        <span>Notas clinicas para el farmaceutico</span>
-                        <textarea name="observaciones" placeholder="Observaciones especiales, alergias conocidas, consideraciones de dosificacion..."></textarea>
-                    </label>
-
-                    <button type="submit" class="send-pharmacy-button">
-                        <i class="far fa-paper-plane"></i>
-                        Enviar solicitud a Farmacia
-                    </button>
-                </section>
-            </form>
-
-            <aside class="panel sent-requests-card">
-                <div class="section-title">
-                    <div class="section-icon amber"><i class="fas fa-box-open"></i></div>
-                    <div>
-                        <h2>Mis Solicitudes</h2>
-                        <p th:text="${totalSolicitudes + ' solicitudes enviadas'}">0 solicitudes enviadas</p>
-                    </div>
-                </div>
-
-                <div class="sent-request-list" th:if="${!#lists.isEmpty(solicitudes)}">
-                    <article class="sent-request-item" th:each="solicitud : ${solicitudes}">
-                        <div class="sent-request-main">
-                            <div class="pet-mini">P</div>
-                            <div>
-                                <strong th:text="${solicitud.paciente != null ? solicitud.paciente.nombre : 'Sin paciente'}">Luna</strong>
-                                <span th:text="${solicitud.fecha != null ? #temporals.format(solicitud.fecha, 'dd/MM/yyyy') : ''}">26/06/2026</span>
-                                <p th:text="${solicitud.observaciones != null ? solicitud.observaciones : 'Sin observaciones'}">Dx: Infeccion bacteriana cutanea</p>
-                                <div class="medicine-tags" th:if="${solicitud.items != null and !solicitud.items.isEmpty()}">
-                                    <small th:each="item : ${solicitud.items}" th:text="${item.medicamento != null ? item.medicamento.nombre : 'Medicamento'}">Amoxicilina</small>
+                    <!-- 2. Diagnóstico y prioridad -->
+                    <section class="sq-card">
+                        <header class="sq-card-head">
+                            <h2><span class="sq-num">2</span> Diagnóstico y prioridad</h2>
+                        </header>
+                        <div class="sq-grid-2">
+                            <label class="sq-field">
+                                <span>Diagnóstico</span>
+                                <input type="text" name="diagnostico" maxlength="200"
+                                       placeholder="Ej.: Infección bacteriana cutánea, gastritis...">
+                            </label>
+                            <div class="sq-field">
+                                <span>Prioridad</span>
+                                <div class="sq-segmented">
+                                    <label><input type="radio" name="prioridad" value="Normal" checked><span><i class="fas fa-circle"></i> Normal</span></label>
+                                    <label class="urgent"><input type="radio" name="prioridad" value="Urgente"><span><i class="fas fa-bolt"></i> Urgente</span></label>
                                 </div>
                             </div>
                         </div>
-                        <div class="sent-request-actions">
-                            <span class="tag warning" th:if="${solicitud.estado.name() == 'PENDIENTE'}">Pendiente</span>
-                            <span class="tag info" th:if="${solicitud.estado.name() == 'VALIDADA'}">Validada</span>
-                            <span class="tag normal" th:if="${solicitud.estado.name() == 'DISPENSADA'}">Dispensada</span>
-                            <span class="tag danger" th:if="${solicitud.estado.name() == 'RECHAZADA'}">Rechazada</span>
-                            <button type="button"
-                                    class="request-eye-button"
-                                    th:attr="data-id=${solicitud.id}"
-                                    title="Ver detalle de solicitud">
-                                <i class="far fa-eye"></i>
-                            </button>
+                    </section>
+
+                    <!-- 3. Medicamentos -->
+                    <section class="sq-card">
+                        <header class="sq-card-head">
+                            <h2><span class="sq-num">3</span> Medicamentos</h2>
+                            <span class="sq-count" id="sqConteoMedicamentos">1 medicamento</span>
+                        </header>
+
+                        <div id="medicationItems" class="sq-meds">
+                            <article class="sq-med" data-medication-item>
+                                <div class="sq-med-head">
+                                    <span class="sq-med-title">Medicamento <b data-medication-number>1</b></span>
+                                    <span class="sq-stock" data-stock-badge>Selecciona un medicamento</span>
+                                    <button type="button" class="sq-icon-btn remove-medication" title="Quitar medicamento" aria-label="Quitar medicamento">
+                                        <i class="far fa-trash-can"></i>
+                                    </button>
+                                </div>
+
+                                <div class="sq-med-grid">
+                                    <label class="sq-field span-4">
+                                        <span>Medicamento</span>
+                                        <select name="medicamentoIds" required>
+                                            <option value="">Selecciona un medicamento...</option>
+                                            <option th:each="med : ${medicamentos}"
+                                                    th:value="${med.id}"
+                                                    th:attr="data-stock=${med.stock != null ? med.stock : 0},
+                                                             data-stock-min=${med.stockMinimo != null ? med.stockMinimo : 0},
+                                                             data-nombre=${med.nombre}"
+                                                    th:text="${med.nombre + (med.presentacion != null ? ' — ' + med.presentacion : '') + '  (stock: ' + (med.stock != null ? med.stock : 0) + ')'}"></option>
+                                        </select>
+                                    </label>
+                                    <label class="sq-field span-2">
+                                        <span>Vía</span>
+                                        <select name="vias">
+                                            <option>Oral</option>
+                                            <option>Tópica</option>
+                                            <option>Inyectable</option>
+                                            <option>Oftálmica</option>
+                                            <option>Ótica</option>
+                                        </select>
+                                    </label>
+
+                                    <label class="sq-field">
+                                        <span>Cantidad</span>
+                                        <input type="number" name="cantidades" min="1" value="1" required>
+                                    </label>
+                                    <label class="sq-field">
+                                        <span>Dosis</span>
+                                        <input type="text" name="dosis" placeholder="Ej.: 250" required>
+                                    </label>
+                                    <label class="sq-field">
+                                        <span>Unidad</span>
+                                        <select name="unidades">
+                                            <option>mg</option>
+                                            <option>ml</option>
+                                            <option>tableta(s)</option>
+                                            <option>gota(s)</option>
+                                            <option>cápsula(s)</option>
+                                        </select>
+                                    </label>
+                                    <label class="sq-field">
+                                        <span>Frecuencia</span>
+                                        <select name="frecuencias">
+                                            <option>Cada 8 horas</option>
+                                            <option selected>Cada 12 horas</option>
+                                            <option>Cada 24 horas</option>
+                                            <option>Una vez al día</option>
+                                            <option>Según indicación</option>
+                                        </select>
+                                    </label>
+                                    <label class="sq-field span-2">
+                                        <span>Duración</span>
+                                        <select name="duraciones">
+                                            <option>3 días</option>
+                                            <option>5 días</option>
+                                            <option selected>7 días</option>
+                                            <option>10 días</option>
+                                            <option>14 días</option>
+                                            <option>Tratamiento continuo</option>
+                                        </select>
+                                    </label>
+
+                                    <label class="sq-field span-6">
+                                        <span>Notas del medicamento <em>(opcional)</em></span>
+                                        <input type="text" name="notasItems" placeholder="Ej.: administrar con comida">
+                                    </label>
+                                </div>
+                            </article>
                         </div>
-                    </article>
+
+                        <button type="button" class="sq-add" id="addMedicationBtn">
+                            <i class="fas fa-plus"></i> Agregar otro medicamento
+                        </button>
+                    </section>
+
+                    <!-- 4. Notas -->
+                    <section class="sq-card">
+                        <header class="sq-card-head">
+                            <h2><span class="sq-num">4</span> Notas para el farmacéutico <em>(opcional)</em></h2>
+                        </header>
+                        <textarea name="observaciones" class="sq-textarea" rows="3" maxlength="1000"
+                                  placeholder="Observaciones especiales, alergias conocidas, consideraciones de dosificación..."></textarea>
+                    </section>
                 </div>
-                <div class="empty-state compact-empty" th:if="${#lists.isEmpty(solicitudes)}">
-                    <i class="fas fa-prescription-bottle-medical"></i>
-                    <p>No hay solicitudes registradas aun.</p>
-                </div>
-            </aside>
+
+                <!-- Resumen -->
+                <aside class="sq-summary">
+                    <section class="sq-card">
+                        <header class="sq-card-head">
+                            <h2><i class="fas fa-receipt"></i> Resumen</h2>
+                            <span class="sq-pill" id="sqResumenPrioridad">Normal</span>
+                        </header>
+
+                        <div class="sq-sum-patient">
+                            <span class="sq-avatar lg" id="sqResumenAvatar"><i class="fas fa-paw"></i></span>
+                            <div>
+                                <b id="sqResumenPaciente">Sin paciente</b>
+                                <small id="sqResumenDetalle">Selecciona un paciente</small>
+                            </div>
+                        </div>
+
+                        <div class="sq-sum-allergy" id="sqResumenAlergias" hidden>
+                            <i class="fas fa-triangle-exclamation"></i>
+                            <span>Alergias: <b></b></span>
+                        </div>
+
+                        <ul class="sq-sum-meds" id="sqResumenMeds">
+                            <li class="muted">Aún no hay medicamentos seleccionados.</li>
+                        </ul>
+
+                        <ul class="sq-checklist" id="sqChecklist" aria-label="Requisitos para enviar">
+                            <li data-check="paciente"><i></i> Paciente seleccionado</li>
+                            <li data-check="medicamento"><i></i> Medicamento(s) elegido(s)</li>
+                            <li data-check="dosis"><i></i> Cantidad y dosis indicadas</li>
+                            <li data-check="stock"><i></i> Stock suficiente en farmacia</li>
+                        </ul>
+
+                        <ul class="sq-sum-issues" id="sqResumenAvisos" aria-live="polite"></ul>
+
+                        <button type="submit" class="sq-submit" id="sqEnviar" th:disabled="${#lists.isEmpty(mascotas)}">
+                            <i class="far fa-paper-plane"></i> Enviar a farmacia
+                        </button>
+                        <button type="reset" class="sq-btn ghost block" id="sqLimpiar">
+                            <i class="fas fa-rotate-left"></i> Limpiar formulario
+                        </button>
+                    </section>
+                </aside>
+            </form>
         </section>
 
-        <section class="pharmacy-preview-view" id="pharmacyPreviewView" hidden>
-            <div class="pharmacy-preview-shell">
-                <header class="pharmacy-preview-topbar">
-                    <div class="preview-brand">
-                        <span class="section-icon blue"><i class="fas fa-cube"></i></span>
-                        <strong>Veterinaria Pet Clinic</strong>
+        <!-- ================= MIS SOLICITUDES ================= -->
+        <section class="sq-view" id="sqVistaHistorial" data-sq-view="historial" hidden>
+            <section class="sq-card flush">
+                <header class="sq-toolbar">
+                    <div class="sq-search">
+                        <i class="fas fa-search"></i>
+                        <input type="search" id="sqBuscarSolicitud" placeholder="Buscar por paciente, medicamento o diagnóstico...">
                     </div>
-                    <div class="preview-user">
-                        <i class="far fa-bell"></i>
-                        <span>Farmaceutico</span>
+                    <div class="sq-filters" role="group" aria-label="Filtrar por estado">
+                        <button type="button" class="active" data-sq-filtro="TODAS">Todas</button>
+                        <button type="button" data-sq-filtro="PENDIENTE">Pendientes</button>
+                        <button type="button" data-sq-filtro="VALIDADA">Validadas</button>
+                        <button type="button" data-sq-filtro="DISPENSADA">Dispensadas</button>
+                        <button type="button" data-sq-filtro="RECHAZADA">Rechazadas</button>
                     </div>
                 </header>
 
-                <div class="pharmacy-preview-content">
-                    <div class="pharmacy-stats-row">
-                        <article class="pharmacy-stat purple">
-                            <span><i class="fas fa-prescription-bottle-medical"></i></span>
-                            <div>
-                                <strong th:text="${totalSolicitudes}">0</strong>
-                                <p>Total recetas</p>
-                            </div>
-                        </article>
-                        <article class="pharmacy-stat yellow">
-                            <span><i class="far fa-clock"></i></span>
-                            <div>
-                                <strong th:text="${solicitudesPendientes}">0</strong>
-                                <p>Pendientes</p>
-                            </div>
-                        </article>
-                        <article class="pharmacy-stat green">
-                            <span><i class="far fa-check-circle"></i></span>
-                            <div>
-                                <strong th:text="${solicitudesDispensadas}">0</strong>
-                                <p>Dispensados hoy</p>
-                            </div>
-                        </article>
-                    </div>
-
-                    <div class="pharmacy-preview-heading">
-                        <div>
-                            <h2><i class="fas fa-clipboard-list"></i> Verificacion de Recetas</h2>
-                            <p>Valida y dispensa las recetas emitidas por los veterinarios.</p>
-                        </div>
-                        <div class="pharmacy-preview-filters">
-                            <button type="button" class="active" data-pharmacy-filter="todas">
-                                <i class="fas fa-list"></i> Todas
-                            </button>
-                            <button type="button" data-pharmacy-filter="pendientes">
-                                <i class="far fa-clock"></i> Pendientes
-                                <span th:text="${solicitudesPendientes}">0</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="pharmacy-preview-search">
-                        <i class="fas fa-search"></i>
-                        <input type="text" id="pharmacyPreviewSearch" placeholder="Buscar por paciente, veterinario o medicamento...">
-                    </div>
-
-                    <div class="pharmacy-preview-table-wrap">
-                        <table class="pharmacy-preview-table" id="pharmacyPreviewTable">
-                            <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>Paciente</th>
-                                <th>Especie</th>
-                                <th>Veterinario</th>
-                                <th>Fecha</th>
-                                <th>Medicamentos</th>
-                                <th>Estado</th>
-                                <th>Acciones</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            <tr th:each="receta : ${solicitudes}" th:attr="data-estado=${receta.estado.name()}">
-                                <td th:text="${receta.id}">1</td>
-                                <td><strong th:text="${receta.paciente != null ? receta.paciente.nombre : 'Sin paciente'}">Luna</strong></td>
-                                <td th:text="${receta.paciente != null ? receta.paciente.especie : '-'}">Perro</td>
-                                <td th:text="${receta.veterinario != null ? receta.veterinario.nombre : 'Dra. Alberca'}">Dra. Alberca</td>
-                                <td th:text="${receta.fecha != null ? #temporals.format(receta.fecha, 'dd/MM/yyyy') : ''}">27/06/2026</td>
-                                <td>
-                                    <span class="preview-med-count"
-                                          th:text="${receta.items != null ? receta.items.size() + ' medicamento(s)' : '0 medicamento(s)'}">
-                                        1 medicamento(s)
+                <div class="sq-table-wrap" th:if="${!#lists.isEmpty(solicitudes)}">
+                    <table class="sq-table" id="sqTablaSolicitudes">
+                        <thead>
+                        <tr>
+                            <th>N.º</th>
+                            <th>Paciente</th>
+                            <th>Fecha</th>
+                            <th>Medicamentos</th>
+                            <th>Prioridad</th>
+                            <th>Estado</th>
+                            <th class="right">Detalle</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="s : ${solicitudes}"
+                            th:with="nombrePac=${s.paciente != null ? s.paciente.nombre : null},
+                                     foto=${s.paciente != null and fotoPorNombre != null ? fotoPorNombre[s.paciente.nombre] : null},
+                                     urgente=${s.observaciones != null and #strings.contains(s.observaciones, 'Prioridad: Urgente')}"
+                            th:attr="data-estado=${s.estado.name()}">
+                            <td class="muted" th:text="${'#' + s.id}">#1</td>
+                            <td>
+                                <div class="sq-cell-patient">
+                                    <span class="sq-avatar">
+                                        <img th:if="${foto != null}" th:src="${foto}" alt="" loading="lazy" onerror="this.remove()">
+                                        <i class="fas fa-paw"></i>
                                     </span>
-                                </td>
-                                <td>
-                                    <span class="preview-state pending" th:if="${receta.estado.name() == 'PENDIENTE'}">
-                                        <i class="fas fa-clock"></i> Pendiente
-                                    </span>
-                                    <span class="preview-state validated" th:if="${receta.estado.name() == 'VALIDADA'}">
-                                        <i class="fas fa-check-circle"></i> Validada
-                                    </span>
-                                    <span class="preview-state dispensed" th:if="${receta.estado.name() == 'DISPENSADA'}">
-                                        <i class="fas fa-prescription-bottle"></i> Dispensada
-                                    </span>
-                                    <span class="preview-state rejected" th:if="${receta.estado.name() == 'RECHAZADA'}">
-                                        <i class="fas fa-ban"></i> Rechazada
-                                    </span>
-                                </td>
-                                <td>
-                                    <button type="button"
-                                            class="preview-eye-button request-eye-button"
-                                            th:attr="data-id=${receta.id}"
-                                            title="Ver detalle">
-                                        <i class="fas fa-eye"></i>
-                                    </button>
-                                </td>
-                            </tr>
-                            <tr th:if="${#lists.isEmpty(solicitudes)}">
-                                <td colspan="8" class="preview-empty">No hay recetas registradas.</td>
-                            </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                                    <div>
+                                        <b th:text="${nombrePac != null ? nombrePac : 'Sin paciente'}">Luna</b>
+                                        <small th:text="${s.paciente != null and s.paciente.especie != null ? s.paciente.especie : ''}">Perro</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td th:text="${s.fecha != null ? #temporals.format(s.fecha, 'dd/MM/yyyy') : '-'}">01/01/2026</td>
+                            <td>
+                                <div class="sq-med-tags">
+                                    <span th:each="item, it : ${s.items}" th:if="${it.index < 2}"
+                                          th:text="${(item.medicamento != null ? item.medicamento.nombre : 'Medicamento') + (item.cantidad != null ? ' ×' + item.cantidad : '')}">Amoxicilina</span>
+                                    <span class="more" th:if="${s.items != null and s.items.size() > 2}" th:text="${'+' + (s.items.size() - 2)}">+1</span>
+                                    <em th:if="${s.items == null or s.items.isEmpty()}">Sin ítems</em>
+                                </div>
+                            </td>
+                            <td>
+                                <span th:class="${urgente ? 'sq-pill urgent' : 'sq-pill'}" th:text="${urgente ? 'Urgente' : 'Normal'}">Normal</span>
+                            </td>
+                            <td>
+                                <span th:class="${'sq-state ' + #strings.toLowerCase(s.estado.name())}">
+                                    <i th:class="${s.estado.name() == 'PENDIENTE' ? 'far fa-clock' : (s.estado.name() == 'VALIDADA' ? 'fas fa-clipboard-check' : (s.estado.name() == 'DISPENSADA' ? 'fas fa-box-open' : 'fas fa-ban'))}"></i>
+                                    <span th:text="${s.estado.name() == 'PENDIENTE' ? 'Pendiente' : (s.estado.name() == 'VALIDADA' ? 'Validada' : (s.estado.name() == 'DISPENSADA' ? 'Dispensada' : 'Rechazada'))}">Pendiente</span>
+                                </span>
+                            </td>
+                            <td class="right">
+                                <button type="button" class="sq-icon-btn" data-ver-solicitud th:attr="data-id=${s.id}" title="Ver detalle" aria-label="Ver detalle">
+                                    <i class="far fa-eye"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <p class="sq-empty-inline" id="sqSinSolicitudes" hidden>No hay solicitudes con ese filtro.</p>
                 </div>
-            </div>
+
+                <div class="sq-empty" th:if="${#lists.isEmpty(solicitudes)}">
+                    <i class="fas fa-prescription-bottle-medical"></i>
+                    <strong>Todavía no has enviado solicitudes</strong>
+                    <p>Cuando envíes una solicitud a farmacia aparecerá aquí con su estado.</p>
+                    <button type="button" class="sq-btn" data-sq-ir="nueva"><i class="fas fa-plus"></i> Crear la primera</button>
+                </div>
+            </section>
         </section>
     </main>
 </div>
 
-<div class="vet-modal-backdrop" id="solicitudModal" hidden>
-    <section class="vet-detail-modal" role="dialog" aria-modal="true" aria-labelledby="solicitudModalTitle">
-        <button type="button" class="vet-modal-close" id="cerrarSolicitudModal" title="Cerrar">
-            <i class="fas fa-times"></i>
-        </button>
-        <div class="vet-modal-header">
-            <div class="section-icon blue"><i class="fas fa-file-prescription"></i></div>
+<!-- Modal de detalle -->
+<div class="sq-modal-backdrop" id="solicitudModal" hidden>
+    <section class="sq-modal" role="dialog" aria-modal="true" aria-labelledby="solicitudModalTitle">
+        <header class="sq-modal-head">
             <div>
-                <h2 id="solicitudModalTitle">Detalle de Solicitud</h2>
-                <p id="modalSolicitudEstado">Cargando...</p>
+                <h2 id="solicitudModalTitle">Detalle de la solicitud</h2>
+                <span id="modalSolicitudEstado" class="sq-state">Cargando...</span>
             </div>
-        </div>
+            <button type="button" class="sq-icon-btn" id="cerrarSolicitudModal" title="Cerrar" aria-label="Cerrar">
+                <i class="fas fa-xmark"></i>
+            </button>
+        </header>
 
-        <div class="vet-detail-grid">
-            <div>
-                <span>Paciente</span>
-                <strong id="modalPaciente">-</strong>
-            </div>
-            <div>
-                <span>Especie / Raza</span>
-                <strong id="modalEspecie">-</strong>
-            </div>
-            <div>
-                <span>Veterinaria</span>
-                <strong id="modalVeterinaria">-</strong>
-            </div>
-            <div>
-                <span>Fecha</span>
-                <strong id="modalFecha">-</strong>
-            </div>
-        </div>
+        <div class="sq-modal-body">
+            <dl class="sq-modal-grid">
+                <div><dt>Paciente</dt><dd id="modalPaciente">-</dd></div>
+                <div><dt>Especie / raza</dt><dd id="modalEspecie">-</dd></div>
+                <div><dt>Veterinario(a)</dt><dd id="modalVeterinaria">-</dd></div>
+                <div><dt>Fecha</dt><dd id="modalFecha">-</dd></div>
+            </dl>
 
-        <div class="vet-modal-notes">
-            <span>Observaciones clinicas</span>
-            <p id="modalObservaciones">-</p>
-        </div>
+            <div class="sq-modal-notes">
+                <span>Observaciones clínicas</span>
+                <p id="modalObservaciones">-</p>
+            </div>
 
-        <div class="vet-modal-items">
             <h3>Medicamentos solicitados</h3>
-            <div id="modalItems"></div>
-        </div>
+            <div id="modalItems" class="sq-modal-items"></div>
 
-        <div class="vet-modal-validation" id="modalValidacion"></div>
+            <div id="modalValidacion"></div>
+        </div>
     </section>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const list = document.getElementById('medicationItems');
-    const addButton = document.getElementById('addMedicationBtn');
-    const modal = document.getElementById('solicitudModal');
-    const closeModalButton = document.getElementById('cerrarSolicitudModal');
-    const formView = document.getElementById('solicitudFormView');
-    const pharmacyView = document.getElementById('pharmacyPreviewView');
-    const requestTabs = document.querySelectorAll('[data-request-view]');
-    const pharmacySearch = document.getElementById('pharmacyPreviewSearch');
-
-    function syncStockLimit(item) {
-        const select = item.querySelector('select[name="medicamentoIds"]');
-        const quantity = item.querySelector('input[name="cantidades"]');
-        const selected = select.options[select.selectedIndex];
-        const stock = Number(selected?.dataset?.stock || 0);
-        quantity.max = stock > 0 ? String(stock) : '0';
-        if (stock <= 0) {
-            quantity.value = '0';
-        } else if (Number(quantity.value || 0) < 1) {
-            quantity.value = '1';
-        } else if (Number(quantity.value) > stock) {
-            quantity.value = String(stock);
-        }
-    }
-
-    function refreshMedicationNumbers() {
-        list.querySelectorAll('[data-medication-item]').forEach(function (item, index) {
-            item.querySelector('[data-medication-number]').textContent = index + 1;
-            const removeButton = item.querySelector('.remove-medication');
-            removeButton.disabled = list.querySelectorAll('[data-medication-item]').length === 1;
-            syncStockLimit(item);
-        });
-    }
-
-    function clearItemValues(item) {
-        item.querySelectorAll('input').forEach(function (input) {
-            if (input.type === 'number') {
-                input.value = '1';
-            } else {
-                input.value = '';
-            }
-        });
-        item.querySelectorAll('select').forEach(function (select) {
-            select.selectedIndex = 0;
-        });
-    }
-
-    addButton.addEventListener('click', function () {
-        const firstItem = list.querySelector('[data-medication-item]');
-        const clone = firstItem.cloneNode(true);
-        clearItemValues(clone);
-        list.appendChild(clone);
-        refreshMedicationNumbers();
-    });
-
-    list.addEventListener('click', function (event) {
-        const removeButton = event.target.closest('.remove-medication');
-        if (!removeButton || removeButton.disabled) {
-            return;
-        }
-        removeButton.closest('[data-medication-item]').remove();
-        refreshMedicationNumbers();
-    });
-
-    list.addEventListener('change', function (event) {
-        if (event.target.matches('select[name="medicamentoIds"]')) {
-            syncStockLimit(event.target.closest('[data-medication-item]'));
-        }
-    });
-
-    list.addEventListener('input', function (event) {
-        if (event.target.matches('input[name="cantidades"]')) {
-            syncStockLimit(event.target.closest('[data-medication-item]'));
-        }
-    });
-
-    document.querySelectorAll('.request-eye-button').forEach(function (button) {
-        button.addEventListener('click', function () {
-            abrirDetalleSolicitud(button.dataset.id);
-        });
-    });
-
-    requestTabs.forEach(function (tab) {
-        tab.addEventListener('click', function () {
-            const target = tab.dataset.requestView;
-            requestTabs.forEach(function (item) {
-                item.classList.toggle('active', item === tab);
-            });
-            formView.hidden = target !== 'form';
-            pharmacyView.hidden = target !== 'pharmacy';
-        });
-    });
-
-    document.querySelectorAll('[data-pharmacy-filter]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            const filter = button.dataset.pharmacyFilter;
-            document.querySelectorAll('[data-pharmacy-filter]').forEach(function (item) {
-                item.classList.toggle('active', item === button);
-            });
-            filterPharmacyPreview(filter, pharmacySearch.value);
-        });
-    });
-
-    if (pharmacySearch) {
-        pharmacySearch.addEventListener('input', function () {
-            const activeFilter = document.querySelector('[data-pharmacy-filter].active')?.dataset?.pharmacyFilter || 'todas';
-            filterPharmacyPreview(activeFilter, pharmacySearch.value);
-        });
-    }
-
-    function filterPharmacyPreview(filter, text) {
-        const query = (text || '').trim().toLowerCase();
-        document.querySelectorAll('#pharmacyPreviewTable tbody tr[data-estado]').forEach(function (row) {
-            const matchesState = filter === 'todas' || row.dataset.estado === 'PENDIENTE';
-            const matchesText = !query || row.textContent.toLowerCase().includes(query);
-            row.style.display = matchesState && matchesText ? '' : 'none';
-        });
-    }
-
-    closeModalButton.addEventListener('click', cerrarDetalleSolicitud);
-    modal.addEventListener('click', function (event) {
-        if (event.target === modal) {
-            cerrarDetalleSolicitud();
-        }
-    });
-
-    async function abrirDetalleSolicitud(id) {
-        modal.hidden = false;
-        document.getElementById('modalSolicitudEstado').textContent = 'Cargando solicitud #' + id + '...';
-        document.getElementById('modalItems').innerHTML = '<p class="modal-loading">Cargando medicamentos...</p>';
-        document.getElementById('modalValidacion').innerHTML = '';
-
-        try {
-            const response = await fetch('/veterinaria/solicitudes/detalle/' + id);
-            const data = await response.json();
-            const receta = data.receta || {};
-            const paciente = receta.paciente || {};
-            const veterinario = receta.veterinario || {};
-            const items = receta.items || [];
-            const estado = receta.estado || 'PENDIENTE';
-
-            document.getElementById('solicitudModalTitle').textContent = 'Detalle de Solicitud #' + id;
-            document.getElementById('modalSolicitudEstado').textContent = estado;
-            document.getElementById('modalPaciente').textContent = paciente.nombre || '-';
-            document.getElementById('modalEspecie').textContent = [paciente.especie, paciente.raza].filter(Boolean).join(' / ') || '-';
-            document.getElementById('modalVeterinaria').textContent = veterinario.nombre || 'Dra. Alberca';
-            document.getElementById('modalFecha').textContent = receta.fecha || '-';
-            document.getElementById('modalObservaciones').textContent = receta.observaciones || 'Sin observaciones';
-
-            document.getElementById('modalItems').innerHTML = items.map(function (item) {
-                const med = item.medicamento || {};
-                const stock = med.stock ?? 0;
-                const cantidad = item.cantidad ?? 0;
-                const disponible = stock >= cantidad;
-                return `<article class="vet-modal-item">
-                    <div>
-                        <strong>${med.nombre || 'Medicamento'}</strong>
-                        <span>${cantidad} unidad(es) solicitadas · stock ${stock}</span>
-                    </div>
-                    <p>${item.dosis || '-'} ${item.unidad || ''} · ${item.via || '-'} · ${item.frecuencia || '-'} · ${item.duracion || '-'}</p>
-                    ${item.notas ? `<small>${item.notas}</small>` : ''}
-                    <b class="${disponible ? 'stock-ok' : 'stock-bad'}">${disponible ? 'Disponible' : 'Stock insuficiente'}</b>
-                </article>`;
-            }).join('') || '<p class="modal-loading">Sin medicamentos registrados.</p>';
-
-            const errores = data.errores || [];
-            const advertencias = data.advertencias || [];
-            document.getElementById('modalValidacion').innerHTML = [
-                errores.length ? `<div class="modal-error"><strong>Errores</strong><ul>${errores.map(e => `<li>${e}</li>`).join('')}</ul></div>` : '',
-                advertencias.length ? `<div class="modal-warning"><strong>Advertencias</strong><ul>${advertencias.map(a => `<li>${a}</li>`).join('')}</ul></div>` : '',
-                !errores.length && !advertencias.length ? '<div class="modal-success">Solicitud valida y lista para farmacia.</div>' : ''
-            ].join('');
-        } catch (error) {
-            document.getElementById('modalSolicitudEstado').textContent = 'No se pudo cargar';
-            document.getElementById('modalItems').innerHTML = '<p class="modal-loading">Error al cargar el detalle.</p>';
-        }
-    }
-
-    function cerrarDetalleSolicitud() {
-        modal.hidden = true;
-    }
-
-    refreshMedicationNumbers();
-});
-</script>
+<script th:src="@{/js/dashboard-veterinaria.js}"></script>
+<script th:src="@{/js/solicitudes-veterinaria.js}"></script>
 </body>
 </html>

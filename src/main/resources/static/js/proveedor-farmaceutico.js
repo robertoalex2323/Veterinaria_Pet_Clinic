@@ -5,10 +5,11 @@ function confirmDelete(nombre, id) {
         text: 'Se eliminará "' + nombre + '". Esta acción no se puede revertir.',
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#3085d6',
+        confirmButtonColor: '#d92d20',
+        cancelButtonColor: '#667085',
         confirmButtonText: 'Sí, eliminar',
-        cancelButtonText: 'Cancelar'
+        cancelButtonText: 'Cancelar',
+        reverseButtons: true
     }).then((result) => {
         if (result.isConfirmed) {
             const form = document.createElement('form');
@@ -30,7 +31,7 @@ function initBuscadorProveedores() {
     const cards = document.querySelectorAll('[data-search]');
     const totalCards = cards.length;
 
-    searchInput.addEventListener('keyup', function () {
+    searchInput.addEventListener('input', function () {
         const filter = this.value.trim().toLowerCase();
         let visibles = 0;
 
@@ -124,7 +125,8 @@ function initFormProveedor() {
                 Swal.fire({
                     icon: 'warning',
                     title: 'RUC inválido',
-                    text: 'El RUC debe tener exactamente 11 dígitos.'
+                    text: 'El RUC debe tener exactamente 11 dígitos.',
+                    confirmButtonColor: '#1d9e75'
                 });
             }
         }

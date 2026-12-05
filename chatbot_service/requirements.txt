@@ -1,3 +1,8 @@
 Flask==3.0.3
 Flask-Cors==4.0.1
 python-dotenv==1.0.1
+# Modelo de Machine Learning de triaje (modelo_triaje_clinico.pkl).
+# scikit-learn debe ser la misma versión con la que se entrenó el .pkl (ver train_model.py).
+scikit-learn==1.9.1
+joblib>=1.4
+numpy>=1.26

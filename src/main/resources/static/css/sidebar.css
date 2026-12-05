@@ -128,40 +128,167 @@
     border-radius: 4px;
 }
 
-/* Responsive */
-@media (max-width: 992px) {
+/* ============ RESPONSIVE ============
+   TV / pantallas grandes : >= 1920px  -> sidebar más ancho y textos más grandes
+   Laptop / escritorio    : 993-1919px -> sidebar completo (260px)
+   Tablet                 : 769-992px  -> sidebar compacto (solo iconos)
+   Móvil                  : <= 768px   -> sidebar oculto, se abre con el botón ☰
+*/
+
+/* Botón hamburguesa (lo inserta sidebar-responsive.js) */
+.sidebar-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-right: 10px;
+    border: none;
+    border-radius: 10px;
+    background: var(--primary-light, #E1F5EE);
+    color: var(--primary-dark, #0F6E56);
+    font-size: 1.15rem;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+.sidebar-toggle:hover { background: #cdeee2; }
+
+/* Fondo oscuro detrás del menú en móvil */
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.45);
+    z-index: 999;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+/* TV / monitores grandes */
+@media (min-width: 1920px) {
+    .sidebar { width: 300px; }
+    .main-content { margin-left: 300px; }
+    .sidebar-logo img { width: 90px; height: 90px; }
+    .sidebar-logo h3 { font-size: 1.5rem; }
+    .sidebar-logo p { font-size: 0.85rem; }
+    .nav-link { padding: 14px 20px; font-size: 1.1rem; }
+    .nav-link i { font-size: 1.3rem; width: 28px; }
+    .sidebar-user { font-size: 1.05rem; }
+}
+
+@media (min-width: 2560px) {
+    html { font-size: 20px; }
+    .sidebar { width: 340px; }
+    .main-content { margin-left: 340px; }
+}
+
+/* Tablet: barra compacta de iconos */
+@media (min-width: 769px) and (max-width: 992px) {
     .sidebar {
-        width: 70px;
+        width: 72px;
+        overflow-x: hidden;
     }
     .main-content {
-        margin-left: 70px;
+        margin-left: 72px;
+    }
+    .sidebar-logo {
+        padding: 16px 8px;
     }
     .sidebar-logo h3, .sidebar-logo p, .nav-link span, .sidebar-user .user-name span, .sidebar-user .user-role {
         display: none;
     }
     .sidebar-logo img {
-        width: 40px;
-        height: 40px;
+        width: 42px;
+        height: 42px;
+    }
+    .sidebar-nav {
+        padding: 0 8px;
     }
     .nav-link {
         justify-content: center;
         padding: 12px;
     }
     .nav-link i {
-        font-size: 1.3rem;
+        font-size: 1.25rem;
         margin: 0;
     }
     .sidebar-user {
         text-align: center;
-        padding: 16px 10px;
+        padding: 16px 8px;
     }
     .logout-link span {
         display: none;
     }
 }
 
-@media (max-width: 576px) {
-    .main-content {
-        padding: 10px;
+/* Móvil: menú lateral deslizable */
+@media (max-width: 768px) {
+    .sidebar {
+        width: 270px;
+        max-width: 85vw;
+        transform: translateX(-100%);
+        box-shadow: none;
     }
+    body.sidebar-open .sidebar {
+        transform: translateX(0);
+        box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
+    }
+    .sidebar-overlay { display: block; pointer-events: none; }
+    body.sidebar-open .sidebar-overlay { opacity: 1; pointer-events: auto; }
+    body.sidebar-open { overflow: hidden; }
+
+    .main-content {
+        margin-left: 0;
+    }
+    .sidebar-toggle {
+        display: inline-flex;
+    }
+
+    /* Navbar compacta */
+    .navbar-custom {
+        position: sticky;
+        top: 0;
+        z-index: 900;
+    }
+    .navbar-custom > .d-flex {
+        gap: 8px;
+    }
+    .navbar-custom h4 {
+        font-size: 1rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+    }
+    .navbar-custom .dropdown-toggle > span {
+        display: none;
+    }
+    .navbar-custom .universal-search-wrap {
+        min-width: 0;
+        max-width: 150px;
+        margin-right: 8px !important;
+    }
+    .navbar-custom .notif-panel {
+        width: min(340px, 92vw);
+    }
+}
+
+@media (max-width: 480px) {
+    .navbar-custom h4 .brand-text {
+        display: none;
+    }
+    .navbar-custom .universal-search-wrap {
+        display: none;
+    }
+}
+
+@media (max-width: 576px) {
+    .content-wrapper {
+        padding: 12px;
+    }
+}
+
+/* Sin animaciones si el usuario lo prefiere */
+@media (prefers-reduced-motion: reduce) {
+    .sidebar, .main-content, .sidebar-overlay { transition: none; }
 }

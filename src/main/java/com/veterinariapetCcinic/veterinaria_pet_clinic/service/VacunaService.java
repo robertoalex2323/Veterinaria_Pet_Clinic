@@ -70,6 +70,25 @@ public class VacunaService {
         return vacunaRepository.existsByNombre(nombre);
     }
 
+    /** Si el catálogo está vacío, carga las vacunas veterinarias más comunes. */
+    @Transactional
+    public void asegurarCatalogoBasico() {
+        if (vacunaRepository.count() > 0) return;
+        for (String nombre : List.of(
+                "Antirrábica",
+                "Séxtuple canina (DHPPi + L)",
+                "Parvovirus canino",
+                "Moquillo canino",
+                "Tos de las perreras (Bordetella)",
+                "Triple felina",
+                "Leucemia felina (FeLV)",
+                "Mixomatosis (conejo)")) {
+            Vacuna v = new Vacuna();
+            v.setNombre(nombre);
+            vacunaRepository.save(v);
+        }
+    }
+
     // ==================== ELIMINAR ====================
 
     @Transactional

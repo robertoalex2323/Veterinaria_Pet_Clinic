@@ -23,6 +23,13 @@ public class CitaService {
     
     private static final Logger log = LoggerFactory.getLogger(CitaService.class);
 
+    /**
+     * Candado para crear/reprogramar citas de una en una. Se usa desde los controladores
+     * (fuera de la transacción) para que la segunda petición de un doble clic vea la cita
+     * ya confirmada en BD y sea rechazada por la validación de duplicados.
+     */
+    public static final Object LOCK_AGENDAMIENTO = new Object();
+
     private final CitaRepository citaRepository;
     private final NotificacionService notificacionService;
     private final AgendaService agendaService;
@@ -243,6 +250,9 @@ public class CitaService {
     @Transactional
     public Cita reprogramarCita(Long citaId, LocalDateTime nuevaFechaHora, String motivoReprogramacion) {
         Cita citaOriginal = buscarPorId(citaId);
+        if ("CANCELADA".equalsIgnoreCase(citaOriginal.getEstado())) {
+            throw new RuntimeException("Esta cita ya fue cancelada o reprogramada anteriormente.");
+        }
 
         // 1. Cancelar la cita original (libera la agenda automáticamente)
         cancelarCita(citaId, "Reprogramada: " + motivoReprogramacion);

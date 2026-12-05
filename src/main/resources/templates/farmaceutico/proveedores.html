@@ -6,106 +6,122 @@
 </head>
 <body>
 <div id="content">
-    <!-- Encabezado -->
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+
+    <!-- ============ ENCABEZADO ============ -->
+    <header class="fx-head">
         <div>
-            <h2 class="fw-bold mb-0 text-dark"><i class="fas fa-truck me-2 text-primary"></i>Gestión de Proveedores</h2>
-            <p class="text-muted mb-0">Administra tus proveedores de medicamentos e insumos.</p>
+            <span class="fx-eyebrow"><i class="fas fa-truck"></i> Proveedores</span>
+            <h1>Gestión de proveedores</h1>
+            <p>Administra las empresas que abastecen de medicamentos e insumos a la farmacia.</p>
         </div>
-        <a th:href="@{/farmaceutico/proveedores/nuevo}" class="btn btn-primary btn-lg shadow-sm">
-            <i class="fas fa-plus-circle me-2"></i> Nuevo Proveedor
-        </a>
-    </div>
-
-    <!-- Barra de estadísticas -->
-    <div class="proveedores-stats-bar mb-4" th:if="${!#lists.isEmpty(proveedores)}">
-        <div class="stat-chip">
-            <i class="fas fa-building"></i>
-            <span>Proveedores: <strong id="totalProveedoresLabel" th:text="${#lists.size(proveedores)}">0</strong></span>
+        <div class="fx-head-actions">
+            <a th:href="@{/farmaceutico/proveedores/nuevo}" class="fx-btn primary lg">
+                <i class="fas fa-plus"></i> Nuevo proveedor
+            </a>
         </div>
-    </div>
+    </header>
 
-    <!-- Buscador -->
-    <div class="mb-4" th:if="${!#lists.isEmpty(proveedores)}">
-        <div class="input-group shadow-sm">
-            <span class="input-group-text bg-light border-0"><i class="fas fa-search text-muted"></i></span>
-            <input type="text" id="searchProveedor" class="form-control border-0" placeholder="Buscar por nombre, RUC o contacto...">
-        </div>
-    </div>
+    <!-- ============ RESUMEN ============ -->
+    <section class="fx-kpis fp-kpis" th:if="${!#lists.isEmpty(proveedores)}"
+             th:with="totalMeds=${medsPorProveedor == null or medsPorProveedor.isEmpty() ? 0 : #aggregates.sum(medsPorProveedor.values())}">
+        <article class="fx-card fx-kpi">
+            <span class="fx-kpi-top">Proveedores registrados <span class="fx-ico"><i class="fas fa-building"></i></span></span>
+            <span class="fx-kpi-value" th:text="${#lists.size(proveedores)}">0</span>
+            <span class="fx-kpi-foot">En tu directorio</span>
+        </article>
+        <article class="fx-card fx-kpi">
+            <span class="fx-kpi-top">Con datos de contacto <span class="fx-ico info"><i class="fas fa-address-book"></i></span></span>
+            <span class="fx-kpi-value" th:text="${proveedoresConContacto ?: 0}">0</span>
+            <span class="fx-kpi-foot">Teléfono o email registrado</span>
+        </article>
+        <article class="fx-card fx-kpi">
+            <span class="fx-kpi-top">Medicamentos abastecidos <span class="fx-ico violet"><i class="fas fa-pills"></i></span></span>
+            <span class="fx-kpi-value" th:text="${totalMeds}">0</span>
+            <span class="fx-kpi-foot">Productos del inventario con proveedor</span>
+        </article>
+    </section>
 
-    <!-- Grid de Proveedores -->
-    <div class="row g-4" id="proveedoresGrid">
-        <div th:each="prov : ${proveedores}" class="col-xl-4 col-lg-6 col-md-6" th:data-search="${prov.nombre + ' ' + prov.ruc + ' ' + prov.contacto}">
-            <div class="card-proveedor">
-                <div class="card-proveedor-header">
-                    <div class="prov-avatar">
-                        <i class="fas fa-building"></i>
-                    </div>
-                    <div class="prov-header-info">
-                        <h5 class="prov-nombre" th:text="${prov.nombre}">Proveedor SAC</h5>
-                        <span class="prov-ruc" th:text="'RUC: ' + ${prov.ruc}">RUC: 20123456789</span>
-                    </div>
-                </div>
-                <div class="card-proveedor-body">
-                    <div class="prov-detalle" th:if="${prov.contacto != null and !prov.contacto.isEmpty()}">
-                        <span class="detalle-icon"><i class="fas fa-user-tie"></i></span>
-                        <div>
-                            <span class="detalle-label">Contacto</span>
-                            <span class="detalle-valor" th:text="${prov.contacto}">Juan Pérez</span>
-                        </div>
-                    </div>
-                    <div class="prov-detalle" th:if="${prov.telefono != null and !prov.telefono.isEmpty()}">
-                        <span class="detalle-icon"><i class="fas fa-phone"></i></span>
-                        <div>
-                            <span class="detalle-label">Teléfono</span>
-                            <span class="detalle-valor" th:text="${prov.telefono}">+51 999 888 777</span>
-                        </div>
-                    </div>
-                    <div class="prov-detalle" th:if="${prov.email != null and !prov.email.isEmpty()}">
-                        <span class="detalle-icon"><i class="fas fa-envelope"></i></span>
-                        <div>
-                            <span class="detalle-label">Email</span>
-                            <span class="detalle-valor" th:text="${prov.email}">contacto@proveedor.com</span>
-                        </div>
-                    </div>
-                    <div class="prov-detalle" th:if="${prov.direccion != null and !prov.direccion.isEmpty()}">
-                        <span class="detalle-icon"><i class="fas fa-map-marker-alt"></i></span>
-                        <div>
-                            <span class="detalle-label">Dirección</span>
-                            <span class="detalle-valor" th:text="${prov.direccion}">Av. Principal 123</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-proveedor-footer">
-                    <a th:href="@{/farmaceutico/proveedores/nuevo(id=${prov.id})}" class="btn btn-sm btn-outline-primary">
-                        <i class="fas fa-edit"></i> Editar
-                    </a>
-                    <button type="button"
-                       class="btn btn-sm btn-outline-danger"
-                       th:onclick="|confirmDelete('${prov.nombre}', ${prov.id})|">
-                        <i class="fas fa-trash-alt"></i> Eliminar
-                    </button>
-                </div>
+    <!-- ============ DIRECTORIO ============ -->
+    <section class="fx-card" th:if="${!#lists.isEmpty(proveedores)}">
+        <div class="fx-toolbar">
+            <div class="fx-search">
+                <i class="fas fa-search"></i>
+                <input type="search" id="searchProveedor" placeholder="Buscar por nombre, RUC, contacto o email...">
             </div>
+            <span class="fp-count"><b id="totalProveedoresLabel" th:text="${#lists.size(proveedores)}">0</b> proveedores</span>
         </div>
-    </div>
 
-    <!-- Mensaje cuando la búsqueda no encuentra coincidencias -->
-    <div id="sinResultadosBusqueda" class="text-center py-5 d-none">
-        <i class="fas fa-search fa-4x text-muted mb-3"></i>
-        <h5 class="text-muted">Sin resultados</h5>
-        <p class="text-muted">Ningún proveedor coincide con tu búsqueda. Prueba con otro nombre, RUC o contacto.</p>
-    </div>
+        <div class="fp-grid" id="proveedoresGrid">
+            <article th:each="prov : ${proveedores}" class="fp-card"
+                     th:with="meds=${medsPorProveedor != null and medsPorProveedor.get(prov.id) != null ? medsPorProveedor.get(prov.id) : 0}"
+                     th:attr="data-search=${(prov.nombre ?: '') + ' ' + (prov.ruc ?: '') + ' ' + (prov.contacto ?: '') + ' ' + (prov.email ?: '') + ' ' + (prov.telefono ?: '')}">
+                <header class="fp-card-head">
+                    <span class="fp-avatar" th:text="${prov.nombre != null and !#strings.isEmpty(prov.nombre) ? #strings.toUpperCase(#strings.substring(prov.nombre, 0, 1)) : '?'}">P</span>
+                    <div class="fp-title">
+                        <h3 th:text="${prov.nombre}">Proveedor SAC</h3>
+                        <span class="fp-ruc"><i class="far fa-id-card"></i> RUC <b th:text="${prov.ruc != null and !#strings.isEmpty(prov.ruc) ? prov.ruc : '—'}">20123456789</b></span>
+                    </div>
+                    <span class="fx-badge" th:classappend="${meds > 0} ? 'ok' : ''"
+                          th:title="${'Medicamentos del inventario que abastece'}">
+                        <i class="fas fa-pills"></i> <span th:text="${meds}">0</span>
+                    </span>
+                </header>
 
-    <!-- Mensaje si no hay proveedores -->
-    <div th:if="${#lists.isEmpty(proveedores)}" class="text-center py-5">
-        <i class="fas fa-truck fa-4x text-muted mb-3"></i>
-        <h5 class="text-muted">No hay proveedores registrados</h5>
-        <p class="text-muted">Comienza agregando tu primer proveedor.</p>
-        <a th:href="@{/farmaceutico/proveedores/nuevo}" class="btn btn-primary mt-2">
-            <i class="fas fa-plus-circle me-2"></i> Nuevo Proveedor
-        </a>
-    </div>
+                <ul class="fp-details">
+                    <li>
+                        <i class="fas fa-user-tie"></i>
+                        <span th:if="${prov.contacto != null and !#strings.isEmpty(prov.contacto)}" th:text="${prov.contacto}">Juan Pérez</span>
+                        <em th:unless="${prov.contacto != null and !#strings.isEmpty(prov.contacto)}">Sin contacto</em>
+                    </li>
+                    <li>
+                        <i class="fas fa-phone"></i>
+                        <a th:if="${prov.telefono != null and !#strings.isEmpty(prov.telefono)}" th:href="${'tel:' + #strings.replace(prov.telefono, ' ', '')}" th:text="${prov.telefono}">+51 999 888 777</a>
+                        <em th:unless="${prov.telefono != null and !#strings.isEmpty(prov.telefono)}">Sin teléfono</em>
+                    </li>
+                    <li>
+                        <i class="fas fa-envelope"></i>
+                        <a th:if="${prov.email != null and !#strings.isEmpty(prov.email)}" th:href="${'mailto:' + prov.email}" th:text="${prov.email}">contacto@proveedor.com</a>
+                        <em th:unless="${prov.email != null and !#strings.isEmpty(prov.email)}">Sin email</em>
+                    </li>
+                    <li>
+                        <i class="fas fa-location-dot"></i>
+                        <span th:if="${prov.direccion != null and !#strings.isEmpty(prov.direccion)}" th:text="${prov.direccion}">Av. Principal 123</span>
+                        <em th:unless="${prov.direccion != null and !#strings.isEmpty(prov.direccion)}">Sin dirección</em>
+                    </li>
+                </ul>
+
+                <footer class="fp-card-foot">
+                    <a th:href="@{/farmaceutico/proveedores/nuevo(id=${prov.id})}" class="fx-btn sm">
+                        <i class="fas fa-pen"></i> Editar
+                    </a>
+                    <button type="button" class="fx-icon-btn danger" title="Eliminar proveedor" aria-label="Eliminar proveedor"
+                            th:attr="data-nombre=${prov.nombre}" th:onclick="|confirmDelete(this.dataset.nombre, ${prov.id})|">
+                        <i class="far fa-trash-can"></i>
+                    </button>
+                </footer>
+            </article>
+        </div>
+
+        <!-- Sin coincidencias en la búsqueda -->
+        <div id="sinResultadosBusqueda" class="fx-empty d-none">
+            <i class="fas fa-magnifying-glass"></i>
+            <strong>Sin resultados</strong>
+            <p>Ningún proveedor coincide con tu búsqueda. Prueba con otro nombre, RUC o contacto.</p>
+        </div>
+    </section>
+
+    <!-- ============ SIN PROVEEDORES ============ -->
+    <section class="fx-card" th:if="${#lists.isEmpty(proveedores)}">
+        <div class="fx-empty">
+            <i class="fas fa-truck"></i>
+            <strong>No hay proveedores registrados</strong>
+            <p>Registra el primero para asignarlo a los medicamentos del inventario.</p>
+            <a th:href="@{/farmaceutico/proveedores/nuevo}" class="fx-btn primary">
+                <i class="fas fa-plus"></i> Nuevo proveedor
+            </a>
+        </div>
+    </section>
+
     <script th:src="@{/Js/proveedor-farmaceutico.js}"></script>
 </div>
 </body>

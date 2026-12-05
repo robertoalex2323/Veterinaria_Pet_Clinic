@@ -2,184 +2,339 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>Reportes Clinicos</title>
+    <title>Reportes Clínicos</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" th:href="@{/Css/dashboard-veterinaria.css}">
     <link rel="stylesheet" th:href="@{/Css/reportes-veterinaria.css}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="icon" type="image/x-icon" th:href="@{/Imagen/Iconos/logo.png}">
 </head>
-<body>
+<body class="rp-body">
 <div class="app">
     <div th:replace="~{fragments/sidebar-veterinaria :: sidebar}"></div>
 
-    <main class="main reportes-page">
-        <section class="hero">
-            <h1>Reportes Clinicos</h1>
-            <p th:text="${#temporals.format(#temporals.createNow(), 'EEEE, dd ''de'' MMMM yyyy', new java.util.Locale('es'))}">Hoy</p>
-        </section>
+    <main class="main rp-page"
+          th:with="m=${mascotaSeleccionada},
+                   tituloReporte=${tipoReporte == 'tratamiento' ? 'Plan de Tratamiento' : (tipoReporte == 'completo' ? 'Reporte Clínico Completo' : 'Reporte de Consulta')}">
 
-        <div class="reportes-header-card">
-            <h2>Reportes Clinicos</h2>
-            <p>Generacion de documentos medicos</p>
-        </div>
+        <!-- Encabezado -->
+        <header class="rp-head">
+            <div>
+                <span class="rp-eyebrow"><i class="fas fa-file-waveform"></i> Documentación clínica</span>
+                <h1>Reportes Clínicos</h1>
+                <p>Elige un paciente y el tipo de reporte, revisa la vista previa y descárgalo en PDF o Excel.</p>
+            </div>
+            <span class="rp-date" th:text="${#temporals.format(#temporals.createNow(), 'EEEE, dd ''de'' MMMM yyyy', new java.util.Locale('es'))}">Hoy</span>
+        </header>
 
-        <section class="reportes-layout">
-            <div class="reportes-left">
-                <form id="formReporte" class="report-card" th:action="@{/veterinaria/reportes}" method="get">
-                    <h3>Seleccionar Paciente</h3>
+        <section class="rp-layout">
+            <!-- ============ PANEL DE CONFIGURACIÓN ============ -->
+            <aside class="rp-config">
+                <form id="formReporte" th:action="@{/veterinaria/reportes}" method="get">
 
-                    <select name="mascotaId" onchange="document.getElementById('formReporte').submit()">
-                        <option th:each="m : ${mascotas}"
-                                th:value="${m.id}"
-                                th:selected="${mascotaSeleccionada != null and mascotaSeleccionada.id == m.id}"
-                                th:text="${m.nombre + ' - ' + (m.raza != null ? m.raza : m.especie)}">
-                            Mascota
-                        </option>
-                    </select>
+                    <!-- Paso 1: paciente -->
+                    <div class="rp-card">
+                        <div class="rp-step"><span>1</span> Paciente</div>
 
-                    <input type="hidden" name="tipo" th:value="${tipoReporte}">
-
-                    <div class="selected-pet" th:if="${mascotaSeleccionada != null}">
-                        <div class="pet-avatar">
-                            <i class="fas fa-paw"></i>
+                        <div class="rp-select">
+                            <i class="fas fa-magnifying-glass"></i>
+                            <select name="mascotaId" id="selMascota" aria-label="Paciente"
+                                    onchange="this.form.submit()" th:disabled="${#lists.isEmpty(mascotas)}">
+                                <option th:if="${#lists.isEmpty(mascotas)}" value="">No hay pacientes activos</option>
+                                <option th:each="pm : ${mascotas}"
+                                        th:value="${pm.id}"
+                                        th:selected="${m != null and m.id == pm.id}"
+                                        th:text="${pm.nombre + ' · ' + (pm.raza != null ? pm.raza : pm.especie) + (pm.cliente != null ? ' — ' + pm.cliente.nombre : '')}">
+                                    Mascota
+                                </option>
+                            </select>
+                            <i class="fas fa-chevron-down rp-select-caret"></i>
                         </div>
-                        <div>
-                            <strong th:text="${mascotaSeleccionada.nombre}">Luna</strong>
-                            <span th:text="${mascotaSeleccionada.raza != null ? mascotaSeleccionada.raza : mascotaSeleccionada.especie}">Raza</span>
+
+                        <div class="rp-pet" th:if="${m != null}">
+                            <div class="rp-pet-photo">
+                                <img th:if="${m.fotoUrl != null and !#strings.isEmpty(m.fotoUrl)}"
+                                     th:src="${m.fotoUrl}" th:alt="${'Foto de ' + m.nombre}" onerror="this.remove()">
+                                <i th:class="${m.especie != null and m.especie.toLowerCase() == 'gato' ? 'fas fa-cat' : (m.especie != null and m.especie.toLowerCase() == 'perro' ? 'fas fa-dog' : (m.especie != null and m.especie.toLowerCase() == 'ave' ? 'fas fa-dove' : 'fas fa-paw'))}"></i>
+                            </div>
+                            <div class="rp-pet-id">
+                                <strong th:text="${m.nombre}">Toby</strong>
+                                <span th:text="${m.especie + (m.raza != null ? ' · ' + m.raza : '')}">Perro · Pitbull</span>
+                                <small th:if="${m.cliente != null}"><i class="fas fa-user"></i> <span th:text="${m.cliente.nombre}">Dueño</span></small>
+                            </div>
                         </div>
 
-                        <div class="pet-mini">
-                            <label>Edad</label>
-                            <b th:text="${mascotaSeleccionada.edad != null ? mascotaSeleccionada.edad + ' anos' : '-'}">-</b>
-                        </div>
-                        <div class="pet-mini">
-                            <label>Peso</label>
-                            <b th:text="${ultimoSigno != null and ultimoSigno.peso != null ? ultimoSigno.peso + ' kg' : '-'}">-</b>
-                        </div>
+                        <dl class="rp-pet-stats" th:if="${m != null}">
+                            <div><dt>Edad</dt><dd th:text="${m.edad != null ? m.edad + ' años' : '-'}">-</dd></div>
+                            <div><dt>Peso</dt><dd th:text="${ultimoSigno != null and ultimoSigno.peso != null ? ultimoSigno.peso + ' kg' : (m.peso != null ? m.peso + ' kg' : '-')}">-</dd></div>
+                            <div><dt>Consultas</dt><dd th:text="${#lists.size(consultas)}">0</dd></div>
+                        </dl>
+                    </div>
+
+                    <!-- Paso 2: tipo de reporte -->
+                    <div class="rp-card">
+                        <div class="rp-step"><span>2</span> Tipo de reporte</div>
+
+                        <label class="rp-type" th:classappend="${tipoReporte == 'consulta'} ? ' active' : ''">
+                            <input type="radio" name="tipo" value="consulta" th:checked="${tipoReporte == 'consulta'}" onchange="this.form.submit()">
+                            <span class="rp-type-icon blue"><i class="fas fa-stethoscope"></i></span>
+                            <span class="rp-type-text">
+                                <b>Reporte de consulta</b>
+                                <small>Datos del paciente, alertas y consultas registradas.</small>
+                            </span>
+                            <i class="fas fa-circle-check rp-type-check"></i>
+                        </label>
+
+                        <label class="rp-type" th:classappend="${tipoReporte == 'tratamiento'} ? ' active' : ''">
+                            <input type="radio" name="tipo" value="tratamiento" th:checked="${tipoReporte == 'tratamiento'}" onchange="this.form.submit()">
+                            <span class="rp-type-icon amber"><i class="fas fa-capsules"></i></span>
+                            <span class="rp-type-text">
+                                <b>Plan de tratamiento</b>
+                                <small>Indicaciones y medicación de la última consulta.</small>
+                            </span>
+                            <i class="fas fa-circle-check rp-type-check"></i>
+                        </label>
+
+                        <label class="rp-type" th:classappend="${tipoReporte == 'completo'} ? ' active' : ''">
+                            <input type="radio" name="tipo" value="completo" th:checked="${tipoReporte == 'completo'}" onchange="this.form.submit()">
+                            <span class="rp-type-icon green"><i class="fas fa-file-medical"></i></span>
+                            <span class="rp-type-text">
+                                <b>Reporte completo</b>
+                                <small>Todo lo anterior + signos vitales y carnet de vacunas.</small>
+                            </span>
+                            <i class="fas fa-circle-check rp-type-check"></i>
+                        </label>
+
+                        <noscript><button type="submit" class="rp-btn ghost block">Actualizar vista previa</button></noscript>
                     </div>
                 </form>
 
-                <form class="report-card" th:action="@{/veterinaria/reportes}" method="get">
-                    <input type="hidden" name="mascotaId" th:value="${mascotaSeleccionada != null ? mascotaSeleccionada.id : ''}">
+                <!-- Paso 3: exportar -->
+                <div class="rp-card" th:if="${m != null}">
+                    <div class="rp-step"><span>3</span> Exportar</div>
 
-                    <h3>Tipo de Reporte</h3>
-
-                    <label class="report-type" th:classappend="${tipoReporte == 'consulta'} ? ' active' : ''">
-                        <input type="radio" name="tipo" value="consulta" th:checked="${tipoReporte == 'consulta'}">
-                        <i class="fas fa-stethoscope"></i>
-                        <span>
-                            <b>Reporte de Consulta</b>
-                            <small>Diagnostico y tratamiento</small>
-                        </span>
-                    </label>
-
-                    <label class="report-type" th:classappend="${tipoReporte == 'tratamiento'} ? ' active' : ''">
-                        <input type="radio" name="tipo" value="tratamiento" th:checked="${tipoReporte == 'tratamiento'}">
-                        <i class="fas fa-capsules"></i>
-                        <span>
-                            <b>Plan de Tratamiento</b>
-                            <small>Medicacion y seguimiento</small>
-                        </span>
-                    </label>
-
-                    <label class="report-type" th:classappend="${tipoReporte == 'completo'} ? ' active' : ''">
-                        <input type="radio" name="tipo" value="completo" th:checked="${tipoReporte == 'completo'}">
-                        <i class="fas fa-file-medical"></i>
-                        <span>
-                            <b>Reporte Completo</b>
-                            <small>Historial e indicaciones</small>
-                        </span>
-                    </label>
-
-                    <button type="submit" class="btn-generar">
-                        <i class="fas fa-file-lines"></i> Generar Reporte
-                    </button>
-                </form>
-            </div>
-
-            <div class="report-preview-card">
-                <div class="preview-head">
-                    <h3>Vista Previa</h3>
-                    <div class="preview-actions" th:if="${mascotaSeleccionada != null}">
-                        <a class="btn-descargar-pdf"
-                           th:href="@{/veterinaria/reportes/pdf(mascotaId=${mascotaSeleccionada.id}, tipo=${tipoReporte})}">
-                            <i class="fas fa-file-pdf"></i> Descargar PDF
+                    <div class="rp-export">
+                        <a class="rp-export-btn pdf"
+                           th:href="@{/veterinaria/reportes/pdf(mascotaId=${m.id}, tipo=${tipoReporte})}">
+                            <span class="rp-export-icon"><i class="fas fa-file-pdf"></i></span>
+                            <span>
+                                <b>Descargar PDF</b>
+                                <small>Documento listo para imprimir o enviar</small>
+                            </span>
+                            <i class="fas fa-download"></i>
                         </a>
-                        <button type="button" onclick="window.print()">
-                            <i class="fas fa-print"></i> Imprimir
+                        <a class="rp-export-btn excel"
+                           th:href="@{/veterinaria/reportes/excel(mascotaId=${m.id}, tipo=${tipoReporte})}">
+                            <span class="rp-export-icon"><i class="fas fa-file-excel"></i></span>
+                            <span>
+                                <b>Descargar Excel</b>
+                                <small th:text="${tipoReporte == 'completo' ? 'Hojas: Resumen, Consultas, Signos y Vacunas' : (tipoReporte == 'consulta' ? 'Hojas: Resumen y Consultas' : 'Hoja de resumen con el plan')}">Datos en hojas filtrables</small>
+                            </span>
+                            <i class="fas fa-download"></i>
+                        </a>
+                        <button type="button" class="rp-btn ghost block" onclick="window.print()">
+                            <i class="fas fa-print"></i> Imprimir vista previa
                         </button>
                     </div>
                 </div>
+            </aside>
 
-                <div class="report-document" th:if="${mascotaSeleccionada != null}">
-                    <div class="doc-header">
-                        <h2>Veterinaria Pet Clinic</h2>
-                        <p th:text="${tipoReporte == 'consulta' ? 'Reporte de Consulta' : (tipoReporte == 'tratamiento' ? 'Plan de Tratamiento' : 'Reporte Clinico Completo')}">Reporte Clinico Veterinario</p>
+            <!-- ============ VISTA PREVIA ============ -->
+            <section class="rp-preview">
+                <div class="rp-preview-bar">
+                    <div>
+                        <strong>Vista previa</strong>
+                        <span th:if="${m != null}" th:text="${tituloReporte + ' · ' + m.nombre}">Reporte</span>
                     </div>
-
-                    <div class="doc-section">
-                        <h3>Datos del Paciente</h3>
-                        <div class="doc-grid">
-                            <p><b>Paciente:</b> <span th:text="${mascotaSeleccionada.nombre}">-</span></p>
-                            <p><b>Especie:</b> <span th:text="${mascotaSeleccionada.especie}">-</span></p>
-                            <p><b>Raza:</b> <span th:text="${mascotaSeleccionada.raza != null ? mascotaSeleccionada.raza : '-'}">-</span></p>
-                            <p><b>Edad:</b> <span th:text="${mascotaSeleccionada.edad != null ? mascotaSeleccionada.edad + ' anos' : '-'}">-</span></p>
-                            <p><b>Dueno:</b> <span th:text="${mascotaSeleccionada.cliente != null ? mascotaSeleccionada.cliente.nombre : '-'}">-</span></p>
-                            <p><b>Fecha:</b> <span th:text="${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy HH:mm')}">-</span></p>
-                        </div>
-                    </div>
-
-                    <div class="doc-section" th:if="${tipoReporte == 'completo' and ultimoSigno != null}">
-                        <h3>Signos Vitales Actuales</h3>
-                        <div class="doc-grid">
-                            <p><b>Temperatura:</b> <span th:text="${ultimoSigno.temperatura != null ? ultimoSigno.temperatura + ' C - ' + estadoTempTexto : '-'}">-</span></p>
-                            <p><b>Peso:</b> <span th:text="${ultimoSigno.peso != null ? ultimoSigno.peso + ' kg' : '-'}">-</span></p>
-                            <p><b>FC:</b> <span th:text="${ultimoSigno.frecuenciaCardiaca != null ? ultimoSigno.frecuenciaCardiaca + ' bpm - ' + estadoFcTexto : '-'}">-</span></p>
-                            <p><b>FR:</b> <span th:text="${ultimoSigno.frecuenciaRespiratoria != null ? ultimoSigno.frecuenciaRespiratoria + ' rpm - ' + estadoFrTexto : '-'}">-</span></p>
-                            <p><b>Estado general:</b> <span th:text="${estadoGeneralTexto}">-</span></p>
-                        </div>
-                    </div>
-
-                    <div class="doc-section" th:if="${tipoReporte == 'completo' and ultimoSigno != null and ultimoSigno.advertencia != null and !ultimoSigno.advertencia.empty}">
-                        <h3>Advertencia Clinica</h3>
-                        <p th:text="${ultimoSigno.advertencia}">Advertencia</p>
-                    </div>
-
-                    <div class="doc-section" th:if="${tipoReporte == 'completo' and !#lists.isEmpty(alertas)}">
-                        <h3>Alertas Activas</h3>
-                        <div th:each="alerta : ${alertas}" class="doc-alert">
-                            <b th:text="${alerta.prioridad}">Prioridad</b>
-                            <span th:text="${alerta.descripcion}">Descripcion</span>
-                        </div>
-                    </div>
-
-                    <div class="doc-section" th:if="${tipoReporte == 'consulta' or tipoReporte == 'completo'}">
-                        <h3>Consultas Registradas</h3>
-                        <div th:if="${#lists.isEmpty(consultas)}">
-                            <p>No hay consultas registradas.</p>
-                        </div>
-                        <div th:each="consulta : ${consultas}" class="doc-consulta">
-                            <b th:text="${consulta.fechaConsulta != null ? #temporals.format(consulta.fechaConsulta, 'dd/MM/yyyy HH:mm') : 'Sin fecha'}">Fecha</b>
-                            <p><b>Motivo:</b> <span th:text="${consulta.motivoConsulta != null ? consulta.motivoConsulta : '-'}">-</span></p>
-                            <p><b>Observaciones:</b> <span th:text="${consulta.observaciones != null ? consulta.observaciones : '-'}">-</span></p>
-                        </div>
-                    </div>
-
-                    <div class="doc-section" th:if="${tipoReporte == 'tratamiento' or tipoReporte == 'completo'}">
-                        <h3>Plan e Indicaciones</h3>
-                        <p th:if="${#lists.isEmpty(consultas)}">No hay plan o indicaciones registrados para este paciente.</p>
-                        <p th:if="${!#lists.isEmpty(consultas)}"
-                           th:text="${consultas[0].observaciones != null ? consultas[0].observaciones : 'No hay plan o indicaciones registrados para este paciente.'}">
-                            Plan de tratamiento
-                        </p>
-                    </div>
+                    <span class="rp-paper-tag"><i class="far fa-file"></i> A4</span>
                 </div>
 
-                <div class="preview-empty" th:if="${mascotaSeleccionada == null}">
-                    <i class="far fa-file-lines"></i>
-                    <p>Selecciona un paciente y genera el reporte</p>
+                <div class="rp-canvas">
+                    <article class="rp-paper" th:if="${m != null}">
+                        <!-- Membrete -->
+                        <header class="rp-letterhead">
+                            <div class="rp-brand">
+                                <img th:src="@{/Imagen/Iconos/logo.png}" alt="" onerror="this.remove()">
+                                <div>
+                                    <strong>Veterinaria Pet Clinic</strong>
+                                    <span>Servicio clínico veterinario</span>
+                                </div>
+                            </div>
+                            <div class="rp-doc-meta">
+                                <span>Emitido</span>
+                                <b th:text="${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy HH:mm')}">-</b>
+                                <span>N.º paciente</span>
+                                <b th:text="${'#' + m.id}">#0</b>
+                            </div>
+                        </header>
+
+                        <div class="rp-band">
+                            <h2 th:text="${tituloReporte}">Reporte de Consulta</h2>
+                            <span th:text="${m.nombre + ' · ' + m.especie}">Toby · Perro</span>
+                        </div>
+
+                        <!-- Ficha del paciente -->
+                        <section class="rp-doc-section">
+                            <h3>Datos del paciente</h3>
+                            <div class="rp-patient">
+                                <div class="rp-patient-photo">
+                                    <img th:if="${m.fotoUrl != null and !#strings.isEmpty(m.fotoUrl)}"
+                                         th:src="${m.fotoUrl}" alt="" onerror="this.remove()">
+                                    <i class="fas fa-paw"></i>
+                                </div>
+                                <dl class="rp-fields">
+                                    <div><dt>Paciente</dt><dd th:text="${m.nombre}">-</dd></div>
+                                    <div><dt>Especie</dt><dd th:text="${m.especie != null ? m.especie : '-'}">-</dd></div>
+                                    <div><dt>Raza</dt><dd th:text="${m.raza != null ? m.raza : '-'}">-</dd></div>
+                                    <div><dt>Edad</dt><dd th:text="${m.edad != null ? m.edad + ' años' : '-'}">-</dd></div>
+                                    <div><dt>Sexo</dt><dd th:text="${m.sexo != null ? m.sexo : '-'}">-</dd></div>
+                                    <div><dt>Color</dt><dd th:text="${m.color != null ? m.color : '-'}">-</dd></div>
+                                    <div><dt>Dueño</dt><dd th:text="${m.cliente != null ? m.cliente.nombre : '-'}">-</dd></div>
+                                    <div><dt>Teléfono</dt><dd th:text="${m.cliente != null and m.cliente.telefono != null ? m.cliente.telefono : '-'}">-</dd></div>
+                                    <div><dt>Alergias</dt><dd th:text="${m.alergias != null and !#strings.isEmpty(#strings.trim(m.alergias)) ? m.alergias : 'Ninguna registrada'}">-</dd></div>
+                                </dl>
+                            </div>
+                        </section>
+
+                        <!-- Alertas -->
+                        <section class="rp-doc-section" th:if="${!#lists.isEmpty(alertas)}">
+                            <h3>Alertas activas</h3>
+                            <div th:each="alerta : ${alertas}" class="rp-alert">
+                                <i class="fas fa-triangle-exclamation"></i>
+                                <div>
+                                    <b th:text="${alerta.prioridad != null ? alerta.prioridad : 'ALERTA'}">ALTA</b>
+                                    <span th:text="${alerta.descripcion}">Descripción</span>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Signos vitales actuales -->
+                        <section class="rp-doc-section" th:if="${ultimoSigno != null}">
+                            <h3>Signos vitales actuales
+                                <small th:if="${ultimoSigno.fechaRegistro != null}" th:text="${'· ' + #temporals.format(ultimoSigno.fechaRegistro, 'dd/MM/yyyy HH:mm')}"></small>
+                            </h3>
+                            <div class="rp-vitals">
+                                <div th:class="${'rp-vital ' + (ultimoSigno.estadoTemperatura != null ? ultimoSigno.estadoTemperatura.toLowerCase() : '')}">
+                                    <span>Temperatura</span>
+                                    <b th:text="${ultimoSigno.temperatura != null ? ultimoSigno.temperatura + ' °C' : '-'}">-</b>
+                                    <small th:text="${estadoTempTexto}">Normal</small>
+                                </div>
+                                <div class="rp-vital">
+                                    <span>Peso</span>
+                                    <b th:text="${ultimoSigno.peso != null ? ultimoSigno.peso + ' kg' : '-'}">-</b>
+                                    <small>Registrado</small>
+                                </div>
+                                <div th:class="${'rp-vital ' + (ultimoSigno.estadoFrecuenciaCardiaca != null ? ultimoSigno.estadoFrecuenciaCardiaca.toLowerCase() : '')}">
+                                    <span>Frec. cardiaca</span>
+                                    <b th:text="${ultimoSigno.frecuenciaCardiaca != null ? ultimoSigno.frecuenciaCardiaca + ' bpm' : '-'}">-</b>
+                                    <small th:text="${estadoFcTexto}">Normal</small>
+                                </div>
+                                <div th:class="${'rp-vital ' + (ultimoSigno.estadoFrecuenciaRespiratoria != null ? ultimoSigno.estadoFrecuenciaRespiratoria.toLowerCase() : '')}">
+                                    <span>Frec. respiratoria</span>
+                                    <b th:text="${ultimoSigno.frecuenciaRespiratoria != null ? ultimoSigno.frecuenciaRespiratoria + ' rpm' : '-'}">-</b>
+                                    <small th:text="${estadoFrTexto}">Normal</small>
+                                </div>
+                            </div>
+                            <p class="rp-general">Estado general: <b th:text="${estadoGeneralTexto}">Normal</b></p>
+                            <div class="rp-alert warn" th:if="${ultimoSigno.advertencia != null and !ultimoSigno.advertencia.empty}">
+                                <i class="fas fa-circle-exclamation"></i>
+                                <div><b>Advertencia clínica</b><span th:text="${ultimoSigno.advertencia}">-</span></div>
+                            </div>
+                        </section>
+
+                        <!-- Consultas -->
+                        <section class="rp-doc-section" th:if="${tipoReporte == 'consulta' or tipoReporte == 'completo'}">
+                            <h3>Consultas registradas <small th:text="${'· ' + #lists.size(consultas)}"></small></h3>
+                            <p class="rp-muted" th:if="${#lists.isEmpty(consultas)}">El paciente aún no tiene consultas registradas.</p>
+                            <div th:each="consulta : ${consultas}" class="rp-consulta">
+                                <div class="rp-consulta-head">
+                                    <b th:text="${consulta.fechaConsulta != null ? #temporals.format(consulta.fechaConsulta, 'dd/MM/yyyy HH:mm') : 'Sin fecha'}">Fecha</b>
+                                    <span th:if="${consulta.veterinario != null}" th:text="${'Dr(a). ' + consulta.veterinario.nombre}">Veterinario</span>
+                                    <em th:text="${consulta.estado}">FINALIZADA</em>
+                                </div>
+                                <div class="rp-consulta-body">
+                                    <p><b>Motivo:</b> <span th:text="${consulta.motivoConsulta != null ? consulta.motivoConsulta : '-'}">-</span></p>
+                                    <p class="rp-consulta-vitals" th:if="${consulta.peso != null or consulta.temperatura != null or consulta.frecuenciaCardiaca != null}">
+                                        <span th:if="${consulta.peso != null}" th:text="${'Peso ' + consulta.peso + ' kg'}"></span>
+                                        <span th:if="${consulta.temperatura != null}" th:text="${'Temp. ' + consulta.temperatura + ' °C'}"></span>
+                                        <span th:if="${consulta.frecuenciaCardiaca != null}" th:text="${'FC ' + consulta.frecuenciaCardiaca + ' bpm'}"></span>
+                                        <span th:if="${consulta.frecuenciaRespiratoria != null}" th:text="${'FR ' + consulta.frecuenciaRespiratoria + ' rpm'}"></span>
+                                    </p>
+                                    <p th:if="${consulta.observaciones != null and !consulta.observaciones.empty}" class="rp-pre"><b>Observaciones:</b> <span th:text="${consulta.observaciones}">-</span></p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Plan -->
+                        <section class="rp-doc-section" th:if="${tipoReporte == 'tratamiento' or tipoReporte == 'completo'}">
+                            <h3>Plan de tratamiento e indicaciones</h3>
+                            <div class="rp-plan" th:if="${!#lists.isEmpty(consultas) and consultas[0].observaciones != null and !consultas[0].observaciones.empty}">
+                                <small th:text="${'Según consulta del ' + (consultas[0].fechaConsulta != null ? #temporals.format(consultas[0].fechaConsulta, 'dd/MM/yyyy HH:mm') : '-')}">Según consulta</small>
+                                <p class="rp-pre" th:text="${consultas[0].observaciones}">Plan</p>
+                            </div>
+                            <p class="rp-muted" th:unless="${!#lists.isEmpty(consultas) and consultas[0].observaciones != null and !consultas[0].observaciones.empty}">
+                                No hay plan de tratamiento ni indicaciones registradas para este paciente.
+                            </p>
+                        </section>
+
+                        <!-- Evolución de signos (completo) -->
+                        <section class="rp-doc-section" th:if="${tipoReporte == 'completo'}">
+                            <h3>Evolución de signos vitales</h3>
+                            <p class="rp-muted" th:if="${#lists.isEmpty(signos)}">No hay signos vitales registrados.</p>
+                            <table class="rp-table" th:if="${!#lists.isEmpty(signos)}">
+                                <thead>
+                                <tr><th>Fecha</th><th>Peso</th><th>Temp.</th><th>FC</th><th>FR</th><th>Estado</th></tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="sv : ${signos}">
+                                    <td th:text="${sv.fechaRegistro != null ? #temporals.format(sv.fechaRegistro, 'dd/MM/yyyy HH:mm') : '-'}">-</td>
+                                    <td th:text="${sv.peso != null ? sv.peso + ' kg' : '-'}">-</td>
+                                    <td th:text="${sv.temperatura != null ? sv.temperatura + ' °C' : '-'}">-</td>
+                                    <td th:text="${sv.frecuenciaCardiaca != null ? sv.frecuenciaCardiaca : '-'}">-</td>
+                                    <td th:text="${sv.frecuenciaRespiratoria != null ? sv.frecuenciaRespiratoria : '-'}">-</td>
+                                    <td><span th:class="${'rp-pill ' + (sv.estadoGeneral != null ? sv.estadoGeneral.toLowerCase() : '')}"
+                                              th:text="${sv.estadoGeneral != null ? sv.estadoGeneral : '-'}">-</span></td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </section>
+
+                        <!-- Vacunas (completo) -->
+                        <section class="rp-doc-section" th:if="${tipoReporte == 'completo'}">
+                            <h3>Carnet de vacunas</h3>
+                            <p class="rp-muted" th:if="${#lists.isEmpty(vacunas)}">No hay vacunas registradas para este paciente.</p>
+                            <table class="rp-table" th:if="${!#lists.isEmpty(vacunas)}">
+                                <thead>
+                                <tr><th>Vacuna</th><th>Aplicada</th><th>Próxima dosis</th><th>Veterinario</th></tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="va : ${vacunas}">
+                                    <td th:text="${va.vacuna != null ? va.vacuna.nombre : '-'}">-</td>
+                                    <td th:text="${va.fechaAplicacion != null ? #temporals.format(va.fechaAplicacion, 'dd/MM/yyyy') : '-'}">-</td>
+                                    <td th:text="${va.proximaDosis != null ? #temporals.format(va.proximaDosis, 'dd/MM/yyyy') : '—'}">-</td>
+                                    <td th:text="${va.veterinario != null ? va.veterinario.nombre : '-'}">-</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </section>
+
+                        <!-- Firma -->
+                        <footer class="rp-sign">
+                            <div class="rp-sign-line">
+                                <span th:text="${nombreUsuario != null ? nombreUsuario : 'Médico veterinario'}">Médico veterinario</span>
+                                <small>Médico veterinario responsable</small>
+                            </div>
+                            <p>Documento generado por el sistema de Veterinaria Pet Clinic. La información es confidencial y de uso clínico.</p>
+                        </footer>
+                    </article>
+
+                    <div class="rp-empty" th:if="${m == null}">
+                        <i class="far fa-file-lines"></i>
+                        <strong>Sin paciente seleccionado</strong>
+                        <p>Registra o readmite pacientes para generar reportes clínicos.</p>
+                    </div>
                 </div>
-            </div>
+            </section>
         </section>
     </main>
 </div>

@@ -25,9 +25,9 @@
                     </div>
 
                     <div class="settings-user-card">
-                        <div class="settings-avatar">DG</div>
+                        <div class="settings-avatar" th:text="${usuario != null and usuario.nombre != null and !#strings.isEmpty(usuario.nombre) ? #strings.toUpperCase(#strings.substring(usuario.nombre.replace('Dra. ', '').replace('Dr. ', ''), 0, 1)) : 'V'}">V</div>
                         <div>
-                            <strong th:text="${nombreUsuario != null ? nombreUsuario : 'Dr. Gomez'}">Dr. Gomez</strong>
+                            <strong th:text="${nombreUsuario != null ? nombreUsuario : 'Veterinario'}">Veterinario</strong>
                             <span>Medico Veterinario</span>
                         </div>
                         <i class="settings-online"></i>
@@ -94,20 +94,20 @@
                         </header>
                         <div class="profile-settings">
                             <div class="profile-photo">
-                                <div class="settings-avatar large">DG</div>
-                                <small class="settings-readonly-note">Información administrada por el sistema</small>
+                                <div class="settings-avatar large" th:text="${usuario != null and usuario.nombre != null and !#strings.isEmpty(usuario.nombre) ? #strings.toUpperCase(#strings.substring(usuario.nombre.replace('Dra. ', '').replace('Dr. ', ''), 0, 1)) : 'V'}">V</div>
+                                <small class="settings-readonly-note">Puedes editar tu nombre y correo en <a href="/veterinaria/perfil">Mi perfil</a></small>
                             </div>
                             <label>
                                 <span>Nombre completo</span>
-                                <input type="text" readonly th:value="${usuario != null ? usuario.nombre : (nombreUsuario != null ? nombreUsuario : 'Dra. Katherine Alberca')}">
+                                <input type="text" readonly th:value="${usuario != null ? usuario.nombre : nombreUsuario}">
                             </label>
                             <label>
                                 <span>Correo</span>
-                                <input type="email" readonly th:value="${usuario != null ? usuario.email : 'kalberca29@gmail.com'}">
+                                <input type="email" readonly th:value="${usuario != null ? usuario.email : ''}">
                             </label>
                             <label>
-                                <span>Cedula profesional</span>
-                                <input type="text" readonly value="VET-2019-04821">
+                                <span>Usuario de acceso</span>
+                                <input type="text" readonly th:value="${usuario != null ? usuario.username : ''}">
                             </label>
                             <label>
                                 <span>Especialidad</span>

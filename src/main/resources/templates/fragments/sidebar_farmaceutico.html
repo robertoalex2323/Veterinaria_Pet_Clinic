@@ -18,9 +18,11 @@
     <link rel="stylesheet" th:if="${currentPage == 'proveedores'}" th:href="@{/Css/proveedores-farmaceutico.css}">
     <link rel="stylesheet" th:if="${currentPage == 'ventas'}" th:href="@{/Css/ventas-farmaceutico.css}">
     <link rel="stylesheet" th:if="${currentPage == 'reportes'}" th:href="@{/Css/reportes-farmaceutico.css}">
+    <!-- Sistema de diseño común del módulo farmacia (va al final para unificar estilos) -->
+    <link rel="stylesheet" th:href="@{/Css/farmacia-theme.css}">
 </head>
 
-<body>
+<body class="fx">
     <div class="container-fluid p-0">
         <!-- SIDEBAR -->
         <div class="sidebar">
@@ -92,9 +94,9 @@
             <div class="sidebar-user">
                 <div class="user-name">
                     <i class="fas fa-user-circle"></i>
-                    <span th:text="${nombreUsuario != null ? nombreUsuario : 'Farmacéutico'}">Farmacéutico</span>
+                    <span th:text="${nombreUsuarioCompleto ?: (nombreUsuario ?: 'Farmacéutico')}">Farmacéutico</span>
                 </div>
-                <div class="user-role text-muted">Dario Arroyo</div>
+                <div class="user-role text-muted">Farmacéutico</div>
                 <a href="/logout" class="logout-link mt-2">
                     <i class="fas fa-sign-out-alt"></i> <span>Cerrar Sesión</span>
                 </a>
@@ -129,7 +131,7 @@
                         <div class="dropdown">
                             <button class="dropdown-toggle btn border-0 bg-transparent" data-bs-toggle="dropdown">
                                 <i class="fas fa-user-circle fs-5"></i>
-                                <span th:text="${nombreUsuario != null ? nombreUsuario : 'Farmacéutico'}">Farmacéutico</span>
+                                <span th:text="${nombreUsuarioCompleto ?: (nombreUsuario ?: 'Farmacéutico')}">Farmacéutico</span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow border-0">
                                 <li><a class="dropdown-item" href="/farmaceutico/perfil"><i class="fas fa-user me-2"></i> Mi Perfil</a></li>
@@ -196,5 +198,6 @@
             }
         });
     </script>
+    <script th:src="@{/Js/sidebar-responsive.js}"></script>
 </body>
 </html>

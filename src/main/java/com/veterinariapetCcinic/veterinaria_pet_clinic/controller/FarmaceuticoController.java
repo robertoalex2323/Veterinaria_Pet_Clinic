@@ -207,6 +207,27 @@ public class FarmaceuticoController {
         int stockNormal = Math.max(totalMedicamentos - bajoStockCount, 0);
         model.addAttribute("stockNormalCount", stockNormal);
 
+        // ----- Listas de trabajo del día -----
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        model.addAttribute("hoy", hoy);
+        model.addAttribute("listaBajoStock", medicamentoService.listarBajoStock().stream()
+                .sorted(java.util.Comparator.comparing(m -> m.getStock() != null ? m.getStock() : 0))
+                .limit(6)
+                .toList());
+        List<Medicamento> porVencer = todosMedicamentos.stream()
+                .filter(m -> m.getFechaVencimiento() != null && !m.getFechaVencimiento().isAfter(hoy.plusDays(60)))
+                .sorted(java.util.Comparator.comparing(Medicamento::getFechaVencimiento))
+                .toList();
+        model.addAttribute("porVencer", porVencer.stream().limit(6).toList());
+        model.addAttribute("porVencerCount", porVencer.size());
+        model.addAttribute("recetasEnCola", todasLasRecetas.stream()
+                .filter(r -> r.getEstado() == RecetaEstado.PENDIENTE || r.getEstado() == RecetaEstado.VALIDADA)
+                .sorted(java.util.Comparator.comparing(
+                        (com.veterinariapetCcinic.veterinaria_pet_clinic.model.RecetaMedica r) ->
+                                r.getFecha() != null ? r.getFecha() : java.time.LocalDate.MIN).reversed())
+                .limit(5)
+                .toList());
+
         return "farmaceutico/dashboard";
     }
 
@@ -313,8 +334,21 @@ public class FarmaceuticoController {
 
     @GetMapping("/proveedores")
     public String listarProveedores(Model model) {
-        model.addAttribute("proveedores", proveedorService.listarTodos());
+        var proveedores = proveedorService.listarTodos();
+        model.addAttribute("proveedores", proveedores);
         model.addAttribute("currentPage", "proveedores");
+        // Cantidad de medicamentos del inventario que abastece cada proveedor
+        java.util.Map<Long, Long> medsPorProveedor = new java.util.HashMap<>();
+        medicamentoService.listarTodos().forEach(m -> {
+            if (m.getProveedor() != null && m.getProveedor().getId() != null) {
+                medsPorProveedor.merge(m.getProveedor().getId(), 1L, Long::sum);
+            }
+        });
+        model.addAttribute("medsPorProveedor", medsPorProveedor);
+        model.addAttribute("proveedoresConContacto", proveedores.stream()
+                .filter(p -> (p.getTelefono() != null && !p.getTelefono().isBlank())
+                        || (p.getEmail() != null && !p.getEmail().isBlank()))
+                .count());
         return "farmaceutico/proveedores";
     }
 
@@ -386,8 +420,14 @@ public class FarmaceuticoController {
     @GetMapping("/recetas")
     public String listarRecetas(Model model) {
         model.addAttribute("recetas", recetaService.listarTodas());
-        model.addAttribute("recetasMedicas", farmaceuticoService.obtenerTodasLasRecetas());
+        var recetasMedicas = farmaceuticoService.obtenerTodasLasRecetas();
+        model.addAttribute("recetasMedicas", recetasMedicas);
         model.addAttribute("currentPage", "recetas");
+        java.util.Map<String, Long> conteoRecetas = new java.util.HashMap<>();
+        for (RecetaEstado e : RecetaEstado.values()) {
+            conteoRecetas.put(e.name(), recetasMedicas.stream().filter(r -> r.getEstado() == e).count());
+        }
+        model.addAttribute("conteoRecetas", conteoRecetas);
         return "farmaceutico/recetas";
     }
 
@@ -523,6 +563,14 @@ public class FarmaceuticoController {
             model.addAttribute("usuario", usuario);
             model.addAttribute("nombreCompleto", usuario.getNombre());
         });
+
+        // Resumen de actividad de la farmacia para la tarjeta del perfil
+        var recetas = farmaceuticoService.obtenerTodasLasRecetas();
+        model.addAttribute("perfilRecetasDispensadas", recetas.stream()
+                .filter(r -> r.getEstado() == RecetaEstado.DISPENSADA).count());
+        model.addAttribute("perfilRecetasPendientes", recetas.stream()
+                .filter(r -> r.getEstado() == RecetaEstado.PENDIENTE || r.getEstado() == RecetaEstado.VALIDADA).count());
+        model.addAttribute("perfilMedicamentos", medicamentoService.listarTodos().size());
 
         return "farmaceutico/perfil";
     }

@@ -154,4 +154,30 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    // Evitar doble envío (doble clic = 2 citas): se bloquea el botón al enviar
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            if (form.dataset.enviando === '1') {
+                e.preventDefault();
+                return;
+            }
+            form.dataset.enviando = '1';
+            form.querySelectorAll('button[type="submit"]').forEach(function (btn) {
+                btn.disabled = true;
+                btn.dataset.textoOriginal = btn.dataset.textoOriginal || btn.innerHTML;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Guardando...';
+            });
+        });
+        // Si el usuario vuelve con el botón "Atrás" del navegador, se reactiva el formulario
+        window.addEventListener('pageshow', function (e) {
+            if (!e.persisted) return;
+            delete form.dataset.enviando;
+            form.querySelectorAll('button[type="submit"]').forEach(function (btn) {
+                btn.disabled = false;
+                if (btn.dataset.textoOriginal) btn.innerHTML = btn.dataset.textoOriginal;
+            });
+        });
+    }
 });

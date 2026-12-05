@@ -87,6 +87,16 @@ function initModalActions() {
             // En vez de navegar a cita-form.html, usamos reprogramación directa y mantenemos el modal
             // (La lógica de reprogramación ya existe en el backend vía reprogramarCita)
             // Guardar reprogramación SIN salir de /recepcionista/agenda
+            // Evitar doble clic mientras se procesa
+            if (btnConfirmarReprogramar.disabled) return;
+            const textoOriginal = btnConfirmarReprogramar.innerHTML;
+            btnConfirmarReprogramar.disabled = true;
+            btnConfirmarReprogramar.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Guardando...';
+            const liberarBoton = () => {
+                btnConfirmarReprogramar.disabled = false;
+                btnConfirmarReprogramar.innerHTML = textoOriginal;
+            };
+
             try {
                 const body = params.toString();
                 fetch('/recepcionista/citas/reprogramar-modal', {
@@ -105,9 +115,11 @@ function initModalActions() {
                     window.location.href = `/recepcionista/agenda?fecha=${encodeURIComponent(fechaNueva)}`;
                 })
                 .catch((err) => {
+                    liberarBoton();
                     alert(err.message || err);
                 });
             } catch (e) {
+                liberarBoton();
                 alert(e.message || e);
             }
 

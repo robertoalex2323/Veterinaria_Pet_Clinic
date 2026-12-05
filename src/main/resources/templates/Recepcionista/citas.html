@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-    th:replace="~{fragments/sidebar_recepcionista::layout(~{::content}, 'citas')}">
+    th:replace="~{fragments/sidebar_recepcionista::layout(~{::content}, ${colaEspera} ? 'cola-espera' : 'citas')}">
 
 <div th:fragment="content">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <h2 class="mb-0"><i class="fas fa-calendar-alt text-primary"></i> Agenda de Citas</h2>
-                <p class="text-muted mb-0">Gestión de turnos y citas veterinarias</p>
+                <h2 class="mb-0" th:if="${!colaEspera}"><i class="fas fa-calendar-alt text-primary"></i> Agenda de Citas</h2>
+                <p class="text-muted mb-0" th:if="${!colaEspera}">Gestión de turnos y citas veterinarias</p>
+                <h2 class="mb-0" th:if="${colaEspera}"><i class="fas fa-user-clock text-primary"></i> Cola de Espera</h2>
+                <p class="text-muted mb-0" th:if="${colaEspera}">Pacientes pendientes de atención y en sala de espera</p>
             </div>
             <div>
                 <a href="/recepcionista/citas/nueva" class="btn btn-primary shadow-sm">
@@ -18,7 +20,7 @@
         <!-- Calendario Header -->
         <div class="citas-header-bg mb-4 d-flex justify-content-between align-items-center flex-wrap">
             <div>
-                <h4 class="mb-1 fw-bold text-white"><i class="fas fa-calendar-day me-2"></i>Citas del Día</h4>
+                <h4 class="mb-1 fw-bold text-white"><i class="fas fa-calendar-day me-2"></i><span th:text="${colaEspera} ? 'Cola del Día' : 'Citas del Día'">Citas del Día</span></h4>
                 <div class="text-white-50 small" th:text="${#temporals.format(fecha, 'EEEE, d MMMM yyyy')}">Lunes, 15 Octubre 2023</div>
             </div>
 
@@ -36,8 +38,14 @@
         <!-- Lista de Citas -->
         <div class="citas-card bg-white">
             <div class="citas-card-header d-flex justify-content-between align-items-center">
-                <h6 class="m-0 font-weight-bold text-primary">Cronograma</h6>
-                <span class="badge bg-primary rounded-pill" th:text="|${#lists.size(citas)} citas|">0 citas</span>
+                <h6 class="m-0 font-weight-bold text-primary" th:text="${colaEspera} ? 'Pacientes en cola' : 'Cronograma'">Cronograma</h6>
+                <div class="d-flex gap-2 flex-wrap" th:if="${colaEspera}">
+                    <span class="badge bg-warning text-dark rounded-pill"
+                        th:text="|${#lists.size(citas.?[estado == 'EN_ESPERA'])} en sala|">0 en sala</span>
+                    <span class="badge bg-secondary rounded-pill"
+                        th:text="|${#lists.size(citas.?[estado != 'EN_ESPERA'])} por llegar|">0 por llegar</span>
+                </div>
+                <span th:if="${!colaEspera}" class="badge bg-primary rounded-pill" th:text="|${#lists.size(citas)} citas|">0 citas</span>
             </div>
 
             <div class="card-body p-0">
@@ -73,6 +81,7 @@
                         <form th:if="${cita.estado == 'AGENDADA' or cita.estado == 'CONFIRMADA'}"
                             th:action="@{/recepcionista/citas/{id}/espera(id=${cita.id})}" method="post" class="d-inline">
                             <input type="hidden" name="fecha" th:value="${fecha}">
+                            <input type="hidden" name="origen" th:value="${colaEspera} ? 'cola-espera' : 'citas'">
                             <button class="btn btn-success btn-sm" title="Marcar paciente en sala de espera">
                                 <i class="fas fa-user-clock"></i> Sala
                             </button>
@@ -96,8 +105,8 @@
                     <div class="d-inline-block bg-light rounded-circle p-4 mb-3">
                         <i class="fas fa-calendar-times fa-3x text-muted opacity-50"></i>
                     </div>
-                    <h5 class="text-muted fw-bold">No hay citas registradas</h5>
-                    <p class="text-muted mb-4">No se encontraron citas programadas para esta fecha.</p>
+                    <h5 class="text-muted fw-bold" th:text="${colaEspera} ? 'No hay pacientes en cola' : 'No hay citas registradas'">No hay citas registradas</h5>
+                    <p class="text-muted mb-4" th:text="${colaEspera} ? 'No hay citas pendientes ni pacientes en sala para esta fecha.' : 'No se encontraron citas programadas para esta fecha.'">No se encontraron citas programadas para esta fecha.</p>
                     <a href="/recepcionista/citas/nueva" class="btn btn-primary btn-sm">Agendar Nueva Cita</a>
                 </div>
             </div>

@@ -6,71 +6,93 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel Veterinario</title>
     <link rel="stylesheet" th:href="@{/Css/dashboard-veterinaria.css}">
+    <link rel="stylesheet" th:href="@{/Css/vet-clinico.css}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/x-icon" th:href="@{/Imagen/Iconos/logo.png}">
 </head>
 
-<body>
+<body class="vx">
     <div class="app">
         <div th:replace="~{fragments/sidebar-veterinaria :: sidebar}"></div>
 
         <main class="main">
-            <header class="header">
-                <div class="status-pill">Sistema Activo</div>
-                <div class="search-box">
-                    <input type="text" id="buscarPacienteDashboard" placeholder="Buscar paciente...">
+            <header class="vx-page-head">
+                <div>
+                    <h1>Panel Veterinario</h1>
+                    <p th:text="${#temporals.format(fecha, 'EEEE, dd ''de'' MMMM yyyy', new java.util.Locale('es'))}">Hoy</p>
                 </div>
+                <span class="vx-system">Sistema activo</span>
             </header>
 
-            <section class="hero">
-                <h1>Panel Veterinario</h1>
-                <p th:text="${#temporals.format(fecha, 'EEEE, dd ''de'' MMMM yyyy', new java.util.Locale('es'))}">Hoy</p>
+            <div th:if="${success}" class="vet-flash ok"><i class="fas fa-check-circle"></i> <span th:text="${success}"></span></div>
+            <div th:if="${error}" class="vet-flash err"><i class="fas fa-exclamation-circle"></i> <span th:text="${error}"></span></div>
+
+            <!-- Indicadores del día -->
+            <section class="vx-kpis">
+                <article class="vx-card vx-kpi">
+                    <div class="vx-kpi-icon blue"><i class="fas fa-user-check"></i></div>
+                    <div>
+                        <div class="vx-kpi-value" th:text="${atendidosHoy}">0</div>
+                        <div class="vx-kpi-label">Atendidos hoy</div>
+                    </div>
+                </article>
+                <article class="vx-card vx-kpi">
+                    <div class="vx-kpi-icon amber"><i class="fas fa-hourglass-half"></i></div>
+                    <div>
+                        <div class="vx-kpi-value" th:text="${pendientesHoy}">0</div>
+                        <div class="vx-kpi-label">Pendientes</div>
+                    </div>
+                </article>
+                <article class="vx-card vx-kpi">
+                    <div class="vx-kpi-icon red"><i class="fas fa-triangle-exclamation"></i></div>
+                    <div>
+                        <div class="vx-kpi-value" th:text="${criticosHoy}">0</div>
+                        <div class="vx-kpi-label">Críticos</div>
+                    </div>
+                </article>
+                <article class="vx-card vx-kpi">
+                    <div class="vx-kpi-icon green"><i class="fas fa-paw"></i></div>
+                    <div>
+                        <div class="vx-kpi-value" th:text="${totalMascotas}">0</div>
+                        <div class="vx-kpi-label">Pacientes registrados</div>
+                    </div>
+                </article>
+                <a class="vx-card vx-kpi" href="/veterinaria/solicitudes">
+                    <div class="vx-kpi-icon purple"><i class="fas fa-pills"></i></div>
+                    <div>
+                        <div class="vx-kpi-value" th:text="${solicitudesPendientes}">0</div>
+                        <div class="vx-kpi-label">Solicitudes a farmacia</div>
+                    </div>
+                </a>
             </section>
 
-            <section class="stats-grid">
-                <article class="stat-card blue">
-                    <div class="stat-label">Atendidos Hoy</div>
-                    <div class="stat-value" th:text="${atendidosHoy}">0</div>
-                </article>
-                <article class="stat-card orange">
-                    <div class="stat-label">Pendientes</div>
-                    <div class="stat-value" th:text="${pendientesHoy}">0</div>
-                </article>
-                <article class="stat-card red">
-                    <div class="stat-label">Criticos</div>
-                    <div class="stat-value" th:text="${criticosHoy}">0</div>
-                </article>
-                <article class="stat-card green">
-                    <div class="stat-label">Registrados</div>
-                    <div class="stat-value" th:text="${totalMascotas}">0</div>
-                </article>
-                <article class="stat-card purple">
-                    <div class="stat-label">Solicitudes Farmacia</div>
-                    <div class="stat-value" th:text="${solicitudesPendientes}">0</div>
-                </article>
-            </section>
-
-            <section class="filter-bar">
-                <span>Filtrar por especie:</span>
-                <button class="chip active" data-especie="todas"><i class="fas fa-paw"></i> Todas</button>
-                <button class="chip" data-especie="perro"><i class="fas fa-dog"></i> Perros</button>
-                <button class="chip" data-especie="gato"><i class="fas fa-cat"></i> Gatos</button>
-                <button class="chip" data-especie="ave"><i class="fas fa-dove"></i> Aves</button>
-                <button class="chip" data-especie="reptil"><i class="fas fa-dragon"></i> Reptiles</button>
-            </section>
-
-            <section class="dashboard-grid">
-                <div class="panel">
-                    <div class="panel-header">
-                        <h2>Pacientes Recientes</h2>
-                        <span class="badge" th:text="${totalMascotas + ' registrados'}">0 registrados</span>
+            <section class="vx-dash-grid">
+                <!-- Columna 1: lista de pacientes -->
+                <div class="vx-card vx-sticky">
+                    <div class="vx-card-head">
+                        <h2><i class="fas fa-list-ul"></i> Pacientes</h2>
+                        <span class="vx-count" th:text="${totalMascotas}">0</span>
+                    </div>
+                    <div class="vx-list-tools">
+                        <div class="vx-search">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="buscarPacienteDashboard" placeholder="Buscar paciente...">
+                        </div>
+                        <div class="vx-chips">
+                            <button class="chip active" data-especie="todas">Todas</button>
+                            <button class="chip" data-especie="perro"><i class="fas fa-dog"></i>Perros</button>
+                            <button class="chip" data-especie="gato"><i class="fas fa-cat"></i>Gatos</button>
+                            <button class="chip" data-especie="ave"><i class="fas fa-dove"></i>Aves</button>
+                            <button class="chip" data-especie="reptil"><i class="fas fa-dragon"></i>Reptiles</button>
+                        </div>
                     </div>
 
-                    <div class="patient-list" id="listaPacientes">
+                    <div class="vx-list" id="listaPacientes">
                         <div th:each="mascota, iter : ${mascotas}"
                              th:with="signo=${ultimoSignoPorMascota[mascota.id]}, cita=${citaHoyPorMascota[mascota.id]}"
                              th:class="${iter.index == 0 ? 'patient-item active' : 'patient-item'}"
                              th:attr="data-id=${mascota.id},
+                                      data-foto=${mascota.fotoUrl != null ? mascota.fotoUrl : ''},
                                       data-nombre=${mascota.nombre},
                                       data-especie=${mascota.especie},
                                       data-raza=${mascota.raza != null ? mascota.raza : ''},
@@ -90,119 +112,168 @@
                                       data-fecha-triaje=${signo != null and signo.fechaRegistro != null ? #temporals.format(signo.fechaRegistro, 'dd/MM/yyyy HH:mm') : ''},
                                       data-cita-estado=${cita != null and cita.estado != null ? cita.estado : ''},
                                       data-cita-motivo=${cita != null and cita.motivo != null ? cita.motivo : ''}">
-                            <div class="patient-info">
-                                <strong>
-                                    <i th:class="${mascota.especie != null and mascota.especie.toLowerCase() == 'perro' ? 'fas fa-dog' : (mascota.especie != null and mascota.especie.toLowerCase() == 'gato' ? 'fas fa-cat' : (mascota.especie != null and mascota.especie.toLowerCase() == 'ave' ? 'fas fa-dove' : 'fas fa-paw'))}"></i>
-                                    <span th:text="${mascota.nombre}">Paciente</span>
-                                    <span class="dot">•</span>
-                                </strong>
-                                <p th:text="${estadoPorMascota[mascota.id]}">Registrado</p>
+                            <div class="vx-avatar">
+                                <img th:if="${mascota.fotoUrl != null and !#strings.isEmpty(mascota.fotoUrl)}" th:src="${mascota.fotoUrl}" alt="" loading="lazy" onerror="this.remove()">
+                                <i th:class="${mascota.especie != null and mascota.especie.toLowerCase() == 'perro' ? 'fas fa-dog' : (mascota.especie != null and mascota.especie.toLowerCase() == 'gato' ? 'fas fa-cat' : (mascota.especie != null and mascota.especie.toLowerCase() == 'ave' ? 'fas fa-dove' : 'fas fa-paw'))}"></i>
+                            </div>
+                            <div class="vx-item-main">
+                                <div class="vx-item-title" th:text="${mascota.nombre}">Paciente</div>
+                                <div class="vx-item-sub" th:text="${estadoPorMascota[mascota.id]}">Registrado</div>
                             </div>
                             <span th:class="'tag ' + ${prioridadPorMascota[mascota.id]}"
                                   th:text="${prioridadTextoPorMascota[mascota.id]}">Media</span>
                         </div>
 
-                        <div th:if="${mascotas.empty}" class="empty-state">
+                        <div th:if="${mascotas.empty}" class="vx-empty">
                             <i class="fas fa-paw"></i>
-                            <p>No hay mascotas registradas desde recepcion.</p>
+                            <strong>Sin pacientes</strong>
+                            <p>No hay mascotas registradas desde recepción.</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="panel">
-                    <div class="panel-header">
-                        <h2>Ficha del Paciente</h2>
-                        <span class="subtext" id="pacienteSeleccionadoTitulo">-</span>
-                    </div>
-                    <div class="patient-profile" id="fichaPaciente">
-                        <p>Selecciona un paciente de la lista</p>
-                    </div>
-                    <div class="action-buttons">
-                        <a class="btn purple" href="/veterinaria/diagnostico-ia">
-                            <i class="fas fa-wand-magic-sparkles"></i> Diagnostico IA
-                        </a>
-                        <a class="btn blue" id="btnHistorialPaciente" href="/veterinaria/historial">
-                            <i class="fas fa-file-medical"></i> Ver Historial Completo
-                        </a>
-                        <a class="btn green" href="/veterinaria/solicitudes">
-                            <i class="fas fa-pills"></i> Solicitudes de Medicamentos
-                        </a>
+                <!-- Columna 2: ficha del paciente seleccionado -->
+                <div class="vx-dash-center">
+                    <div class="vx-card">
+                        <div class="vx-card-head">
+                            <h2><i class="fas fa-id-card"></i> Ficha del paciente</h2>
+                            <span id="pacienteSeleccionadoTitulo" hidden>-</span>
+                        </div>
+                        <div class="vx-card-body" id="fichaPaciente">
+                            <div class="vx-empty">
+                                <i class="fas fa-hand-pointer"></i>
+                                <strong>Ningún paciente seleccionado</strong>
+                                <p>Elige un paciente de la lista para ver su ficha.</p>
+                            </div>
+                        </div>
+                        <div class="vx-toolbar">
+                            <a class="vx-btn primary" id="btnHistorialPaciente" href="/veterinaria/historial">
+                                <i class="fas fa-file-medical"></i> Ver historial completo
+                            </a>
+                            <a class="vx-btn" href="/veterinaria/diagnostico-ia">
+                                <i class="fas fa-wand-magic-sparkles"></i> Diagnóstico IA
+                            </a>
+                            <a class="vx-btn" id="btnSolicitudPaciente" href="/veterinaria/solicitudes">
+                                <i class="fas fa-pills"></i> Solicitar medicamentos
+                            </a>
+                        </div>
                     </div>
 
-                    <div class="quick-note">
-                        <label>Nota Rapida</label>
-                        <textarea placeholder="Observaciones de la consulta actual..."></textarea>
+                    <div class="vx-card">
+                        <div class="vx-card-head">
+                            <h2><i class="fas fa-pen-to-square"></i> Nota rápida</h2>
+                        </div>
+                        <div class="vx-card-body">
+                            <form class="nota-rapida-form" th:action="@{/veterinaria/seguimientos/nota}" method="post" id="formNotaRapida">
+                                <label for="notaRapidaTexto">Para: <span id="notaRapidaPaciente" th:text="${!mascotas.empty ? mascotas[0].nombre : 'sin paciente'}">paciente</span></label>
+                                <input type="hidden" name="mascotaId" id="notaRapidaMascotaId" th:value="${!mascotas.empty ? mascotas[0].id : ''}">
+                                <textarea id="notaRapidaTexto" name="descripcion" maxlength="255" required
+                                          placeholder="Ej.: Revisar herida en 3 días, llamar al dueño por resultados..."></textarea>
+                                <div class="nota-rapida-fila">
+                                    <input type="date" name="fechaProgramada" th:min="${hoy}" title="Recordar el (opcional)" aria-label="Recordar el">
+                                    <button type="submit" class="vx-btn primary"><i class="fas fa-save"></i> Guardar nota</button>
+                                </div>
+                                <small>Si eliges una fecha, la nota aparecerá como seguimiento pendiente.</small>
+                            </form>
+                        </div>
                     </div>
                 </div>
 
-                <div class="right-column">
-                   <div class="panel alert-panel">
-    <div class="panel-header">
-        <h2>Alertas Criticas</h2>
-        <span class="badge" th:text="${alertasCriticas.size() + ' activas'}">0 activas</span>
-    </div>
-
-    <div id="alertasCriticas" class="small-list">
-        <div th:each="alerta : ${alertasCriticas}" class="small-item">
-            <div>
-                <strong th:text="${alerta.mascota != null ? alerta.mascota.nombre : 'Paciente'}">Paciente</strong>
-                <p th:text="${alerta.descripcion}">Descripcion de alerta</p>
-            </div>
-            <a th:if="${alerta.mascota != null}"
-               th:href="@{/veterinaria/historial/{id}(id=${alerta.mascota.id})}"
-               class="tag danger"
-               style="text-decoration:none;">
-                Ver
-            </a>
-        </div>
-
-        <div th:if="${#lists.isEmpty(alertasCriticas)}" class="small-item">
-            <div>
-                <strong>Sin alertas criticas</strong>
-                <p>No hay alertas activadas desde historial clinico.</p>
-            </div>
-        </div>
-    </div>
-</div>
-
-                    <div class="panel follow-panel">
-                        <div class="panel-header">
-                            <h2>Seguimiento Rapido</h2>
+                <!-- Columna 3: pendientes y alertas -->
+                <aside class="vx-dash-side">
+                    <div class="vx-card">
+                        <div class="vx-card-head">
+                            <h2><i class="fas fa-bell ic-red"></i> Alertas críticas</h2>
+                            <span class="vx-count" th:text="${alertasCriticas.size()}">0</span>
                         </div>
-                        <div class="small-list">
-                            <div th:each="mascota : ${mascotas}"
-                                 th:with="signo=${ultimoSignoPorMascota[mascota.id]}"
-                                 th:if="${signo != null}"
-                                 class="small-item">
-                                <div>
+                        <ul class="vx-rows" id="alertasCriticas">
+                            <li th:each="alerta : ${alertasCriticas}" class="vx-row">
+                                <div class="vx-row-main">
+                                    <strong th:text="${alerta.mascota != null ? alerta.mascota.nombre : 'Paciente'}">Paciente</strong>
+                                    <p th:text="${alerta.descripcion}">Descripción de alerta</p>
+                                </div>
+                                <a th:if="${alerta.mascota != null}"
+                                   th:href="@{/veterinaria/historial/{id}(id=${alerta.mascota.id})}"
+                                   class="vx-btn danger">Ver</a>
+                            </li>
+                        </ul>
+                        <div th:if="${#lists.isEmpty(alertasCriticas)}" class="vx-row-empty">
+                            <i class="fas fa-circle-check"></i>Sin alertas críticas activas.
+                        </div>
+                    </div>
+
+                    <div class="vx-card">
+                        <div class="vx-card-head">
+                            <h2><i class="fas fa-heart-pulse ic-blue"></i> Últimos triajes</h2>
+                        </div>
+                        <ul class="vx-rows">
+                            <li th:each="mascota : ${mascotas}"
+                                th:with="signo=${ultimoSignoPorMascota[mascota.id]}"
+                                th:if="${signo != null}"
+                                class="vx-row">
+                                <div class="vx-row-main">
                                     <strong th:text="${mascota.nombre}">Paciente</strong>
                                     <p th:text="${'Temp. ' + (signo.temperatura != null ? signo.temperatura + ' °C' : '-') + ' · Peso ' + (signo.peso != null ? signo.peso + ' kg' : '-')}">Signos vitales</p>
                                 </div>
-                                <span class="tag normal">Normal</span>
-                            </div>
-                            <div th:if="${ultimoSignoPorMascota.empty}" class="small-item">
-                                <div>
-                                    <strong>Sin triajes aun</strong>
-                                    <p>Cuando se registre un triaje aparecera aqui.</p>
-                                </div>
-                            </div>
+                                <span th:class="'tag ' + ${signo.estadoGeneral == 'CRITICO' ? 'danger' : (signo.estadoGeneral == 'ADVERTENCIA' ? 'warning' : 'normal')}"
+                                      th:text="${signo.estadoGeneral == 'CRITICO' ? 'Crítico' : (signo.estadoGeneral == 'ADVERTENCIA' ? 'Advertencia' : 'Normal')}">Normal</span>
+                            </li>
+                        </ul>
+                        <div th:if="${ultimoSignoPorMascota.empty}" class="vx-row-empty">
+                            Aún no hay triajes registrados.
                         </div>
                     </div>
 
-                    <div class="panel vaccines-panel">
-                        <div class="panel-header">
-                            <h2>Vacunas Pendientes</h2>
+                    <div class="vx-card">
+                        <div class="vx-card-head">
+                            <h2><i class="fas fa-list-check ic-amber"></i> Seguimientos</h2>
+                            <span class="vx-count" th:text="${#lists.size(seguimientosPendientes)}">0</span>
                         </div>
-                        <div class="small-list" id="vacunasPendientes">
-                            <div class="small-item">
-                                <div>
-                                    <strong>Sin vencimientos cargados</strong>
-                                    <p>Las vacunas apareceran cuando se registren en el modulo clinico.</p>
+                        <ul class="vx-rows">
+                            <li th:each="sg : ${seguimientosPendientes}" class="vx-row">
+                                <div class="vx-row-main">
+                                    <strong th:text="${sg.mascota != null ? sg.mascota.nombre : 'General'}">Paciente</strong>
+                                    <p th:text="${sg.descripcion}">Nota</p>
                                 </div>
-                            </div>
+                                <div class="seguimiento-acciones">
+                                    <span th:if="${sg.fechaProgramada != null}"
+                                          th:class="'tag ' + ${sg.fechaProgramada.isBefore(hoy) ? 'danger' : (sg.fechaProgramada.isEqual(hoy) ? 'warning' : 'info')}"
+                                          th:text="${sg.fechaProgramada.isEqual(hoy) ? 'Hoy' : #temporals.format(sg.fechaProgramada, 'dd/MM')}">Hoy</span>
+                                    <form th:action="@{/veterinaria/seguimientos/{id}/realizado(id=${sg.id})}" method="post">
+                                        <button type="submit" class="seguimiento-check" title="Marcar como realizado"><i class="fas fa-check"></i></button>
+                                    </form>
+                                </div>
+                            </li>
+                        </ul>
+                        <div th:if="${#lists.isEmpty(seguimientosPendientes)}" class="vx-row-empty">
+                            Sin pendientes. Las notas con fecha aparecerán aquí.
                         </div>
                     </div>
-                </div>
+
+                    <div class="vx-card">
+                        <div class="vx-card-head">
+                            <h2><i class="fas fa-syringe ic-green"></i> Vacunas pendientes</h2>
+                            <a href="/veterinaria/vacunas" class="vx-count"
+                               th:text="${totalVacunasPendientes > 0 ? 'Ver todas (' + totalVacunasPendientes + ')' : 'Ir a vacunas'}">Ver todas</a>
+                        </div>
+                        <ul class="vx-rows" id="vacunasPendientes">
+                            <li th:each="v : ${vacunasPendientes}" class="vx-row"
+                                th:with="dias=${T(java.time.temporal.ChronoUnit).DAYS.between(hoy, v.proximaDosis)}">
+                                <div class="vx-row-main">
+                                    <strong th:text="${v.mascota.nombre}">Paciente</strong>
+                                    <p th:text="|${v.vacuna.nombre} · ${#temporals.format(v.proximaDosis, 'dd/MM/yyyy')}|">Vacuna · fecha</p>
+                                </div>
+                                <span th:if="${dias < 0}" class="tag danger">Vencida</span>
+                                <span th:if="${dias == 0}" class="tag danger">Hoy</span>
+                                <span th:if="${dias > 0 and dias <= 7}" class="tag warning" th:text="|${dias} d|">Pronto</span>
+                                <span th:if="${dias > 7}" class="tag info" th:text="|${dias} d|">Programada</span>
+                            </li>
+                        </ul>
+                        <div th:if="${#lists.isEmpty(vacunasPendientes)}" class="vx-row-empty">
+                            <i class="fas fa-circle-check"></i>Sin refuerzos en los próximos 30 días.
+                        </div>
+                    </div>
+                </aside>
             </section>
         </main>
     </div>

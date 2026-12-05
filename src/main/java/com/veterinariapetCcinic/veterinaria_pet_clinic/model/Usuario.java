@@ -55,6 +55,14 @@ public class Usuario {
     @Column(name = "password_reset_at")
     private LocalDateTime passwordResetAt;
 
+    /** Foto de perfil (ruta pública, p. ej. /uploads/perfiles/abc.jpg). */
+    @Column(name = "foto_url", length = 255)
+    private String fotoUrl;
+
+    /** Imagen de portada del perfil. */
+    @Column(name = "portada_url", length = 255)
+    private String portadaUrl;
+
     public Usuario() {
         this.fechaCreacion = LocalDateTime.now();
     }
@@ -170,5 +178,21 @@ public class Usuario {
 
     public void setPasswordResetAt(LocalDateTime passwordResetAt) {
         this.passwordResetAt = passwordResetAt;
+    }
+
+    public String getFotoUrl() {
+        return fotoUrl;
+    }
+
+    public void setFotoUrl(String fotoUrl) {
+        this.fotoUrl = fotoUrl;
+    }
+
+    public String getPortadaUrl() {
+        return portadaUrl;
+    }
+
+    public void setPortadaUrl(String portadaUrl) {
+        this.portadaUrl = portadaUrl;
     }
 }

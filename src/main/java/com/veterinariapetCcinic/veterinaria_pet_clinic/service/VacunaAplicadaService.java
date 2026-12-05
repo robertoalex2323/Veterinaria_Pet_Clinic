@@ -119,6 +119,40 @@ public class VacunaAplicadaService {
         return vacunaAplicadaRepository.findByMascotaIdOrderByFechaAplicacionDesc(mascotaId);
     }
 
+    /**
+     * Refuerzos pendientes: por cada mascota activa y vacuna se toma SOLO la última aplicación
+     * (si ya se volvió a vacunar, la dosis anterior deja de estar pendiente) y se devuelven las que
+     * tienen próxima dosis vencida o dentro de los próximos {@code diasAnticipacion} días.
+     * Ordenadas de la más urgente a la menos urgente.
+     */
+    public List<VacunaAplicada> listarPendientes(int diasAnticipacion) {
+        LocalDate limite = LocalDate.now().plusDays(diasAnticipacion);
+        java.util.Map<String, VacunaAplicada> ultimaPorMascotaYVacuna = new java.util.HashMap<>();
+        for (VacunaAplicada va : vacunaAplicadaRepository.findAll()) {
+            if (va.getMascota() == null || va.getVacuna() == null || va.getFechaAplicacion() == null) continue;
+            String clave = va.getMascota().getId() + "-" + va.getVacuna().getId();
+            VacunaAplicada actual = ultimaPorMascotaYVacuna.get(clave);
+            if (actual == null || va.getFechaAplicacion().isAfter(actual.getFechaAplicacion())) {
+                ultimaPorMascotaYVacuna.put(clave, va);
+            }
+        }
+        return ultimaPorMascotaYVacuna.values().stream()
+                .filter(va -> va.getProximaDosis() != null && !va.getProximaDosis().isAfter(limite))
+                .filter(va -> !Boolean.FALSE.equals(va.getMascota().getActivo()))
+                .sorted(java.util.Comparator.comparing(VacunaAplicada::getProximaDosis))
+                .toList();
+    }
+
+    /** Historial de aplicaciones, de la más reciente a la más antigua. */
+    public List<VacunaAplicada> listarRecientes(int limite) {
+        return vacunaAplicadaRepository.findAll().stream()
+                .filter(va -> va.getFechaAplicacion() != null)
+                .sorted(java.util.Comparator.comparing(VacunaAplicada::getFechaAplicacion)
+                        .thenComparing(VacunaAplicada::getId).reversed())
+                .limit(limite)
+                .toList();
+    }
+
     // ==================== ELIMINAR ====================
 
     @Transactional

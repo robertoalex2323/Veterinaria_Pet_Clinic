@@ -66,7 +66,10 @@ public class RecepcionistaReprogramarController {
 
 
             String motivoFinal = (motivo == null || motivo.isBlank()) ? "Reprogramada por recepcionista" : motivo.trim();
-            citaService.reprogramarCita(reprogramarDesdeId, nuevaFechaHora, motivoFinal);
+            // Evita que un doble clic reprograme dos veces la misma cita
+            synchronized (CitaService.LOCK_AGENDAMIENTO) {
+                citaService.reprogramarCita(reprogramarDesdeId, nuevaFechaHora, motivoFinal);
+            }
 
             return ResponseEntity.ok(Map.of(
                     "ok", true,

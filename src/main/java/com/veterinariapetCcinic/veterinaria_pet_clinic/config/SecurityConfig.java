@@ -54,7 +54,6 @@ public class SecurityConfig {
                         .requestMatchers("/Css/**", "/Js/**", "/css/**", "/js/**", "/images/**", "/Imagen/**", "/audio/**").permitAll()
                         .requestMatchers("/api/chatbot/**").permitAll()
                         .requestMatchers("/login").permitAll()
-                        .requestMatchers("/veterinario/**").hasAnyRole("VETERINARIO", "ADMIN", "ADMINISTRADOR")
                         .requestMatchers("/vendedor/**", "/api/v1/vendedor/**").hasAnyRole("VENDEDOR", "ADMIN", "ADMINISTRADOR")
                         .requestMatchers("/veterinaria/**").hasAnyRole("VETERINARIO", "ADMIN", "ADMINISTRADOR")
                         

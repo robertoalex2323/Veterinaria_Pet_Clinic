@@ -492,7 +492,11 @@ public class RecepcionistaController {
                 if (motivoReprogramacion == null || motivoReprogramacion.isBlank()) {
                     motivoReprogramacion = "Reprogramada por recepcionista";
                 }
-                Cita nueva = citaService.reprogramarCita(reprogramarDesdeId, nuevaFechaHora, motivoReprogramacion);
+                Cita nueva;
+                // Evita que un doble clic reprograme dos veces la misma cita
+                synchronized (CitaService.LOCK_AGENDAMIENTO) {
+                    nueva = citaService.reprogramarCita(reprogramarDesdeId, nuevaFechaHora, motivoReprogramacion);
+                }
                 // Mismo texto que difunde NotificacionService (la campanita lo deduplica)
                 redirectAttributes.addFlashAttribute("info", "Cita reprogramada: "
                         + (nueva.getMascota() != null ? nueva.getMascota().getNombre() : "Mascota"));
@@ -522,7 +526,11 @@ public class RecepcionistaController {
                 throw new RuntimeException("El horario seleccionado ya no está disponible para " + veterinario.getNombre() + ".");
             }
 
-            Cita guardada = citaService.guardar(cita);
+            Cita guardada;
+            // Evita citas duplicadas por doble clic: la validación y el guardado se hacen de a uno
+            synchronized (CitaService.LOCK_AGENDAMIENTO) {
+                guardada = citaService.guardar(cita);
+            }
             // Mismo texto que difunde NotificacionService.enviarConfirmacionCita (la campanita lo deduplica)
             redirectAttributes.addFlashAttribute("success", "Cita agendada: " + mascota.getNombre() + " el "
                     + guardada.getFechaHora().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
@@ -600,6 +608,7 @@ public class RecepcionistaController {
     @PostMapping("/citas/{id}/espera")
     public String marcarCitaEnEspera(@PathVariable Long id,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(required = false) String origen,
             RedirectAttributes redirectAttributes) {
         try {
             Cita cita = citaService.marcarEnSalaDeEspera(id);
@@ -612,7 +621,8 @@ public class RecepcionistaController {
             log.error("Error al registrar llegada de cita {}: {}", id, e.getMessage(), e);
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/recepcionista/citas" + (fecha != null ? "?fecha=" + fecha : "");
+        String destino = "cola-espera".equals(origen) ? "/recepcionista/cola-espera" : "/recepcionista/citas";
+        return "redirect:" + destino + (fecha != null ? "?fecha=" + fecha : "");
     }
 
     // ============ GESTIÓN DE AGENDA ============

@@ -1,71 +1,58 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:fragment="sidebar">
-<aside class="sidebar">
-    <div class="logo">
+<aside class="sidebar" aria-label="Menú del veterinario">
+    <a href="/veterinaria/dashboard" class="logo" title="Pet Clinic">
         <img th:src="@{/Imagen/Iconos/logo.png}" alt="Logo" style="width:36px;height:36px;border-radius:10px;object-fit:cover;" onerror="this.style.display='none'">
-        <i class="fas fa-paw" style="display:none; color:white; font-size:20px;"></i>
-    </div>
+    </a>
     <nav class="sidebar-nav">
-        <!-- Dashboard -->
-        <a href="/veterinaria/dashboard" class="nav-link"
-           th:classappend="${currentPage == 'dashboard' ? ' active' : ''}"
-           title="Dashboard">
+        <a href="/veterinaria/dashboard" class="nav-link" data-label="Dashboard"
+           th:classappend="${currentPage == 'dashboard' ? ' active' : ''}" title="Dashboard">
             <i class="fas fa-home"></i>
         </a>
-        <!-- Pacientes (Ingresos del día) -->
-        <a href="/veterinaria/pacientes" class="nav-link"
-           th:classappend="${currentPage == 'pacientes' ? ' active' : ''}"
-           title="Pacientes / Ingresos del Día">
+        <a href="/veterinaria/pacientes" class="nav-link" data-label="Pacientes del día"
+           th:classappend="${currentPage == 'pacientes' ? ' active' : ''}" title="Pacientes / Ingresos del Día">
             <i class="fas fa-user-friends"></i>
         </a>
-        <!-- Historial Clínico -->
-        <a href="/veterinaria/historial" class="nav-link"
-           th:classappend="${currentPage == 'historial' ? ' active' : ''}"
-           title="Historial Clínico">
+        <a href="/veterinaria/historial" class="nav-link" data-label="Historial clínico"
+           th:classappend="${currentPage == 'historial' ? ' active' : ''}" title="Historial Clínico">
             <i class="fas fa-file-medical-alt"></i>
         </a>
-        <!-- Diagnóstico IA -->
-        <a href="/veterinaria/diagnostico-ia" class="nav-link"
-           th:classappend="${currentPage == 'diagnostico' ? ' active' : ''}"
-           title="Diagnóstico IA">
-            <i class="fas fa-heartbeat"></i>
+        <a href="/veterinaria/vacunas" class="nav-link" data-label="Vacunas"
+           th:classappend="${currentPage == 'vacunas' ? ' active' : ''}" title="Vacunas">
+            <i class="fas fa-syringe"></i>
         </a>
-        <a href="/veterinaria/alertas" class="nav-link"
-   th:classappend="${currentPage == 'alertas' ? ' active' : ''}"
-   title="Alertas">
-    <i class="fas fa-bell"></i>
-</a>
-
-
-
-        <!-- Agenda -->
-        <a href="/veterinaria/agenda" class="nav-link"
-           th:classappend="${currentPage == 'agenda' ? ' active' : ''}"
-           title="Agenda">
+        <a href="/veterinaria/diagnostico-ia" class="nav-link" data-label="Diagnóstico IA"
+           th:classappend="${currentPage == 'diagnostico' ? ' active' : ''}" title="Diagnóstico IA">
+            <i class="fas fa-brain"></i>
+        </a>
+        <a href="/veterinaria/alertas" class="nav-link" data-label="Alertas"
+           th:classappend="${currentPage == 'alertas' ? ' active' : ''}" title="Alertas">
+            <i class="fas fa-bell"></i>
+        </a>
+        <a href="/veterinaria/agenda" class="nav-link" data-label="Agenda"
+           th:classappend="${currentPage == 'agenda' ? ' active' : ''}" title="Agenda">
             <i class="fas fa-calendar-alt"></i>
         </a>
-
-
-        <a href="/veterinaria/solicitudes" class="nav-link"
-           th:classappend="${currentPage == 'solicitudes' ? ' active' : ''}"
-           title="Solicitudes de Medicamentos">
+        <a href="/veterinaria/solicitudes" class="nav-link" data-label="Solicitudes a farmacia"
+           th:classappend="${currentPage == 'solicitudes' ? ' active' : ''}" title="Solicitudes de Medicamentos">
             <i class="fas fa-pills"></i>
         </a>
-
-        <a href="/veterinaria/reportes" class="nav-link"
-   th:classappend="${currentPage == 'reportes' ? ' active' : ''}"
-   title="Reportes">
-    <i class="fas fa-file-prescription"></i>
-</a>
+        <a href="/veterinaria/reportes" class="nav-link" data-label="Reportes"
+           th:classappend="${currentPage == 'reportes' ? ' active' : ''}" title="Reportes">
+            <i class="fas fa-file-prescription"></i>
+        </a>
     </nav>
-    <div style="flex-grow: 1"></div>
+    <div class="sidebar-spacer"></div>
     <div class="sidebar-user">
-        <a href="/veterinaria/settings" class="nav-link"
-           th:classappend="${currentPage == 'settings' ? ' active' : ''}"
-           title="Configuración">
+        <a href="/veterinaria/perfil" class="nav-link" data-label="Mi perfil"
+           th:classappend="${currentPage == 'perfil' ? ' active' : ''}" title="Mi perfil">
+            <i class="fas fa-user-md"></i>
+        </a>
+        <a href="/veterinaria/settings" class="nav-link" data-label="Configuración"
+           th:classappend="${currentPage == 'settings' ? ' active' : ''}" title="Configuración">
             <i class="fas fa-cog"></i>
         </a>
-        <a href="/logout" class="nav-link logout-nav-link" title="Cerrar sesion">
+        <a href="/logout" class="nav-link logout-nav-link" data-label="Cerrar sesión" title="Cerrar sesión">
             <i class="fas fa-sign-out-alt"></i>
         </a>
     </div>

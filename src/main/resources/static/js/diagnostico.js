@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', function () {
 
-    var DIAGNOSTIC_ENDPOINT = 'http://localhost:5000/diagnostico';
+    // Pasa por Spring (VeterinariaMlController), que reenvía al microservicio Python
+    var DIAGNOSTIC_ENDPOINT = '/veterinaria/api/ml/diagnostico';
 
     const form = document.getElementById('iaDiagnosticoForm');
     if (!form) return;
@@ -17,7 +18,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const edadInput = document.getElementById('edad');
 
             if (especie && especieSelect) {
-                especieSelect.value = especie;
+                // La especie en BD puede venir como "PERRO"; se busca la opción sin importar mayúsculas
+                const opcion = Array.from(especieSelect.options)
+                    .find(function (o) { return o.value.toLowerCase() === especie.toLowerCase(); });
+                if (opcion) especieSelect.value = opcion.value;
             }
             if (edad && edadInput) {
                 edadInput.value = edad;
@@ -63,6 +67,17 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(function (data) {
                 pintarResultado(data);
                 mostrarEstado('resultados');
+                guardarDiagnostico({
+                    mascotaId: window.mascotaIdSeleccionadaIA || null,
+                    especie: especie,
+                    edad: edad,
+                    temperatura: temperatura,
+                    sintomas: sintomas,
+                    titulo: (data && data.titulo) || null,
+                    confianza: (data && data.confianza) || null,
+                    justificacion: (data && data.justificacion) || null,
+                    recomendaciones: (data && Array.isArray(data.recomendaciones)) ? data.recomendaciones : []
+                });
             })
             .catch(function () {
                 mostrarError();
@@ -74,9 +89,33 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
+// Guarda el resultado en BD (historial y contador de Configuración)
+function guardarDiagnostico(payload) {
+    const estado = document.getElementById('estadoGuardado');
+    if (estado) estado.textContent = 'Guardando en el historial...';
+    fetch('/veterinaria/diagnostico-ia/guardar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (res) {
+            if (!estado) return;
+            estado.innerHTML = res && res.ok
+                ? '<i class="fas fa-check-circle" style="color:#059669"></i> Diagnóstico guardado en tu historial.'
+                : '<i class="fas fa-exclamation-circle" style="color:#DC2626"></i> No se pudo guardar el diagnóstico.';
+        })
+        .catch(function () {
+            if (estado) estado.textContent = 'No se pudo guardar el diagnóstico.';
+        });
+}
+
 // Funcion para reiniciar el formulario
 window.resetIA = function () {
     document.getElementById('iaDiagnosticoForm').reset();
+    window.mascotaIdSeleccionadaIA = '';
+    const estado = document.getElementById('estadoGuardado');
+    if (estado) estado.textContent = '';
     mostrarEstado('inicial');
 }
 
@@ -123,7 +162,7 @@ function mostrarError() {
     circulo.classList.remove('p-high', 'p-medium', 'p-low');
     document.getElementById('justificacionTexto').textContent =
         'No se logro contactar el microservicio Python (chatbot_service). Verifica que este ' +
-        'encendido en http://localhost:5000 e intenta nuevamente.';
+        'encendido e intenta nuevamente.';
     document.getElementById('recomendacionesLista').innerHTML =
         '<li class="list-group-item bg-transparent px-0 text-muted">' +
         '<i class="fas fa-angle-right text-danger me-2"></i> Ejecuta "py -3 app.py" en la carpeta chatbot_service y vuelve a intentar.</li>';
@@ -153,12 +192,42 @@ function pintarResultado(data) {
 
     document.getElementById('justificacionTexto').textContent = justificacion;
 
+    // Nivel de triaje y origen del resultado (modelo ML, IA generativa o respaldo)
+    const nivelEl = document.getElementById('nivelTriajeIA');
+    if (nivelEl) {
+        const niveles = {
+            EMERGENCIA_CRITICA: ['Nivel 1 · Emergencia crítica', 'danger'],
+            URGENCIA_ALTA: ['Nivel 2 · Urgencia alta', 'warning'],
+            PRIORIDAD_MEDIA: ['Nivel 3 · Prioridad media', 'info'],
+            CONSULTA_GENERAL: ['Nivel 4 · Consulta general', 'normal']
+        };
+        const nivel = niveles[data.nivel_triaje];
+        nivelEl.className = 'tag ' + (nivel ? nivel[1] : 'info');
+        nivelEl.textContent = nivel ? nivel[0] : 'Sin nivel de triaje';
+    }
+    const origenEl = document.getElementById('origenIA');
+    if (origenEl) {
+        const origenes = {
+            'scikit-learn-randomforest': 'Modelo de Machine Learning (Random Forest)',
+            'gemini': 'IA generativa (Gemini)',
+            'local-fallback': 'Reglas clínicas de respaldo',
+            'validation': 'Validación del texto ingresado'
+        };
+        origenEl.textContent = 'Fuente: ' + (origenes[data.provider] || data.provider || 'desconocida');
+    }
+    const extraEl = document.getElementById('analisisAdicionalIA');
+    if (extraEl) {
+        extraEl.textContent = data.analisis_adicional || '';
+        extraEl.parentElement.classList.toggle('d-none', !data.analisis_adicional);
+    }
+
     const ul = document.getElementById('recomendacionesLista');
     ul.innerHTML = '';
     recomendaciones.forEach(function (rec) {
         const li = document.createElement('li');
         li.className = 'list-group-item bg-transparent px-0 border-bottom-dashed text-muted';
-        li.innerHTML = '<i class="fas fa-angle-right text-info me-2"></i> ' + rec;
+        li.innerHTML = '<i class="fas fa-angle-right text-info me-2"></i> ';
+        li.appendChild(document.createTextNode(String(rec)));
         ul.appendChild(li);
     });
 
