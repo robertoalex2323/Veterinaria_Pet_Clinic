@@ -17,6 +17,8 @@
     <link rel="stylesheet" th:if="${currentPage == 'horarios'}" th:href="@{/Css/horarios.css}">
     <link rel="stylesheet" th:if="${currentPage == 'pagos'}" th:href="@{/Css/pagos.css}">
     <link rel="stylesheet" th:if="${currentPage == 'perfil'}" th:href="@{/Css/perfil.css}">
+    <!-- Decoración navideña: solo se activa del 1 de diciembre al 6 de enero -->
+    <link rel="stylesheet" th:href="@{/Css/navidad.css}">
 </head>
 
 <body>
@@ -215,6 +217,7 @@
         });
     </script>
     <script th:src="@{/Js/sidebar-responsive.js}"></script>
+    <script th:src="@{/Js/navidad.js}" data-guirnalda data-banner=".content-wrapper"></script>
 </body>
 
 </html>

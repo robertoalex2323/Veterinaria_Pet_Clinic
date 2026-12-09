@@ -26,6 +26,14 @@ public interface VentaRepository extends JpaRepository<Venta, Long> {
 
     @Query("SELECT v FROM Venta v WHERE v.fecha >= :inicio ORDER BY v.fecha DESC")
     List<Venta> findVentasDesde(@Param("inicio") LocalDateTime inicio);
+
+    /** Ventas con su detalle y productos en una sola consulta (para el recomendador ML), en orden cronológico. */
+    @Query("SELECT DISTINCT v FROM Venta v " +
+           "LEFT JOIN FETCH v.detalles d " +
+           "LEFT JOIN FETCH d.producto " +
+           "LEFT JOIN FETCH v.cliente " +
+           "WHERE v.fecha >= :inicio ORDER BY v.fecha ASC")
+    List<Venta> findConDetallesDesde(@Param("inicio") LocalDateTime inicio);
    
     @Query("SELECT SUM(v.total) FROM Venta v WHERE v.fecha BETWEEN :inicio AND :fin")
     BigDecimal sumVentasEntreFechas(@Param("inicio") LocalDateTime inicio, @Param("fin") LocalDateTime fin);

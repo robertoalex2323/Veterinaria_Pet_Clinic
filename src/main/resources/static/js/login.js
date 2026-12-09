@@ -143,6 +143,28 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ===========================
+    // SALUDO SEGÚN LA HORA
+    // ===========================
+    const saludo = document.getElementById('saludoHora');
+    if (saludo) {
+        const h = new Date().getHours();
+        saludo.textContent = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+    }
+
+    // ===========================
+    // AVISO DE BLOQ MAYÚS
+    // ===========================
+    const capsWarning = document.getElementById('capsWarning');
+    if (passwordInput && capsWarning) {
+        const revisarMayus = e => {
+            if (e.getModifierState) capsWarning.hidden = !e.getModifierState('CapsLock');
+        };
+        passwordInput.addEventListener('keydown', revisarMayus);
+        passwordInput.addEventListener('keyup', revisarMayus);
+        passwordInput.addEventListener('blur', () => { capsWarning.hidden = true; });
+    }
+
+    // ===========================
     // FOCO AUTOMÁTICO
     // ===========================
     if (usernameInput) {

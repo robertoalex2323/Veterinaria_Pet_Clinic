@@ -64,7 +64,9 @@ html, body {
 =========================== */
 .login-left {
     flex: 1;
-    background: var(--green-main);
+    background:
+        radial-gradient(circle at 80% 15%, rgba(255, 255, 255, .10), transparent 45%),
+        linear-gradient(155deg, #22B386 0%, var(--green-main) 45%, var(--green-dark) 100%);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -100,6 +102,7 @@ html, body {
     margin-bottom: 1.25rem;
     z-index: 1;
     border: 2px solid rgba(255,255,255,0.2);
+    box-shadow: 0 0 0 10px rgba(255,255,255,0.06), 0 12px 30px rgba(8, 80, 65, 0.35);
 }
 .logo {
     width: 56px; height: 56px;
@@ -152,6 +155,20 @@ html, body {
 }
 .features-list li:hover {
     background: rgba(255,255,255,0.2);
+    transform: translateX(4px);
+}
+
+.features-list li {
+    transition: background var(--transition), transform var(--transition);
+    animation: slideIn .45s ease backwards; /* backwards: no bloquea el hover */
+}
+.features-list li:nth-child(2) { animation-delay: .08s; }
+.features-list li:nth-child(3) { animation-delay: .16s; }
+.features-list li:nth-child(4) { animation-delay: .24s; }
+
+@keyframes slideIn {
+    from { opacity: 0; transform: translateX(-12px); }
+    to   { opacity: 1; transform: none; }
 }
 
 .feature-icon {
@@ -182,18 +199,81 @@ html, body {
     align-items: center;
     justify-content: center;
     padding: 2rem;
-    background: var(--bg-page);
+    background:
+        radial-gradient(rgba(29, 158, 117, .10) 1px, transparent 1px) 0 0 / 22px 22px,
+        var(--bg-page);
 }
 
 .login-card {
+    position: relative;
+    overflow: hidden;
     background: var(--bg-card);
-    border-radius: var(--radius-lg);
+    border-radius: 20px;
     border: 1px solid var(--border-default);
     box-shadow: var(--shadow-card);
-    padding: 2.5rem 2rem;
+    padding: 2.6rem 2.2rem 1.6rem;
     width: 100%;
-    max-width: 380px;
+    max-width: 400px;
     animation: slideUp 0.4s ease both;
+}
+
+/* Franja de color superior */
+.login-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--green-main), #34D399, var(--green-dark));
+}
+
+/* Saludo según la hora */
+.card-greeting {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--green-main);
+    margin-bottom: 4px;
+}
+
+/* Aviso de Bloq Mayús */
+.caps-warning {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #B45309;
+}
+.caps-warning[hidden] { display: none; }
+
+/* Nota de seguridad */
+.card-secure {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 1.4rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--border-default);
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.card-secure i { color: var(--green-main); }
+
+/* Vibración cuando faltan datos */
+.btn-login.shake { animation: shake .4s ease; }
+
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-card, .features-list li, .btn-login.shake { animation: none; }
 }
 
 @keyframes slideUp {
@@ -492,6 +572,10 @@ html, body {
         border: none;
         background: transparent;
     }
+
+    .login-card::before { display: none; }
+
+    .features-list { display: none; }
 }
 
 @media (max-width: 400px) {

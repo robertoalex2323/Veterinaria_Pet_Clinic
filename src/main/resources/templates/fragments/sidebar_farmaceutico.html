@@ -20,6 +20,8 @@
     <link rel="stylesheet" th:if="${currentPage == 'reportes'}" th:href="@{/Css/reportes-farmaceutico.css}">
     <!-- Sistema de diseño común del módulo farmacia (va al final para unificar estilos) -->
     <link rel="stylesheet" th:href="@{/Css/farmacia-theme.css}">
+    <!-- Decoración navideña: solo se activa del 1 de diciembre al 6 de enero -->
+    <link rel="stylesheet" th:href="@{/Css/navidad.css}">
 </head>
 
 <body class="fx">
@@ -199,5 +201,6 @@
         });
     </script>
     <script th:src="@{/Js/sidebar-responsive.js}"></script>
+    <script th:src="@{/Js/navidad.js}"></script>
 </body>
 </html>

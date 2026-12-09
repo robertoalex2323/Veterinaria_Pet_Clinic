@@ -104,3 +104,26 @@ Salida:
   "provider": "gemini"
 }
 ```
+
+## Modelos de Machine Learning
+
+| Endpoint | Rol | Que hace |
+|---|---|---|
+| `POST /diagnostico`, `POST /triaje/predecir` | Veterinario | Nivel de triaje (Regresion Logistica), diagnostico diferencial con los 3 sistemas mas probables (Random Forest), diagnostico especifico mas parecido (similitud TF-IDF) y lectura de signos vitales por especie. |
+| `GET /triaje/metricas` | Veterinario | Exactitud, matriz de confusion, acierto top-3 del diferencial y aporte de los signos vitales, medidos con casos no vistos. |
+| `POST /recomendaciones` | Vendedor | Ranking de productos: contenido TF-IDF + filtrado colaborativo item-item sobre las ventas + reglas de asociacion para explicar cada sugerencia. |
+
+Campos clinicos aceptados: `especie` (Perro, Gato, Ave, Conejo, Exotico), `edad`, `peso`, `temperatura`,
+`frecuencia_cardiaca` / `frecuenciaCardiaca`, `frecuencia_respiratoria` / `frecuenciaRespiratoria`, `sintomas`.
+Un signo vital muy fuera del rango de la especie eleva la prioridad (nunca la baja).
+
+Reentrenar tras cambiar el dataset (`train_model.py`) y comprobar:
+
+```bash
+py -3 train_model.py     # genera modelo_triaje_clinico.pkl y metricas_modelo.json
+py -3 test_predict.py    # pruebas del triaje y del recomendador
+```
+
+Los signos vitales de entrenamiento son sinteticos (ver la nota en `train_model.py`); las metricas
+miden coherencia con ese dataset, no sustituyen una validacion con historias clinicas reales.
+El recomendador no necesita entrenamiento: se ajusta en cada llamada con las ventas que envia Spring.

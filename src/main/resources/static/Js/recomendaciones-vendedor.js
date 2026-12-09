@@ -12,10 +12,103 @@
   const necesidadSelect = document.getElementById('necesidadQuery');
   const petSelect = document.getElementById('petQuery');
   const prefSelect = document.getElementById('prefQuery');
+  const clienteSelect = document.getElementById('clienteQuery');
+  const mascotaSelect = document.getElementById('mascotaQuery');
+  const estadoModelo = document.getElementById('rcEstadoModelo');
+  const metricaEl = document.getElementById('rcMetrica');
+  const ventasEl = document.getElementById('rcVentas');
+  const algoritmoEl = document.getElementById('rcAlgoritmo');
 
   if (!grid || !btn || !form) return;
 
   let currentController = null;
+  const clientes = Array.isArray(window.RC_CLIENTES) ? window.RC_CLIENTES : [];
+
+  // ── Cliente y mascota ────────────────────────────────────────────
+  // Normaliza la especie registrada ("PERRO", "Canino"...) a las opciones del formulario
+  function especieFormulario(valor) {
+    const v = String(valor || '').toLowerCase();
+    if (v.startsWith('perr') || v.startsWith('can')) return 'Perro';
+    if (v.startsWith('gat') || v.startsWith('fel')) return 'Gato';
+    if (v.startsWith('ave') || v.includes('loro') || v.includes('periquito') || v.includes('canario')) return 'Ave';
+    if (v.startsWith('conej') || v.includes('cuy') || v.includes('cobayo') || v.includes('hamster')) return 'Conejo';
+    return '';
+  }
+  function etapaPorEdad(edad) {
+    if (edad === null || edad === undefined || edad === '') return '';
+    const n = Number(edad);
+    if (Number.isNaN(n)) return '';
+    return n < 1 ? 'Cachorro' : (n <= 7 ? 'Adulto' : 'Senior');
+  }
+
+  if (clienteSelect) {
+    clientes.forEach((c) => {
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.nombre + (c.telefono ? ' · ' + c.telefono : '');
+      clienteSelect.appendChild(opt);
+    });
+    clienteSelect.addEventListener('change', () => {
+      const cliente = clientes.find((c) => String(c.id) === clienteSelect.value);
+      mascotaSelect.innerHTML = '';
+      const mascotas = cliente && Array.isArray(cliente.mascotas) ? cliente.mascotas : [];
+      if (!cliente || mascotas.length === 0) {
+        mascotaSelect.disabled = true;
+        mascotaSelect.innerHTML = `<option value="">${cliente ? 'El cliente no tiene mascotas registradas' : 'Selecciona primero un cliente'}</option>`;
+        return;
+      }
+      mascotaSelect.disabled = false;
+      mascotaSelect.innerHTML = '<option value="">Elegir mascota (opcional)</option>' + mascotas.map((m, i) =>
+        `<option value="${i}">${escapeHtml(m.nombre)} · ${escapeHtml(m.especie || 'Especie s/d')}${m.edad != null ? ' · ' + escapeHtml(m.edad) + ' años' : ''}</option>`
+      ).join('');
+      if (mascotas.length === 1) {
+        mascotaSelect.value = '0';
+        mascotaSelect.dispatchEvent(new Event('change'));
+      }
+    });
+  }
+  if (mascotaSelect) {
+    mascotaSelect.addEventListener('change', () => {
+      const cliente = clientes.find((c) => String(c.id) === (clienteSelect ? clienteSelect.value : ''));
+      const m = cliente && cliente.mascotas ? cliente.mascotas[Number(mascotaSelect.value)] : null;
+      if (!m || mascotaSelect.value === '') return;
+      const esp = especieFormulario(m.especie);
+      if (esp && especieSelect) especieSelect.value = esp;
+      const et = etapaPorEdad(m.edad);
+      if (et && etapaSelect) etapaSelect.value = et;
+    });
+  }
+
+  // ── Estado del modelo y métricas reales ─────────────────────────
+  function pintarModelo(data) {
+    const ml = data.fuente === 'ml';
+    if (estadoModelo) {
+      estadoModelo.className = 'badge px-3 py-2 rounded-pill border ' +
+        (ml ? 'bg-success-subtle text-success border-success' : 'bg-warning-subtle text-warning-emphasis border-warning');
+      estadoModelo.innerHTML = ml
+        ? '<i class="fas fa-circle fa-beat-fade me-1 text-success"></i> Modelo ML activo'
+        : '<i class="fas fa-triangle-exclamation me-1"></i> Reglas de respaldo (ML no disponible)';
+    }
+    const modelo = data.modelo || {};
+    const m = data.metricas || {};
+    if (algoritmoEl) {
+      algoritmoEl.textContent = ml ? 'TF-IDF + Filtrado colaborativo' : 'Reglas por palabras clave';
+    }
+    if (metricaEl) {
+      if (ml && typeof m.hit_rate_colaborativo === 'number') {
+        const pct = (v) => Math.round(v * 1000) / 10 + '%';
+        metricaEl.innerHTML = `<i class="fas fa-circle-check me-1"></i>${pct(m.hit_rate_colaborativo)}` +
+          ` <small class="text-muted fw-normal">vs ${pct(m.hit_rate_popularidad)} lo más vendido · ${m.clientes_evaluados} clientes</small>`;
+      } else {
+        metricaEl.innerHTML = `<small class="text-muted fw-normal">${escapeHtml(ml ? (m.nota || 'Sin datos suficientes') : 'No disponible')}</small>`;
+      }
+    }
+    if (ventasEl) {
+      ventasEl.innerHTML = ml
+        ? `<i class="fas fa-receipt text-info me-1"></i>${modelo.ventas_analizadas ?? 0} ventas · ${modelo.productos_evaluados ?? 0} productos`
+        : '<i class="fas fa-receipt text-info me-1"></i>—';
+    }
+  }
 
   function escapeHtml(str) {
     return String(str || '').replace(/[&<>"']/g, (s) => ({
@@ -227,6 +320,7 @@
           params.append('productoId', productoId);
           if (categoria) params.append('categoria', categoria);
           if (razon) params.append('razon', razon);
+          if (clienteSelect && clienteSelect.value) params.append('clienteId', clienteSelect.value);
 
           const resp = await fetch(baseUrlPost, {
             method: 'POST',
@@ -285,6 +379,7 @@
       if (necesidad) params.append('necesidad', necesidad);
       if (petQuery) params.append('pet', petQuery);
       if (prefQuery) params.append('pref', prefQuery);
+      if (clienteSelect && clienteSelect.value) params.append('clienteId', clienteSelect.value);
 
       const url = `${baseUrl}?${params.toString()}`;
 
@@ -300,6 +395,13 @@
 
       const data = await resp.json();
 
+      pintarModelo(data);
+      if (data.fuente === 'reglas' && aiMsgContainer) {
+        aiMsgContainer.classList.remove('alert-success');
+        aiMsgContainer.classList.add('alert-warning');
+      } else if (aiMsgContainer) {
+        aiMsgContainer.classList.remove('alert-warning');
+      }
       await typeEffect(aiMsgText, data.message || 'Se ejecutó la inferencia del modelo predictivo.');
       render(data.items);
     } catch (e) {
@@ -326,6 +428,10 @@
       if (necesidadSelect) necesidadSelect.value = '';
       if (petSelect) petSelect.value = '';
       if (prefSelect) prefSelect.value = '';
+      if (clienteSelect) {
+        clienteSelect.value = '';
+        clienteSelect.dispatchEvent(new Event('change'));
+      }
       hideAiMessage();
       updateResultsInfo(0);
       grid.innerHTML = `

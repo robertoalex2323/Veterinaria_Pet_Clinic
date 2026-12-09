@@ -1,55 +1,119 @@
+"""
+Pruebas de humo del microservicio (modelo de triaje + recomendador).
+Uso:  py -3 test_predict.py      (no necesita Spring ni Gemini encendidos)
+"""
 import os
 import sys
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
+os.environ["GEMINI_API_KEY"] = ""   # las pruebas no deben depender de la IA generativa
 
-import app
+import app  # noqa: E402
+import recomendador  # noqa: E402
 
-print("--- VERIFICACION DEL MICROSERVICIO CHATBOT & ML ---")
-print("ML Pipeline cargado:", app.ml_pipeline is not None)
-print("Metadata clases:", app.ml_metadata.get("clases"))
+fallos = []
 
-# Probar prediccion de un caso critico
-caso_critico = app.predict_triaje_ml("Perro", 3, 39.5, "perro convulsiona y sangra por la boca")
-print("\n[TEST CASO CRITICO]")
-print("Titulo:", caso_critico["titulo"])
-print("Nivel:", caso_critico["nivel_triaje"])
-print("Confianza:", caso_critico["confianza"], "%")
-print("Proveedor:", caso_critico["provider"])
 
-# Probar prediccion de un caso de urgencia alta (parvovirus en cachorro)
-caso_urgente = app.predict_triaje_ml("Perro", 0.4, 40.0, "cachorro con vomito y diarrea con sangre y decaido")
-print("\n[TEST CASO URGENCIA]")
-print("Titulo:", caso_urgente["titulo"])
-print("Nivel:", caso_urgente["nivel_triaje"])
-print("Confianza:", caso_urgente["confianza"], "%")
+def comprobar(condicion, mensaje):
+    print(("  OK   " if condicion else "  FALLO ") + mensaje)
+    if not condicion:
+        fallos.append(mensaje)
 
-# Probar prediccion de consulta general
-caso_preventivo = app.predict_triaje_ml("Perro", 2, 38.5, "vacunacion antirrabica y corte de uñas")
-print("\n[TEST CASO GENERAL]")
-print("Titulo:", caso_preventivo["titulo"])
-print("Nivel:", caso_preventivo["nivel_triaje"])
-print("Confianza:", caso_preventivo["confianza"], "%")
 
-# Probar endpoint de diagnostico completo
+print("--- MODELO DE TRIAJE ---")
+comprobar(app.ml_bundle is not None, "modelos cargados desde modelo_triaje_clinico.pkl")
+
+casos = [
+    ("Perro", 3, 39.5, None, None, None, "perro convulsiona repetidamente y no responde", "EMERGENCIA_CRITICA"),
+    ("Perro", 0.4, 40.2, None, None, None, "cachorro con vomito y diarrea con sangre fetida, decaido", "URGENCIA_ALTA"),
+    ("Perro", 2, 38.5, 12, 90, 20, "vacunacion antirrabica y corte de unas", "CONSULTA_GENERAL"),
+    ("Conejo", 3, 38.9, 2.1, 220, 45, "no come ni hace bolitas desde ayer, rechina los dientes, abdomen duro", None),
+    ("Ave", 4, None, 0.4, None, None, "loro esponjado respira con la boca abierta y mueve la cola", None),
+    ("Exotico", 1, None, 0.9, None, None, "cobayo se rasca mucho, costras y perdida de pelo en el lomo", None),
+]
+for especie, edad, temp, peso, fc, fr, sintomas, esperado in casos:
+    r = app.predict_triaje_ml(especie, edad, temp, sintomas, peso, fc, fr)
+    comprobar(r is not None, f"[{especie}] predice: {sintomas[:45]}...")
+    if not r:
+        continue
+    print(f"         nivel={r['nivel_triaje']} ({r['confianza']}%)  probable={r['diagnostico_probable']}")
+    print(f"         diferencial={[(d['grupo'], d['probabilidad']) for d in r['diferencial']]}")
+    comprobar(len(r["diferencial"]) == 3, f"[{especie}] devuelve 3 grupos diferenciales")
+    comprobar(r["especie_modelo"] == especie, f"[{especie}] especie reconocida por el modelo")
+    if esperado:
+        comprobar(r["nivel_triaje"] == esperado, f"[{especie}] nivel esperado {esperado}")
+    if especie in ("Conejo", "Ave"):
+        comprobar(app.NIVELES_TRIAJE[r["nivel_triaje"]]["orden"] <= 2, f"[{especie}] cuadro grave queda como urgencia o emergencia")
+
+print("\n--- SIGNOS VITALES ---")
+base = "control de rutina, come bien y esta activo"
+normal = app.predict_triaje_ml("Gato", 3, 38.6, base, 4.2, 180, 24)
+critico = app.predict_triaje_ml("Gato", 3, 41.6, base, 4.2, 290, 70)
+print(f"         normal={normal['nivel_triaje']}  con vitales alterados={critico['nivel_triaje']}")
+comprobar(not normal["signos_vitales"], "vitales normales no generan alertas")
+comprobar(len(critico["signos_vitales"]) == 3, "temperatura, FC y FR alteradas generan 3 alertas")
+comprobar(app.NIVELES_TRIAJE[critico["nivel_triaje"]]["orden"] <= 2,
+          "vitales severamente alterados elevan la prioridad al menos a Urgencia alta")
+ave_normal = app.predict_triaje_ml("Ave", 2, 41.0, base, 0.1, 250, 30)
+comprobar(not ave_normal["signos_vitales"], "41 C es normal en un ave (rango por especie)")
+
+print("\n--- ENDPOINTS ---")
 with app.app.test_client() as client:
     res = client.post("/diagnostico", json={
-        "especie": "Canino",
-        "edad": "2",
-        "temperatura": "39.8",
-        "sintomas": "vomito continuo con bilis y dolor fuerte al tocarle la panza"
+        "especie": "Canino", "edad": "2", "temperatura": "39.8", "peso": "18",
+        "frecuenciaCardiaca": "150", "frecuenciaRespiratoria": "38",
+        "sintomas": "vomito continuo con bilis y dolor fuerte al tocarle la panza",
     })
-    print("\n[TEST ENDPOINT /diagnostico]")
-    print("Status:", res.status_code)
-    print("Response JSON:", res.get_json())
-    
-    # Probar endpoint /triaje/metricas
-    res_m = client.get("/triaje/metricas")
-    print("\n[TEST ENDPOINT /triaje/metricas]")
-    print("Status:", res_m.status_code)
-    m_json = res_m.get_json()
-    print("Accuracy reportada:", m_json.get("accuracy"))
-    print("Matriz confusion:", m_json.get("matriz_confusion"))
+    d = res.get_json()
+    comprobar(res.status_code == 200 and d.get("provider") == "scikit-learn-ml", "/diagnostico responde con el modelo ML")
+    comprobar(bool(d.get("signos_vitales")), "/diagnostico lee frecuencias en camelCase (como las envia Spring)")
 
-print("\nTODOS LOS TESTS DE MACHINE LEARNING PASARON EXITOSAMENTE.")
+    res = client.post("/triaje/predecir", json={"especie": "Gato", "temperatura": "38.5", "sintomas": "estornuda y tiene legañas"})
+    comprobar(res.status_code == 200 and res.get_json().get("nivel_triaje"), "/triaje/predecir responde")
+
+    m = client.get("/triaje/metricas").get_json()
+    comprobar(m.get("diferencial", {}).get("accuracy_top3") is not None, "/triaje/metricas incluye el diferencial")
+    print(f"         accuracy triaje={m.get('accuracy')}  top-3 diferencial={m['diferencial']['accuracy_top3']}"
+          f"  aporte vitales={m.get('aporte_signos_vitales', {}).get('aporte_puntos')} pts")
+
+print("\n--- RECOMENDADOR ---")
+productos = [
+    {"id": 1, "nombre": "Croquetas Pro Plan Cachorro", "categoria": "Alimento", "descripcion": "alimento para perro cachorro", "stock": 20},
+    {"id": 2, "nombre": "Pipeta antipulgas canina", "categoria": "Antiparasitario", "descripcion": "pulgas y garrapatas perro", "stock": 10},
+    {"id": 3, "nombre": "Arena sanitaria", "categoria": "Higiene", "descripcion": "arena aglomerante para gato", "stock": 15},
+    {"id": 4, "nombre": "Shampoo neutro", "categoria": "Higiene", "descripcion": "shampoo para perro", "stock": 8},
+    {"id": 5, "nombre": "Pelota de goma", "categoria": "Accesorios", "descripcion": "juguete para perro", "stock": 0},
+    {"id": 6, "nombre": "Alimento gato adulto", "categoria": "Alimento", "descripcion": "croquetas felino adulto", "stock": 12,
+     "promo": {"tipo": "PORCENTAJE", "texto": "-10%"}},
+]
+ventas = [
+    {"cliente_id": 10, "productos": [1, 2]},
+    {"cliente_id": 11, "productos": [1, 2, 4]},
+    {"cliente_id": 12, "productos": [1, 4]},
+    {"cliente_id": 13, "productos": [3, 6]},
+    {"cliente_id": 14, "productos": [3, 6]},
+    {"cliente_id": 15, "productos": [1, 2]},
+    {"cliente_id": 99, "productos": [1]},
+]
+r = recomendador.recomendar({"productos": productos, "ventas": ventas, "especie": "Perro",
+                             "etapa": "Cachorro", "necesidad": "Alimento"})
+ids = [it["id"] for it in r["items"]]
+print("         ranking perro/cachorro/alimento:", [(it["id"], it["afinidad"]) for it in r["items"]])
+comprobar(ids[0] == 1, "el alimento para cachorro queda primero")
+comprobar(5 not in ids, "no recomienda productos sin stock")
+comprobar(ids.index(3) > ids.index(4), "la arena para gato queda por debajo de productos para perro")
+
+r = recomendador.recomendar({"productos": productos, "ventas": ventas, "cliente_id": 99})
+top = r["items"][0]
+print("         cliente 99 (compro croquetas):", [(it["id"], it["afinidad"]) for it in r["items"]])
+comprobar(top["id"] == 2 and any("lift" in f for f in top["factores"]),
+          "por historial recomienda la pipeta (se compra junto a las croquetas) y explica la regla")
+comprobar(r["metricas"]["clientes_evaluados"] >= 5, "la evaluacion offline se calcula con 5+ clientes")
+print("         metricas:", r["metricas"])
+
+print()
+if fallos:
+    print(f"{len(fallos)} PRUEBA(S) FALLARON")
+    sys.exit(1)
+print("TODAS LAS PRUEBAS PASARON.")

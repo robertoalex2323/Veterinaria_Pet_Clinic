@@ -1492,6 +1492,275 @@
     border-radius: 0 0 18px 18px;
 }
 
+/* ---------- Modal: crear usuario ---------- */
+.nu-modal { overflow: hidden; }
+
+.nu-header {
+    background: linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 60%);
+}
+
+.nu-header h5 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.nu-header p {
+    margin: 2px 0 0;
+    font-size: .84rem;
+    font-weight: 500;
+    color: #64748B;
+}
+
+.nu-section + .nu-section {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px dashed var(--adm-border, #E5E7EB);
+}
+
+.nu-section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: .78rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #334155;
+}
+
+.nu-section-title span {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #2563EB;
+    color: #FFFFFF;
+    font-size: .7rem;
+    letter-spacing: 0;
+}
+
+.nu-optional {
+    font-style: normal;
+    font-weight: 500;
+    font-size: .75rem;
+    color: #94A3B8;
+    margin-left: 4px;
+}
+
+.nu-hint {
+    font-weight: 500;
+    font-size: .75rem;
+    color: #94A3B8;
+}
+
+/* Campo con icono */
+.nu-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.nu-field > i {
+    position: absolute;
+    left: 13px;
+    color: #94A3B8;
+    font-size: .9rem;
+    pointer-events: none;
+    transition: color .2s;
+}
+
+.admin-form-grid .nu-field input,
+.nu-field input {
+    width: 100%;
+    padding: 10px 12px 10px 38px;
+    border: 1px solid #D1D5DB;
+    border-radius: 10px;
+    background: #F8FAFC;
+    outline: none;
+    font-weight: 500;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+}
+
+.nu-field input:focus {
+    background: #FFFFFF;
+    border-color: #2563EB;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+
+.nu-field:focus-within > i { color: #2563EB; }
+
+.nu-field input:not(:placeholder-shown):invalid {
+    border-color: #F87171;
+}
+
+/* Roles como tarjetas */
+.nu-roles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+}
+
+.nu-role {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding: 14px 10px 12px;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 14px;
+    background: #FFFFFF;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, box-shadow .2s, transform .15s;
+}
+
+.nu-role:hover {
+    border-color: #93C5FD;
+    transform: translateY(-1px);
+}
+
+.nu-role input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.nu-role-icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    font-size: 1rem;
+    margin-bottom: 2px;
+}
+
+.nu-role strong {
+    font-size: .88rem;
+    color: #0F172A;
+}
+
+.nu-role small {
+    font-size: .72rem;
+    font-weight: 500;
+    color: #64748B;
+    line-height: 1.25;
+}
+
+.nu-role-check {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    color: #2563EB;
+    font-size: .95rem;
+    opacity: 0;
+    transform: scale(.6);
+    transition: opacity .2s, transform .2s;
+}
+
+.nu-role:has(input:checked) {
+    border-color: #2563EB;
+    background: #F5F9FF;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+
+.nu-role:has(input:checked) .nu-role-check {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.nu-role:has(input:focus-visible) {
+    outline: 2px solid #2563EB;
+    outline-offset: 2px;
+}
+
+/* Contraseña */
+.nu-password input { padding-right: 150px; letter-spacing: .02em; }
+
+.nu-icon-btn,
+.nu-gen-btn {
+    position: absolute;
+    border: 0;
+    background: transparent;
+    color: #64748B;
+    transition: color .2s, background .2s;
+}
+
+.nu-icon-btn {
+    right: 104px;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+}
+
+.nu-icon-btn:hover { color: #0F172A; background: #F1F5F9; }
+
+.nu-gen-btn {
+    right: 6px;
+    padding: 6px 11px;
+    border-radius: 8px;
+    background: #EFF6FF;
+    color: #1D4ED8;
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.nu-gen-btn:hover { background: #DBEAFE; }
+
+.nu-strength {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.nu-strength-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    flex: 0 0 160px;
+}
+
+.nu-strength-bar span {
+    height: 5px;
+    border-radius: 3px;
+    background: #E2E8F0;
+    transition: background .25s;
+}
+
+.nu-strength small {
+    font-size: .78rem;
+    font-weight: 600;
+    color: #94A3B8;
+}
+
+.nu-strength[data-level="1"] .nu-strength-bar span:nth-child(-n+1) { background: #EF4444; }
+.nu-strength[data-level="2"] .nu-strength-bar span:nth-child(-n+2) { background: #F59E0B; }
+.nu-strength[data-level="3"] .nu-strength-bar span:nth-child(-n+3) { background: #3B82F6; }
+.nu-strength[data-level="4"] .nu-strength-bar span                 { background: #16A34A; }
+.nu-strength[data-level="1"] small { color: #DC2626; }
+.nu-strength[data-level="2"] small { color: #D97706; }
+.nu-strength[data-level="3"] small { color: #2563EB; }
+.nu-strength[data-level="4"] small { color: #15803D; }
+
+.nu-footer-note {
+    color: #64748B;
+    font-size: .78rem;
+    font-weight: 500;
+}
+
+.nu-footer-note i { color: #16A34A; margin-right: 4px; }
+
+@media (max-width: 576px) {
+    .nu-roles { grid-template-columns: repeat(2, 1fr); }
+    .nu-footer-note { display: none; }
+    .nu-strength-bar { flex-basis: 110px; }
+}
+
 /* Tarjeta lateral: actividad / políticas */
 .admin-side-stack {
     display: grid;

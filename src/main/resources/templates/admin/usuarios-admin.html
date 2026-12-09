@@ -202,35 +202,94 @@
     <!-- ============ MODAL: NUEVO USUARIO ============ -->
     <div class="modal fade admin-modal" id="modalNuevoUsuario" tabindex="-1" aria-labelledby="tituloNuevoUsuario" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
-            <form class="modal-content" th:action="@{/admin/usuarios}" method="post">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="tituloNuevoUsuario">
-                        <span class="admin-page-icon"><i class="fas fa-user-plus"></i></span> Crear usuario
-                    </h5>
+            <form class="modal-content nu-modal" id="formNuevoUsuario" th:action="@{/admin/usuarios}" method="post">
+                <div class="modal-header nu-header">
+                    <div class="modal-title" id="tituloNuevoUsuario">
+                        <span class="admin-page-icon"><i class="fas fa-user-plus"></i></span>
+                        <div>
+                            <h5>Crear usuario</h5>
+                            <p>Registra una nueva cuenta para el personal de la clínica.</p>
+                        </div>
+                    </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
+
                 <div class="modal-body">
-                    <div class="admin-form-grid">
-                        <label>Usuario de acceso
-                            <input name="username" required maxlength="50" placeholder="ej. mlopez" autocomplete="off">
-                        </label>
-                        <label>Nombre completo
-                            <input name="nombre" required maxlength="100" placeholder="Nombre y apellido">
-                        </label>
-                        <label>Correo electrónico
-                            <input name="email" type="email" maxlength="100" placeholder="correo@dominio.com">
-                        </label>
-                        <label>Rol
-                            <select name="rol" required>
-                                <option th:each="rol : ${roles}" th:value="${rol}" th:text="${rol}">ROL</option>
-                            </select>
-                        </label>
-                        <label class="admin-form-wide">Contraseña inicial
-                            <input name="password" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
-                        </label>
+                    <!-- Datos personales -->
+                    <div class="nu-section">
+                        <div class="nu-section-title"><span>1</span> Datos personales</div>
+                        <div class="admin-form-grid">
+                            <label class="admin-form-wide">Nombre completo
+                                <span class="nu-field">
+                                    <i class="fas fa-id-badge"></i>
+                                    <input name="nombre" id="nuNombre" required maxlength="100" placeholder="Nombre y apellido">
+                                </span>
+                            </label>
+                            <label>Usuario de acceso
+                                <span class="nu-field">
+                                    <i class="fas fa-at"></i>
+                                    <input name="username" id="nuUsername" required maxlength="50" pattern="[a-zA-Z0-9._\-]{3,50}"
+                                           placeholder="ej. mlopez" autocomplete="off" spellcheck="false">
+                                </span>
+                                <small class="nu-hint">Se sugiere a partir del nombre. Sin espacios.</small>
+                            </label>
+                            <label>Correo electrónico <em class="nu-optional">opcional</em>
+                                <span class="nu-field">
+                                    <i class="fas fa-envelope"></i>
+                                    <input name="email" type="email" maxlength="100" placeholder="correo@dominio.com" autocomplete="off">
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Rol -->
+                    <div class="nu-section">
+                        <div class="nu-section-title"><span>2</span> Rol en el sistema</div>
+                        <div class="nu-roles" role="radiogroup" aria-label="Rol">
+                            <label class="nu-role" th:each="rol : ${roles}">
+                                <input type="radio" name="rol" th:value="${rol}" required
+                                       th:checked="${rol == 'RECEPCIONISTA'}">
+                                <span class="nu-role-icon" th:classappend="${'rol-' + #strings.toLowerCase(rol)}">
+                                    <i th:class="${rol == 'ADMIN' ? 'fas fa-user-shield'
+                                                 : rol == 'VETERINARIO' ? 'fas fa-stethoscope'
+                                                 : rol == 'RECEPCIONISTA' ? 'fas fa-headset'
+                                                 : rol == 'VENDEDOR' ? 'fas fa-cash-register'
+                                                 : rol == 'FARMACEUTICO' ? 'fas fa-pills' : 'fas fa-user'}"></i>
+                                </span>
+                                <strong th:text="${#strings.capitalize(#strings.toLowerCase(rol))}">Rol</strong>
+                                <small th:text="${rol == 'ADMIN' ? 'Acceso total'
+                                                : rol == 'VETERINARIO' ? 'Consultas e historias'
+                                                : rol == 'RECEPCIONISTA' ? 'Citas y clientes'
+                                                : rol == 'VENDEDOR' ? 'Ventas y caja'
+                                                : rol == 'FARMACEUTICO' ? 'Farmacia e inventario' : ''}">Descripción</small>
+                                <i class="fas fa-circle-check nu-role-check"></i>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Acceso -->
+                    <div class="nu-section">
+                        <div class="nu-section-title"><span>3</span> Contraseña inicial</div>
+                        <div class="nu-field nu-password">
+                            <i class="fas fa-lock"></i>
+                            <input name="password" id="nuPassword" type="password" required minlength="6"
+                                   placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+                            <button type="button" class="nu-icon-btn" id="nuTogglePass" title="Mostrar contraseña">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button type="button" class="nu-gen-btn" id="nuGenPass" title="Generar contraseña segura">
+                                <i class="fas fa-wand-magic-sparkles"></i> Generar
+                            </button>
+                        </div>
+                        <div class="nu-strength" id="nuStrength" data-level="0">
+                            <div class="nu-strength-bar"><span></span><span></span><span></span><span></span></div>
+                            <small id="nuStrengthText">Ingresa una contraseña</small>
+                        </div>
                     </div>
                 </div>
+
                 <div class="modal-footer">
+                    <small class="nu-footer-note me-auto"><i class="fas fa-shield-halved"></i> Se guardará cifrada y quedará en la auditoría.</small>
                     <button type="button" class="admin-btn ghost" data-bs-dismiss="modal">Cancelar</button>
                     <button type="submit" class="admin-btn primary"><i class="fas fa-check"></i> Crear usuario</button>
                 </div>
@@ -329,6 +388,80 @@
             });
             document.getElementById('confirmarPassword').addEventListener('input', function () {
                 this.setCustomValidity('');
+            });
+
+            // ---------- Modal: nuevo usuario ----------
+            var nuForm = document.getElementById('formNuevoUsuario'),
+                nuNombre = document.getElementById('nuNombre'),
+                nuUser = document.getElementById('nuUsername'),
+                nuPass = document.getElementById('nuPassword'),
+                nuStrength = document.getElementById('nuStrength'),
+                nuStrengthText = document.getElementById('nuStrengthText'),
+                userEditado = false;
+
+            // Sugerir usuario a partir del nombre: "María López Ruiz" -> "mlopez"
+            nuNombre.addEventListener('input', function () {
+                if (userEditado) return;
+                var partes = this.value.normalize('NFD').replace(/[̀-ͯ]/g, '')
+                    .toLowerCase().replace(/[^a-z\s]/g, '').trim().split(/\s+/).filter(Boolean);
+                nuUser.value = partes.length > 1 ? partes[0][0] + partes[1] : (partes[0] || '');
+            });
+            nuUser.addEventListener('input', function () {
+                userEditado = this.value !== '';
+                this.value = this.value.replace(/\s+/g, '').toLowerCase();
+            });
+
+            // Mostrar / ocultar contraseña
+            document.getElementById('nuTogglePass').addEventListener('click', function () {
+                var ver = nuPass.type === 'password';
+                nuPass.type = ver ? 'text' : 'password';
+                this.querySelector('i').className = ver ? 'fas fa-eye-slash' : 'fas fa-eye';
+                this.title = ver ? 'Ocultar contraseña' : 'Mostrar contraseña';
+            });
+
+            // Fuerza de la contraseña
+            var niveles = ['Ingresa una contraseña', 'Débil', 'Aceptable', 'Buena', 'Fuerte'];
+            function evaluar() {
+                var v = nuPass.value, n = 0;
+                if (v.length >= 6) n++;
+                if (v.length >= 10) n++;
+                if (/[A-Z]/.test(v) && /[a-z]/.test(v)) n++;
+                if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) n++;
+                if (v.length > 0 && v.length < 6) n = 1;
+                nuStrength.dataset.level = v ? Math.max(n, 1) : 0;
+                nuStrengthText.textContent = v.length > 0 && v.length < 6
+                    ? 'Muy corta (mínimo 6)' : niveles[v ? Math.max(n, 1) : 0];
+            }
+            nuPass.addEventListener('input', evaluar);
+
+            // Generar contraseña segura
+            document.getElementById('nuGenPass').addEventListener('click', function () {
+                var sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789', '@#$%&*!?'],
+                    todos = sets.join(''), rnd = new Uint32Array(12), pass = [];
+                crypto.getRandomValues(rnd);
+                for (var i = 0; i < 12; i++) {
+                    var s = i < 4 ? sets[i] : todos;
+                    pass.push(s[rnd[i] % s.length]);
+                }
+                pass.sort(function () { return 0.5 - Math.random(); });
+                nuPass.value = pass.join('');
+                nuPass.type = 'text';
+                document.querySelector('#nuTogglePass i').className = 'fas fa-eye-slash';
+                evaluar();
+                nuPass.focus();
+                nuPass.select();
+            });
+
+            // Reiniciar al abrir
+            document.getElementById('modalNuevoUsuario').addEventListener('show.bs.modal', function () {
+                nuForm.reset();
+                userEditado = false;
+                nuPass.type = 'password';
+                document.querySelector('#nuTogglePass i').className = 'fas fa-eye';
+                evaluar();
+            });
+            document.getElementById('modalNuevoUsuario').addEventListener('shown.bs.modal', function () {
+                nuNombre.focus();
             });
         })();
     </script>

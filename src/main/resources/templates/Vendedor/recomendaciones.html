@@ -17,7 +17,7 @@
             </div>
             <div>
                 <h1 class="rc-page-title mb-0 fs-3 fw-bold text-dark">Motor de Recomendaciones ML</h1>
-                <p class="rc-page-subtitle mb-0 text-muted">Modelo predictivo multivariable: correlación biológica del paciente, rotación de stock y promociones activas.</p>
+                <p class="rc-page-subtitle mb-0 text-muted">Similitud de contenido con el perfil de la mascota, historial de compras del cliente y productos que se compran juntos.</p>
             </div>
         </div>
         <div class="d-flex gap-2">
@@ -33,23 +33,26 @@
             <div class="card shadow-sm border-0 border-start border-4 border-primary h-100 bg-white">
                 <div class="card-body py-2 px-3">
                     <small class="text-muted fw-bold text-uppercase d-block" style="font-size:0.7rem;">Algoritmo ML</small>
-                    <strong class="text-dark fs-6">Content-Based + Association Rules</strong>
+                    <strong class="text-dark fs-6" id="rcAlgoritmo">TF-IDF + Filtrado colaborativo</strong>
                 </div>
             </div>
         </div>
         <div class="col-sm-6 col-md-3">
             <div class="card shadow-sm border-0 border-start border-4 border-success h-100 bg-white">
                 <div class="card-body py-2 px-3">
-                    <small class="text-muted fw-bold text-uppercase d-block" style="font-size:0.7rem;">Precisión Estimada</small>
-                    <strong class="text-success fs-6"><i class="fas fa-circle-check me-1"></i>94.8% Exactitud</strong>
+                    <small class="text-muted fw-bold text-uppercase d-block" style="font-size:0.7rem;"
+                           title="Evaluación offline: se oculta la última compra de cada cliente y se mide si el modelo la recomienda entre sus 10 primeras sugerencias.">
+                        Acierto top-10 (offline) <i class="fas fa-circle-info"></i>
+                    </small>
+                    <strong class="text-success fs-6" id="rcMetrica">—</strong>
                 </div>
             </div>
         </div>
         <div class="col-sm-6 col-md-3">
             <div class="card shadow-sm border-0 border-start border-4 border-info h-100 bg-white">
                 <div class="card-body py-2 px-3">
-                    <small class="text-muted fw-bold text-uppercase d-block" style="font-size:0.7rem;">Inferencia</small>
-                    <strong class="text-dark fs-6"><i class="fas fa-bolt text-warning me-1"></i>Instantánea (&lt; 15ms)</strong>
+                    <small class="text-muted fw-bold text-uppercase d-block" style="font-size:0.7rem;">Datos del modelo</small>
+                    <strong class="text-dark fs-6" id="rcVentas"><i class="fas fa-receipt text-info me-1"></i>—</strong>
                 </div>
             </div>
         </div>
@@ -77,8 +80,8 @@
                     <small class="text-muted d-block">Configura las características de la mascota para obtener predicciones con alta tasa de afinidad.</small>
                 </div>
             </div>
-            <div class="badge bg-success-subtle text-success border border-success px-3 py-2 rounded-pill">
-                <i class="fas fa-circle fa-beat-fade me-1 text-success"></i> Modelo ML Activo
+            <div class="badge bg-secondary-subtle text-secondary border border-secondary px-3 py-2 rounded-pill" id="rcEstadoModelo">
+                <i class="fas fa-circle me-1"></i> Consultando modelo...
             </div>
         </div>
 
@@ -86,6 +89,26 @@
 
             <!-- ── FILTER SECTION ──────────────────────────── -->
             <form id="rcForm" class="row g-3 align-items-end" onsubmit="return false;">
+                <!-- Cliente (opcional): su historial de compras alimenta el filtrado colaborativo -->
+                <div class="col-md-6">
+                    <label class="form-label fw-bold text-dark small" for="clienteQuery">
+                        <i class="fas fa-user text-primary me-1"></i> Cliente (opcional)
+                    </label>
+                    <select id="clienteQuery" class="form-select">
+                        <option value="">Sin cliente — recomendar por perfil y lo más vendido</option>
+                    </select>
+                </div>
+
+                <!-- Mascota del cliente: completa especie y etapa automáticamente -->
+                <div class="col-md-6">
+                    <label class="form-label fw-bold text-dark small" for="mascotaQuery">
+                        <i class="fas fa-dog text-primary me-1"></i> Mascota del cliente
+                    </label>
+                    <select id="mascotaQuery" class="form-select" disabled>
+                        <option value="">Selecciona primero un cliente</option>
+                    </select>
+                </div>
+
                 <!-- Especie -->
                 <div class="col-md-3">
                     <label class="form-label fw-bold text-dark small" for="especieQuery">
@@ -189,6 +212,9 @@
         </div>
     </div>
 
+    <script th:inline="javascript">
+        window.RC_CLIENTES = /*[[${clientesRecomendacion}]]*/ [];
+    </script>
     <script th:src="@{/Js/recomendaciones-vendedor.js}"></script>
 </div>
 </body>

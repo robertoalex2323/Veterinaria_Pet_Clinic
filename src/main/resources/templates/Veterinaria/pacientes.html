@@ -350,7 +350,7 @@
                         <i class="fas fa-wand-magic-sparkles"></i> Sugerir
                     </button>
                 </div>
-                <p class="ml-triaje-ayuda">Usa el motivo de la cita, la temperatura y las observaciones. Es una orientación: la decisión final es del veterinario.</p>
+                <p class="ml-triaje-ayuda">Usa el motivo de la cita, las observaciones, la especie y los signos vitales (comparados con el rango normal de la especie). Es una orientación: la decisión final es del veterinario.</p>
                 <div id="mlTriajeResultado" class="ml-triaje-resultado" hidden></div>
             </div>
 
@@ -561,6 +561,12 @@ if (proximaFecha && proximaHora) {
         if (temp && clinical.temperatureUnit === 'fahrenheit') {
             temp = ((Number(temp) - 32) * 5 / 9).toFixed(1); // el modelo trabaja en °C
         }
+        let peso = form.querySelector('[name="peso"]').value;
+        if (peso && clinical.weightUnit === 'lb') {
+            peso = (Number(peso) * 0.453592).toFixed(2);       // el modelo trabaja en kg
+        }
+        const frecuenciaCardiaca = form.querySelector('[name="frecuenciaCardiaca"]').value;
+        const frecuenciaRespiratoria = form.querySelector('[name="frecuenciaRespiratoria"]').value;
 
         res.hidden = false;
         if (!sintomas.trim()) {
@@ -576,19 +582,41 @@ if (proximaFecha && proximaHora) {
             const r = await fetch('/veterinaria/api/ml/triaje', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ especie: form.dataset.especie, temperatura: temp, sintomas })
+                body: JSON.stringify({
+                    especie: form.dataset.especie, temperatura: temp, peso,
+                    frecuenciaCardiaca, frecuenciaRespiratoria, sintomas
+                })
             });
             const d = await r.json().catch(() => ({}));
             if (!r.ok || d.error) throw new Error(d.error || 'No se pudo obtener la sugerencia.');
 
             const n = niveles[d.nivel_triaje] || { txt: d.titulo || 'Sin clasificación', cls: 'info', plan: '' };
             const conf = Math.round(Number(d.confianza) || 0);
-            document.getElementById('triajeMl').value = n.txt + ' (' + conf + '% confianza)';
+            document.getElementById('triajeMl').value = n.txt + ' (' + conf + '% confianza)' +
+                (d.diagnostico_probable ? ' · Probable: ' + d.diagnostico_probable : '');
+
+            const alertas = Array.isArray(d.signos_vitales) ? d.signos_vitales : [];
+            const alertasHtml = alertas.length
+                ? '<ul class="ml-triaje-alertas">' + alertas.map(a =>
+                    '<li><i class="fas fa-heart-pulse"></i> <strong>' + esc(a.signo) + '</strong> ' + esc(a.valor) +
+                    ' · ' + esc(a.lectura) + ' <small>(normal ' + esc(a.rango) + ')</small></li>').join('') + '</ul>'
+                : '';
+            const dif = Array.isArray(d.diferencial) ? d.diferencial : [];
+            const difHtml = dif.length
+                ? '<div class="ml-triaje-dif"><span>Diferencial:</span> ' + dif.map(x =>
+                    esc(x.grupo) + ' <b>' + esc(x.probabilidad) + '%</b>' +
+                    (x.diagnosticos && x.diagnosticos.length ? ' <small>(' + x.diagnosticos.map(esc).join(', ') + ')</small>' : '')
+                  ).join(' · ') + '</div>'
+                : '';
+
             res.className = 'ml-triaje-resultado ' + n.cls;
             res.innerHTML =
                 '<div class="ml-triaje-nivel"><span class="tag ' + n.cls + '">' + esc(n.txt) + '</span>' +
                 '<strong>' + conf + '% de confianza</strong></div>' +
+                (d.diagnostico_probable ? '<p><strong>Diagnóstico probable:</strong> ' + esc(d.diagnostico_probable) + '</p>' : '') +
+                alertasHtml +
                 '<p>' + esc(d.justificacion || '') + '</p>' +
+                difHtml +
                 (n.plan ? '<button type="button" class="ml-triaje-aplicar" data-plan="' + esc(n.plan) + '">' +
                     '<i class="fas fa-check"></i> Usar plan sugerido: ' + esc(n.plan) + '</button>' : '') +
                 '<small>Se guardará en la consulta como "Triaje ML".</small>';

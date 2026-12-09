@@ -1,8 +1,10 @@
 {
-  "accuracy": 0.9,
-  "total_muestras": 96,
-  "muestras_entrenamiento": 76,
-  "muestras_evaluacion": 20,
+  "accuracy": 0.8161,
+  "total_muestras": 870,
+  "muestras_entrenamiento": 696,
+  "muestras_evaluacion": 174,
+  "casos_base": 145,
+  "casos_base_evaluacion": 29,
   "clases": [
     "CONSULTA_GENERAL",
     "EMERGENCIA_CRITICA",
@@ -11,67 +13,116 @@
   ],
   "matriz_confusion": [
     [
+      42,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      40,
+      0,
+      7
+    ],
+    [
+      1,
+      7,
+      28,
+      6
+    ],
+    [
+      0,
       5,
-      0,
-      0,
-      0
-    ],
-    [
-      0,
-      4,
-      1,
-      0
-    ],
-    [
-      1,
-      0,
-      4,
-      0
-    ],
-    [
-      0,
-      0,
-      0,
-      5
+      5,
+      32
     ]
   ],
   "reporte_clasificacion": {
     "CONSULTA_GENERAL": {
-      "precision": 0.8333333333333334,
+      "precision": 0.9545454545454546,
       "recall": 1.0,
-      "f1-score": 0.9090909090909091,
-      "support": 5.0
+      "f1-score": 0.9767441860465116,
+      "support": 42.0
     },
     "EMERGENCIA_CRITICA": {
-      "precision": 1.0,
-      "recall": 0.8,
-      "f1-score": 0.8888888888888888,
-      "support": 5.0
+      "precision": 0.7692307692307693,
+      "recall": 0.8333333333333334,
+      "f1-score": 0.8,
+      "support": 48.0
     },
     "PRIORIDAD_MEDIA": {
-      "precision": 0.8,
-      "recall": 0.8,
-      "f1-score": 0.8,
-      "support": 5.0
+      "precision": 0.8484848484848485,
+      "recall": 0.6666666666666666,
+      "f1-score": 0.7466666666666667,
+      "support": 42.0
     },
     "URGENCIA_ALTA": {
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
-      "support": 5.0
+      "precision": 0.7111111111111111,
+      "recall": 0.7619047619047619,
+      "f1-score": 0.735632183908046,
+      "support": 42.0
     },
-    "accuracy": 0.9,
+    "accuracy": 0.8160919540229885,
     "macro avg": {
-      "precision": 0.9083333333333334,
-      "recall": 0.9,
-      "f1-score": 0.8994949494949496,
-      "support": 20.0
+      "precision": 0.8208430458430459,
+      "recall": 0.8154761904761905,
+      "f1-score": 0.8147607591553061,
+      "support": 174.0
     },
     "weighted avg": {
-      "precision": 0.9083333333333334,
-      "recall": 0.9,
-      "f1-score": 0.8994949494949495,
-      "support": 20.0
+      "precision": 0.8190633121667605,
+      "recall": 0.8160919540229885,
+      "f1-score": 0.8142517674602955,
+      "support": 174.0
     }
-  }
+  },
+  "accuracy_por_especie": {
+    "Perro": 0.9091,
+    "Gato": 0.7778,
+    "Ave": 0.6667,
+    "Conejo": 0.6207,
+    "Exotico": 1.0
+  },
+  "diferencial": {
+    "accuracy_top1": 0.7586,
+    "accuracy_top3": 0.8276,
+    "grupos": [
+      "Cardiorrespiratorio",
+      "Dermatologico y parasitos externos",
+      "Gastrointestinal",
+      "Infeccioso sistemico",
+      "Metabolico y ambiental",
+      "Musculoesqueletico",
+      "Neurologico",
+      "Odontologico",
+      "Oftalmologico y otico",
+      "Oncologico",
+      "Preventivo y bienestar",
+      "Reproductivo",
+      "Toxicologico",
+      "Trauma y hemorragia",
+      "Urinario"
+    ]
+  },
+  "aporte_signos_vitales": {
+    "accuracy_con_vitales": 0.8161,
+    "accuracy_sin_vitales": 0.7816,
+    "aporte_puntos": 3.4
+  },
+  "algoritmos": {
+    "triaje": "Regresion Logistica",
+    "diferencial": "Random Forest",
+    "diagnostico_especifico": "Similitud coseno TF-IDF sobre la base de casos"
+  },
+  "variables": [
+    "sintomas (TF-IDF)",
+    "especie",
+    "edad",
+    "peso",
+    "temperatura",
+    "frecuencia_cardiaca",
+    "frecuencia_respiratoria"
+  ],
+  "nota_datos": "Casos clinicos redactados a mano; signos vitales de entrenamiento generados de forma sintetica segun el nivel de triaje y el rango normal de cada especie. La evaluacion usa casos no vistos durante el entrenamiento.",
+  "timestamp": "2026-12-09T18:31:08+00:00"
 }

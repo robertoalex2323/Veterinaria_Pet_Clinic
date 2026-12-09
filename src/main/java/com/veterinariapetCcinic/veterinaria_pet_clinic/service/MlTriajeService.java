@@ -2,6 +2,7 @@ package com.veterinariapetCcinic.veterinaria_pet_clinic.service;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -41,14 +42,29 @@ public class MlTriajeService {
         return baseUrl;
     }
 
-    /** Diagnóstico orientativo (modelo ML + IA generativa si está configurada). */
-    public Map<String, Object> diagnosticar(String especie, Object edad, Object temperatura, String sintomas) {
-        return post("/diagnostico", cuerpo(especie, edad, temperatura, sintomas));
+    /** Campos clínicos que entiende el modelo (los demás que lleguen del navegador se descartan). */
+    private static final List<String> CAMPOS_CLINICOS = List.of(
+            "especie", "edad", "peso", "temperatura", "frecuenciaCardiaca", "frecuenciaRespiratoria", "sintomas");
+
+    /**
+     * Diagnóstico orientativo: nivel de triaje, diagnóstico diferencial (3 sistemas más probables),
+     * lectura de signos vitales por especie y, si está configurada, IA generativa.
+     */
+    public Map<String, Object> diagnosticar(Map<String, Object> datosClinicos) {
+        return post("/diagnostico", cuerpo(datosClinicos));
     }
 
-    /** Solo el clasificador de triaje (nivel de prioridad + confianza). */
-    public Map<String, Object> predecirTriaje(String especie, Object edad, Object temperatura, String sintomas) {
-        return post("/triaje/predecir", cuerpo(especie, edad, temperatura, sintomas));
+    /** Triaje (prioridad + confianza) usando síntomas, especie y signos vitales. */
+    public Map<String, Object> predecirTriaje(Map<String, Object> datosClinicos) {
+        return post("/triaje/predecir", cuerpo(datosClinicos));
+    }
+
+    /**
+     * Recomendador de productos del Vendedor (contenido TF-IDF + filtrado colaborativo sobre ventas).
+     * El cuerpo lleva el catálogo, las ventas con su detalle y el perfil de la mascota/cliente.
+     */
+    public Map<String, Object> recomendar(Map<String, Object> cuerpo) {
+        return post("/recomendaciones", cuerpo);
     }
 
     /** Métricas de evaluación del modelo (accuracy, matriz de confusión, reporte por clase). */
@@ -65,12 +81,12 @@ public class MlTriajeService {
         }
     }
 
-    private Map<String, Object> cuerpo(String especie, Object edad, Object temperatura, String sintomas) {
+    private Map<String, Object> cuerpo(Map<String, Object> datos) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("especie", especie != null ? especie : "");
-        body.put("edad", edad != null ? String.valueOf(edad) : "");
-        body.put("temperatura", temperatura != null ? String.valueOf(temperatura) : "");
-        body.put("sintomas", sintomas != null ? sintomas : "");
+        for (String campo : CAMPOS_CLINICOS) {
+            Object valor = datos != null ? datos.get(campo) : null;
+            body.put(campo, valor != null ? String.valueOf(valor).trim() : "");
+        }
         return body;
     }
 

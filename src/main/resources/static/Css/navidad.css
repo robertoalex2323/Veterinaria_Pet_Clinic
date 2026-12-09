@@ -1,0 +1,243 @@
+/* =========================================================
+   Decoración navideña temporal (la activa Js/navidad.js
+   solo entre el 1 de diciembre y el 6 de enero).
+   Todo cuelga de html.es-navidad: fuera de temporada no se ve nada.
+   ========================================================= */
+
+/* ---------- Gorro sobre el logo ---------- */
+.nav-gorro-wrap {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+}
+
+.nav-gorro {
+    display: none;
+}
+
+.es-navidad .nav-gorro {
+    display: block;
+    position: absolute;
+    top: -30%;
+    right: -20%;
+    width: 62%;
+    aspect-ratio: 1 / 1;
+    transform: rotate(22deg);
+    pointer-events: none;
+    z-index: 2;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .25));
+}
+
+/* Cuerpo rojo */
+.es-navidad .nav-gorro::before {
+    content: "";
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    bottom: 18%;
+    height: 72%;
+    background: linear-gradient(160deg, #EF4444 0%, #B91C1C 100%);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    border-radius: 4px;
+}
+
+/* Borde blanco + pompón */
+.es-navidad .nav-gorro::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 8%;
+    height: 20%;
+    background: #FFFFFF;
+    border-radius: 999px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .04);
+}
+
+/* Pompón en la punta */
+.es-navidad .nav-gorro b {
+    position: absolute;
+    top: -2%;
+    left: 50%;
+    width: 26%;
+    aspect-ratio: 1 / 1;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+}
+
+/* El margen del logo del sidebar pasa al contenedor para que el gorro calce */
+.es-navidad .sidebar-logo .nav-gorro-wrap { margin-bottom: 12px; }
+.es-navidad .sidebar-logo .nav-gorro-wrap img { margin-bottom: 0; }
+
+/* Veterinaria: logo pequeño (36px), gorro un poco más grande en proporción */
+.es-navidad .sidebar a.logo { overflow: visible; }
+.es-navidad .sidebar a.logo .nav-gorro { width: 72%; top: -40%; right: -28%; }
+
+/* Insignia de huella del login */
+.es-navidad .paw-badge { position: relative; }
+.es-navidad .paw-badge .nav-gorro { width: 66%; top: -34%; right: -22%; }
+
+/* ---------- Saludo del login ---------- */
+.nav-pill-fiestas {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 1;
+    margin: -.1rem 0 .7rem;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .16);
+    border: 1px solid rgba(255, 255, 255, .28);
+    color: #FFFFFF;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    backdrop-filter: blur(4px);
+}
+
+.nav-pill-fiestas .fa-gift { color: #FCA5A5; }
+.nav-pill-fiestas .fa-snowflake { color: #BFDBFE; }
+
+/* ---------- Guirnalda de luces ---------- */
+.es-navidad .navbar-custom { position: relative; }
+
+.nav-guirnalda {
+    display: none;
+}
+
+.es-navidad .nav-guirnalda {
+    display: flex;
+    justify-content: space-between;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -7px;
+    height: 12px;
+    padding: 0 12px;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 5;
+}
+
+/* Cable */
+.es-navidad .nav-guirnalda::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 1px;
+    height: 1px;
+    background: rgba(15, 23, 42, .18);
+}
+
+.es-navidad .nav-guirnalda i {
+    position: relative;
+    flex: 0 0 auto;
+    width: 6px;
+    height: 9px;
+    margin-top: 2px;
+    border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+    background: #EF4444;
+    animation: nav-brillo 2.4s ease-in-out infinite;
+}
+
+.es-navidad .nav-guirnalda i:nth-child(4n+2) { background: #22C55E; animation-delay: .6s; }
+.es-navidad .nav-guirnalda i:nth-child(4n+3) { background: #FACC15; animation-delay: 1.2s; }
+.es-navidad .nav-guirnalda i:nth-child(4n+4) { background: #3B82F6; animation-delay: 1.8s; }
+
+/* Ocultar algunas luces en pantallas angostas */
+@media (max-width: 768px) {
+    .es-navidad .nav-guirnalda i:nth-child(n+21) { display: none; }
+}
+
+@keyframes nav-brillo {
+    0%, 100% { opacity: 1;  box-shadow: 0 0 6px currentColor; }
+    50%      { opacity: .45; box-shadow: none; }
+}
+
+/* En el login la guirnalda va arriba del panel verde */
+.es-navidad .login-left .nav-guirnalda {
+    top: 0;
+    bottom: auto;
+}
+
+.es-navidad .login-left .nav-guirnalda::before { background: rgba(255, 255, 255, .35); }
+
+/* ---------- Saludo ---------- */
+.nav-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 1px solid #FECACA;
+    background:
+        radial-gradient(circle at 95% 20%, rgba(34, 197, 94, .12), transparent 40%),
+        linear-gradient(135deg, #FFF1F2 0%, #FFFFFF 70%);
+    animation: nav-entrar .35s ease-out;
+    transition: opacity .25s, transform .25s;
+}
+
+.nav-banner.saliendo {
+    opacity: 0;
+    transform: translateY(-6px);
+}
+
+.nav-banner-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #16A34A;
+    color: #FFFFFF;
+    font-size: 1.05rem;
+}
+
+.nav-banner strong {
+    display: block;
+    color: #991B1B;
+    font-size: .95rem;
+}
+
+.nav-banner small {
+    color: #64748B;
+    font-size: .82rem;
+}
+
+.nav-banner-close {
+    margin-left: auto;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #94A3B8;
+}
+
+.nav-banner-close:hover {
+    background: #FEE2E2;
+    color: #B91C1C;
+}
+
+@keyframes nav-entrar {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* ---------- Nieve ---------- */
+.nav-nieve {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* ---------- Accesibilidad ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .es-navidad .nav-guirnalda i,
+    .nav-banner { animation: none; }
+}

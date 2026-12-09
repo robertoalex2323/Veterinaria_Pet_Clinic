@@ -41,7 +41,7 @@
                                 <option value="">Sin paciente / caso de consulta rápida</option>
                                 <option th:each="m : ${mascotas}"
                                         th:value="${m.id}"
-                                        th:attr="data-especie=${m.especie},data-edad=${m.edad}"
+                                        th:attr="data-especie=${m.especie},data-edad=${m.edad},data-peso=${m.peso}"
                                         th:text="|${m.nombre} (${m.especie}${m.cliente != null ? ' · ' + m.cliente.nombre : ''})|">Max (Perro)</option>
                             </select>
                         </label>
@@ -54,18 +54,38 @@
                                 <option value="Gato">Gato</option>
                                 <option value="Conejo">Conejo</option>
                                 <option value="Ave">Ave</option>
+                                <option value="Exotico">Exótico (hámster, cuy, hurón, reptil...)</option>
                             </select>
                         </label>
 
                         <label>
-                            <span>Edad</span>
+                            <span>Edad (años)</span>
                             <input type="number" id="edad" min="0" step="0.5" placeholder="Ej. 3">
                         </label>
 
                         <label>
-                            <span>Temperatura</span>
+                            <span>Peso (kg)</span>
+                            <input type="number" id="peso" min="0" step="0.01" placeholder="Ej. 12.5">
+                        </label>
+
+                        <label>
+                            <span>Temperatura (°C)</span>
                             <input type="number" id="temperatura" step="0.1" placeholder="Ej. 38.5">
                         </label>
+
+                        <label>
+                            <span>Frec. cardiaca (lpm)</span>
+                            <input type="number" id="frecuenciaCardiaca" min="0" step="1" placeholder="Ej. 100">
+                        </label>
+
+                        <label>
+                            <span>Frec. respiratoria (rpm)</span>
+                            <input type="number" id="frecuenciaRespiratoria" min="0" step="1" placeholder="Ej. 24">
+                        </label>
+
+                        <p class="full diagnostic-hint" id="rangoEspecie">
+                            <i class="fas fa-circle-info"></i> Los signos vitales son opcionales, pero mejoran el triaje: se comparan con el rango normal de la especie.
+                        </p>
 
                         <label class="full">
                             <span>Sintomas observados</span>
@@ -130,6 +150,16 @@
                         <h3>Justificacion clinica</h3>
                         <p id="justificacionTexto">Basado en los sintomas registrados, se sugiere evaluacion veterinaria.</p>
 
+                        <div id="bloqueSignosVitales" class="d-none">
+                            <h3>Signos vitales fuera de rango</h3>
+                            <ul id="signosVitalesLista" class="vital-alerts"></ul>
+                        </div>
+
+                        <div id="bloqueDiferencial" class="d-none">
+                            <h3>Diagnóstico diferencial</h3>
+                            <div id="diferencialLista" class="differential-list"></div>
+                        </div>
+
                         <div class="d-none">
                             <h3>Analisis adicional</h3>
                             <p id="analisisAdicionalIA"></p>
@@ -160,8 +190,10 @@
                     <h2><i class="fas fa-brain"></i> Modelo de Machine Learning de triaje</h2>
                     <span class="badge" id="mlEstado">Cargando...</span>
                 </div>
-                <p class="ml-desc">Clasificador <strong>Random Forest</strong> (scikit-learn) entrenado con casos clínicos
-                    veterinarios. Clasifica el texto de síntomas en 4 niveles de prioridad de atención.</p>
+                <p class="ml-desc">Dos modelos de scikit-learn entrenados con casos clínicos de perros, gatos, aves, conejos y exóticos:
+                    <strong>Regresión Logística</strong> para los 4 niveles de triaje y <strong>Random Forest</strong> para el
+                    diagnóstico diferencial. Usan los síntomas, la especie, la edad, el peso y los signos vitales comparados con el
+                    rango normal de cada especie.</p>
                 <div id="mlContenido" class="ml-contenido">
                     <p class="ml-desc">Consultando métricas del modelo...</p>
                 </div>
@@ -201,6 +233,16 @@
         .ml-matriz th { color: #7a8193; font-weight: 600; font-size: 10px; padding: 4px; text-align: center; }
         .ml-matriz td { width: 44px; height: 38px; text-align: center; border-radius: 8px; font-weight: 700; }
         .ml-nota { font-size: 12px; color: #7a8193; margin-top: 8px; text-align: center; }
+        .diagnostic-hint { font-size: 12px; color: #7a8193; margin: 0; }
+        .vital-alerts { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; }
+        .vital-alerts li { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; font-size: 13px; background: #FEF3C7; color: #92400E; }
+        .vital-alerts li.g3 { background: #FEE2E2; color: #991B1B; }
+        .vital-alerts li small { margin-left: auto; opacity: .8; }
+        .differential-list { display: grid; gap: 10px; margin-bottom: 14px; }
+        .differential-item { padding: 10px 12px; border: 1px solid #eef0f4; border-radius: 14px; }
+        .differential-item header { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: #1f2233; }
+        .differential-item .ml-barra { margin: 6px 0; }
+        .differential-item p { margin: 0; font-size: 12.5px; color: #5c6475; }
         @media (max-width: 900px) { .ml-kpis { grid-template-columns: repeat(2, 1fr); } .ml-dos { grid-template-columns: 1fr; } }
     </style>
     <script>
@@ -254,9 +296,12 @@
                         '<div class="ml-kpis">' +
                         '<div class="ml-kpi"><span>Exactitud (accuracy)</span><strong>' + pct(d.accuracy) + '</strong></div>' +
                         '<div class="ml-kpi"><span>F1 promedio</span><strong>' + pct(macro['f1-score']) + '</strong></div>' +
-                        '<div class="ml-kpi"><span>Casos de entrenamiento</span><strong>' + (d.muestras_entrenamiento ?? '-') + '</strong></div>' +
-                        '<div class="ml-kpi"><span>Casos de evaluación</span><strong>' + (d.muestras_evaluacion ?? '-') + '</strong></div>' +
+                        '<div class="ml-kpi"><span>Diferencial (acierto top-3)</span><strong>' + (d.diferencial ? pct(d.diferencial.accuracy_top3) : '-') + '</strong></div>' +
+                        '<div class="ml-kpi"><span>Aporte signos vitales</span><strong>' +
+                            (d.aporte_signos_vitales ? (d.aporte_signos_vitales.aporte_puntos > 0 ? '+' : '') + d.aporte_signos_vitales.aporte_puntos + ' pts' : '-') + '</strong></div>' +
                         '</div>' +
+                        '<p class="ml-nota" style="text-align:left; margin:-8px 0 14px;">Evaluado con ' + (d.casos_base_evaluacion ?? '-') +
+                            ' casos clínicos no vistos (' + (d.muestras_evaluacion ?? '-') + ' registros). ' + esc(d.nota_datos || '') + '</p>' +
                         '<div class="ml-dos"><div><table class="ml-tabla"><thead><tr><th>Nivel</th><th>Precisión</th><th>Recall</th><th>F1</th><th>Casos</th></tr></thead><tbody>' +
                         filas + '</tbody></table></div>' +
                         '<div>' + tablaMatriz + '<p class="ml-nota">Matriz de confusión: la diagonal (morado) son aciertos; en rojo, confusiones entre niveles.</p></div></div>';

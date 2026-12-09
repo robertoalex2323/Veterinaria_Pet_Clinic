@@ -57,7 +57,6 @@ import com.veterinariapetCcinic.veterinaria_pet_clinic.service.FarmaceuticoServi
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.MascotaService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.MedicamentoService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.NotificacionService;
-import com.veterinariapetCcinic.veterinaria_pet_clinic.service.PdfReportService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.SeguimientoService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.SignosVitalesService;
 
@@ -80,7 +79,6 @@ public class VeterinariaController {
     private final MedicamentoService medicamentoService;
     private final FarmaceuticoService farmaceuticoService;
     private final NotificacionService notificacionService;
-    private final PdfReportService pdfReportService;
     private final PasswordEncoder passwordEncoder;
     private final DiagnosticoIaRepository diagnosticoIaRepository;
     private final VacunaService vacunaService;
@@ -100,7 +98,6 @@ public class VeterinariaController {
                                   MedicamentoService medicamentoService,
                                   FarmaceuticoService farmaceuticoService,
                                   NotificacionService notificacionService,
-                                  PdfReportService pdfReportService,
                                   PasswordEncoder passwordEncoder,
                                   DiagnosticoIaRepository diagnosticoIaRepository,
                                   VacunaService vacunaService,
@@ -119,7 +116,6 @@ public class VeterinariaController {
         this.medicamentoService = medicamentoService;
         this.farmaceuticoService = farmaceuticoService;
         this.notificacionService = notificacionService;
-        this.pdfReportService = pdfReportService;
         this.passwordEncoder = passwordEncoder;
         this.diagnosticoIaRepository = diagnosticoIaRepository;
         this.vacunaService = vacunaService;
@@ -150,8 +146,8 @@ public class VeterinariaController {
 
         List<Mascota> mascotas = filtrarActivas(mascotaService.listarTodosConCliente());
         mascotas.sort((a, b) -> Long.compare(
-                b.getId() != null ? b.getId() : 0L,
-                a.getId() != null ? a.getId() : 0L));
+                java.util.Objects.requireNonNullElse(b.getId(), 0L),
+                java.util.Objects.requireNonNullElse(a.getId(), 0L)));
 
         List<Cita> citasHoy = citaRepository.findCitasDelDiaConDatos(inicio, fin);
         Map<Long, Cita> citaHoyPorMascota = new HashMap<>();
@@ -176,7 +172,7 @@ public class VeterinariaController {
         // Notas rápidas / seguimientos pendientes (los atrasados y de hoy primero, luego sin fecha)
         model.addAttribute("seguimientosPendientes", seguimientoService.buscarPorEstado("PENDIENTE").stream()
                 .sorted(Comparator.comparing(
-                        com.veterinariapetCcinic.veterinaria_pet_clinic.model.Seguimiento::getFechaProgramada,
+                        (com.veterinariapetCcinic.veterinaria_pet_clinic.model.Seguimiento sg) -> sg.getFechaProgramada(),
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .limit(6)
                 .toList());
@@ -419,8 +415,8 @@ public class VeterinariaController {
 
         // Paciente preseleccionado (p. ej. desde la ficha del Panel Veterinario)
         Long preseleccion = mascotas.stream()
-                .map(Mascota::getId)
-                .filter(id -> id.equals(mascotaId))
+                .map(m -> m.getId())
+                .filter(id -> id != null && id.equals(mascotaId))
                 .findFirst()
                 .orElse(mascotas.isEmpty() ? null : mascotas.get(0).getId());
         model.addAttribute("mascotaPreseleccionadaId", preseleccion);
@@ -468,7 +464,7 @@ public String reportes(
         Long id = mascotaSeleccionada.getId();
 
         List<Consulta> consultas = new ArrayList<>(consultaService.buscarPorMascota(id));
-        consultas.sort(Comparator.comparing(Consulta::getFechaConsulta,
+        consultas.sort(Comparator.comparing((Consulta c) -> c.getFechaConsulta(),
                 Comparator.nullsLast(Comparator.reverseOrder())));
         List<SignosVitales> signos = signosVitalesService.ultimosRegistrosDeMascota(id, 10);
         List<AlertaCritica> alertas = alertaCriticaService.buscarPorMascota(id).stream()
@@ -492,7 +488,7 @@ public String reportes(
         }
 
         model.addAttribute("mascotaSeleccionada", mascotaSeleccionada);
-        model.addAttribute("consultas", consultas != null ? consultas : new ArrayList<>());
+        model.addAttribute("consultas", consultas);
         model.addAttribute("signos", signos != null ? signos : new ArrayList<>());
         model.addAttribute("ultimoSigno", ultimoSigno);
         model.addAttribute("alertas", alertas);
@@ -531,7 +527,7 @@ public String reportes(
         }
         Mascota mascota = mascotaService.buscarPorIdConCliente(mascotaId);
         List<Consulta> consultas = new ArrayList<>(consultaService.buscarPorMascota(mascotaId));
-        consultas.sort(Comparator.comparing(Consulta::getFechaConsulta,
+        consultas.sort(Comparator.comparing((Consulta c) -> c.getFechaConsulta(),
                 Comparator.nullsLast(Comparator.reverseOrder())));
         List<SignosVitales> signos = signosVitalesService.ultimosRegistrosDeMascota(mascotaId, 10);
         List<AlertaCritica> alertas = alertaCriticaService.buscarPorMascota(mascotaId).stream()
@@ -690,7 +686,7 @@ clasificarYGuardarSignos(signos, cita.getMascota(), consulta);
 
             redirectAttributes.addFlashAttribute("success",
                     "Triaje finalizado para " + cita.getMascota().getNombre() + (Boolean.TRUE.equals(tieneProximaCita) ? ". Próxima cita programada." : ". Sin próxima cita programada."));
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             redirectAttributes.addFlashAttribute("error",
                     "Error al finalizar triaje: " + e.getMessage());
         }
@@ -760,7 +756,7 @@ clasificarYGuardarSignos(signos, cita.getMascota(), consulta);
 
     private void cargarResumenHistorial(List<Mascota> mascotas, String estado, Model model) {
         List<Mascota> base = mascotas != null ? mascotas : new ArrayList<>();
-        long totalActivas = base.stream().filter(Mascota::estaActivo).count();
+        long totalActivas = base.stream().filter(m -> m.estaActivo()).count();
         long totalBaja = base.stream().filter(m -> !m.estaActivo()).count();
 
         model.addAttribute("estadoFiltro", normalizarEstadoFiltro(estado));
@@ -800,14 +796,14 @@ clasificarYGuardarSignos(signos, cita.getMascota(), consulta);
         if ("todos".equals(filtro)) {
             return base;
         }
-        return base.stream().filter(Mascota::estaActivo).collect(Collectors.toList());
+        return base.stream().filter(m -> m.estaActivo()).collect(Collectors.toList());
     }
 
     private List<Mascota> filtrarActivas(List<Mascota> mascotas) {
         if (mascotas == null) {
             return new ArrayList<>();
         }
-        return mascotas.stream().filter(Mascota::estaActivo).collect(Collectors.toList());
+        return mascotas.stream().filter(m -> m.estaActivo()).collect(Collectors.toList());
     }
 
     private String normalizarEstadoFiltro(String estado) {
@@ -885,7 +881,7 @@ clasificarYGuardarSignos(signos, cita.getMascota(), consulta);
             return null;
         }
         return consultas.stream()
-                .max(Comparator.comparing(Consulta::getFechaConsulta,
+                .max(Comparator.comparing((Consulta c) -> c.getFechaConsulta(),
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .orElse(null);
     }
@@ -950,36 +946,6 @@ clasificarYGuardarSignos(signos, cita.getMascota(), consulta);
         }
     }
 
-    private String construirFechasPeso(List<SignosVitales> signos) {
-        if (signos == null || signos.isEmpty()) {
-            return "";
-        }
-
-        List<String> fechas = new ArrayList<>();
-        for (int i = signos.size() - 1; i >= 0; i--) {
-            SignosVitales signo = signos.get(i);
-            if (signo.getPeso() != null && signo.getFechaRegistro() != null) {
-                fechas.add(signo.getFechaRegistro().toLocalDate().toString());
-            }
-        }
-        return String.join(",", fechas);
-    }
-
-    private String construirValoresPeso(List<SignosVitales> signos) {
-        if (signos == null || signos.isEmpty()) {
-            return "";
-        }
-
-        List<String> pesos = new ArrayList<>();
-        for (int i = signos.size() - 1; i >= 0; i--) {
-            SignosVitales signo = signos.get(i);
-            if (signo.getPeso() != null && signo.getFechaRegistro() != null) {
-                pesos.add(signo.getPeso().toString());
-            }
-        }
-        return String.join(",", pesos);
-    }
-
 private void clasificarYGuardarSignos(SignosVitales signos, Mascota mascota, Consulta consulta) {
     String especie = mascota != null && mascota.getEspecie() != null
             ? mascota.getEspecie().toLowerCase()
@@ -997,7 +963,7 @@ private void clasificarYGuardarSignos(SignosVitales signos, Mascota mascota, Con
 
     signosVitalesService.guardar(signos);
 
-    if ("CRITICO".equals(estadoGeneral)) {
+    if ("CRITICO".equals(estadoGeneral) && mascota != null) {
         alertaCriticaService.crearAlerta(
                 mascota.getId(),
                 consulta != null ? consulta.getId() : null,
@@ -1169,14 +1135,14 @@ private String textoEstadoVital(String estado) {
                 "nombre",  m.getNombre(),
                 "especie", m.getEspecie() != null  ? m.getEspecie()  : "",
                 "raza",    m.getRaza()    != null  ? m.getRaza()     : "",
-                "edad",    m.getEdad()    != null  ? m.getEdad()     : 0,
+                "edad",    java.util.Objects.<Object>requireNonNullElse(m.getEdad(), 0),
                 "dueño",   m.getCliente().getNombre()
             ));
             response.put("ultimoSigno", ultimoSigno != null ? Map.of(
-                "peso",                 ultimoSigno.getPeso()                != null ? ultimoSigno.getPeso()                : 0,
-                "temperatura",          ultimoSigno.getTemperatura()         != null ? ultimoSigno.getTemperatura()         : 0,
-                "frecuenciaCardiaca",   ultimoSigno.getFrecuenciaCardiaca()  != null ? ultimoSigno.getFrecuenciaCardiaca()  : 0,
-                "frecuenciaRespiratoria", ultimoSigno.getFrecuenciaRespiratoria() != null ? ultimoSigno.getFrecuenciaRespiratoria() : 0
+                "peso",                 java.util.Objects.<Object>requireNonNullElse(ultimoSigno.getPeso(), 0),
+                "temperatura",          java.util.Objects.<Object>requireNonNullElse(ultimoSigno.getTemperatura(), 0),
+                "frecuenciaCardiaca",   java.util.Objects.<Object>requireNonNullElse(ultimoSigno.getFrecuenciaCardiaca(), 0),
+                "frecuenciaRespiratoria", java.util.Objects.<Object>requireNonNullElse(ultimoSigno.getFrecuenciaRespiratoria(), 0)
             ) : null);
             response.put("pesoData",       pesoData);
             response.put("totalConsultas", consultas != null ? consultas.size() : 0);
@@ -1206,7 +1172,7 @@ public String agenda(
     }
 
     List<Agenda> horarios = agendaService.obtenerHorariosDelDia(fecha);
-    horarios.sort(Comparator.comparing(Agenda::getHoraInicio, Comparator.nullsLast(Comparator.naturalOrder())));
+    horarios.sort(Comparator.comparing((Agenda ag) -> ag.getHoraInicio(), Comparator.nullsLast(Comparator.naturalOrder())));
 
     List<Cita> citas = eliminarCitasDuplicadas(citaService.obtenerCitasDelDia(fecha));
 
@@ -1264,7 +1230,7 @@ public ResponseEntity<List<Map<String, String>>> horariosDisponiblesVeterinaria(
 
     List<Map<String, String>> payload = agendaService.obtenerHorariosDisponibles(fecha).stream()
             .filter(a -> a.getVeterinario() != null)
-            .sorted(Comparator.comparing(Agenda::getHoraInicio, Comparator.nullsLast(Comparator.naturalOrder())))
+            .sorted(Comparator.comparing((Agenda ag) -> ag.getHoraInicio(), Comparator.nullsLast(Comparator.naturalOrder())))
             .map(a -> Map.of(
                     "id", String.valueOf(a.getId()),
                     "horaInicio", a.getHoraInicio() != null ? a.getHoraInicio().format(formatter) : "",
@@ -1298,7 +1264,7 @@ public ResponseEntity<List<Map<String, String>>> horariosDisponiblesVeterinaria(
             redirectAttributes.addFlashAttribute("success", "Nota guardada"
                     + (fechaProgramada != null ? " con recordatorio para el "
                             + fechaProgramada.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "") + ".");
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             redirectAttributes.addFlashAttribute("error", "No se pudo guardar la nota: " + e.getMessage());
         }
         return "redirect:/veterinaria/dashboard";
@@ -1371,7 +1337,7 @@ public ResponseEntity<List<Map<String, String>>> horariosDisponiblesVeterinaria(
             redirectAttributes.addFlashAttribute("success", "Vacuna «" + va.getVacuna().getNombre()
                     + "» registrada para " + va.getMascota().getNombre()
                     + (proximaDosis != null ? ". Próxima dosis: " + proximaDosis.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "."));
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             redirectAttributes.addFlashAttribute("error", "No se pudo registrar la vacuna: " + e.getMessage());
         }
         return "mascota".equals(volverA)
@@ -1390,7 +1356,7 @@ public ResponseEntity<List<Map<String, String>>> horariosDisponiblesVeterinaria(
             v.setNombre(limpio);
             vacunaService.guardar(v);
             redirectAttributes.addFlashAttribute("success", "Vacuna «" + limpio + "» agregada al catálogo.");
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/veterinaria/vacunas";
@@ -1526,7 +1492,7 @@ public String resolverAlerta(@PathVariable Long id, RedirectAttributes redirectA
         if (usuario != null) {
             model.addAttribute("nombreUsuario", usuario.getNombre());
             List<Consulta> consultas = new ArrayList<>(consultaService.buscarPorVeterinario(usuario.getId()));
-            consultas.sort(Comparator.comparing(Consulta::getFechaConsulta,
+            consultas.sort(Comparator.comparing((Consulta c) -> c.getFechaConsulta(),
                     Comparator.nullsLast(Comparator.reverseOrder())));
             LocalDate hoy = LocalDate.now();
             model.addAttribute("totalConsultas", consultas.size());
@@ -1576,7 +1542,7 @@ public String resolverAlerta(@PathVariable Long id, RedirectAttributes redirectA
             usuario.setEditadoPor(usuario.getUsername());
             usuarioRepository.save(usuario);
             redirectAttributes.addFlashAttribute("success", "Perfil actualizado correctamente.");
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/veterinaria/perfil";

@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const option = mascotaSelect.options[mascotaSelect.selectedIndex];
             const especie = option ? option.getAttribute('data-especie') : '';
             const edad = option ? option.getAttribute('data-edad') : '';
+            const peso = option ? option.getAttribute('data-peso') : '';
 
             const especieSelect = document.getElementById('especie');
             const edadInput = document.getElementById('edad');
@@ -26,19 +27,31 @@ document.addEventListener('DOMContentLoaded', function () {
             if (edad && edadInput) {
                 edadInput.value = edad;
             }
+            const pesoInput = document.getElementById('peso');
+            if (peso && pesoInput) {
+                pesoInput.value = peso;
+            }
+            mostrarRangoEspecie();
 
             // Guardamos la mascota elegida para pre-cargarla al agendar la cita
             window.mascotaIdSeleccionadaIA = mascotaSelect.value || '';
         });
     }
 
+    const especieSel = document.getElementById('especie');
+    if (especieSel) especieSel.addEventListener('change', mostrarRangoEspecie);
+
     form.addEventListener('submit', function (e) {
         e.preventDefault();
 
-        const especie = document.getElementById('especie').value;
-        const edad = document.getElementById('edad').value;
-        const temperatura = document.getElementById('temperatura').value;
-        const sintomas = document.getElementById('sintomas').value.trim();
+        const valor = function (id) { const el = document.getElementById(id); return el ? el.value : ''; };
+        const especie = valor('especie');
+        const edad = valor('edad');
+        const temperatura = valor('temperatura');
+        const peso = valor('peso');
+        const frecuenciaCardiaca = valor('frecuenciaCardiaca');
+        const frecuenciaRespiratoria = valor('frecuenciaRespiratoria');
+        const sintomas = valor('sintomas').trim();
 
         if (!sintomas || !especie) return;
 
@@ -54,7 +67,10 @@ document.addEventListener('DOMContentLoaded', function () {
             body: JSON.stringify({
                 especie: especie,
                 edad: edad,
+                peso: peso,
                 temperatura: temperatura,
+                frecuenciaCardiaca: frecuenciaCardiaca,
+                frecuenciaRespiratoria: frecuenciaRespiratoria,
                 sintomas: sintomas
             })
         })
@@ -116,7 +132,65 @@ window.resetIA = function () {
     window.mascotaIdSeleccionadaIA = '';
     const estado = document.getElementById('estadoGuardado');
     if (estado) estado.textContent = '';
+    mostrarRangoEspecie();
     mostrarEstado('inicial');
+}
+
+// Rangos normales de referencia por especie (los mismos que usa el modelo en ml_features.py)
+var RANGOS_ESPECIE = {
+    Perro:   { t: '37.5–39.2 °C', fc: '60–140 lpm',  fr: '10–30 rpm' },
+    Gato:    { t: '38.0–39.2 °C', fc: '140–220 lpm', fr: '20–30 rpm' },
+    Ave:     { t: '40.0–42.0 °C', fc: '150–350 lpm', fr: '15–45 rpm' },
+    Conejo:  { t: '38.5–40.0 °C', fc: '180–300 lpm', fr: '30–60 rpm' },
+    Exotico: { t: '36.0–39.5 °C', fc: '100–450 lpm', fr: '20–120 rpm' }
+};
+
+function mostrarRangoEspecie() {
+    const hint = document.getElementById('rangoEspecie');
+    const sel = document.getElementById('especie');
+    if (!hint || !sel) return;
+    const r = RANGOS_ESPECIE[sel.value];
+    hint.innerHTML = r
+        ? '<i class="fas fa-circle-info"></i> Rango normal en ' + sel.value.toLowerCase() + ': temperatura ' + r.t +
+          ', frecuencia cardiaca ' + r.fc + ', respiratoria ' + r.fr + '.'
+        : '<i class="fas fa-circle-info"></i> Los signos vitales son opcionales, pero mejoran el triaje: se comparan con el rango normal de la especie.';
+}
+
+function escaparHtml(t) {
+    return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+}
+
+// Signos vitales fuera de rango y diagnóstico diferencial devueltos por el modelo
+function pintarSignosYDiferencial(data) {
+    const bloqueSV = document.getElementById('bloqueSignosVitales');
+    const listaSV = document.getElementById('signosVitalesLista');
+    const alertas = Array.isArray(data.signos_vitales) ? data.signos_vitales : [];
+    if (bloqueSV && listaSV) {
+        listaSV.innerHTML = alertas.map(function (a) {
+            return '<li class="g' + escaparHtml(a.gravedad) + '"><i class="fas fa-heart-pulse"></i>' +
+                '<span><strong>' + escaparHtml(a.signo) + ':</strong> ' + escaparHtml(a.valor) + ' · ' + escaparHtml(a.lectura) + '</span>' +
+                '<small>Normal: ' + escaparHtml(a.rango) + '</small></li>';
+        }).join('');
+        bloqueSV.classList.toggle('d-none', alertas.length === 0);
+    }
+
+    const bloqueDif = document.getElementById('bloqueDiferencial');
+    const listaDif = document.getElementById('diferencialLista');
+    const diferencial = Array.isArray(data.diferencial) ? data.diferencial : [];
+    if (bloqueDif && listaDif) {
+        listaDif.innerHTML = diferencial.map(function (d) {
+            const prob = Math.max(0, Math.min(100, Number(d.probabilidad) || 0));
+            const diags = Array.isArray(d.diagnosticos) && d.diagnosticos.length
+                ? 'Compatible con: ' + d.diagnosticos.map(escaparHtml).join(' · ')
+                : '';
+            return '<div class="differential-item"><header><span>' + escaparHtml(d.grupo) + '</span><span>' + prob + '%</span></header>' +
+                '<div class="ml-barra"><i style="width:' + prob + '%"></i></div>' +
+                (diags ? '<p>' + diags + '</p>' : '') + '</div>';
+        }).join('');
+        bloqueDif.classList.toggle('d-none', diferencial.length === 0);
+    }
 }
 
 function mostrarEstado(estado) {
@@ -208,6 +282,7 @@ function pintarResultado(data) {
     const origenEl = document.getElementById('origenIA');
     if (origenEl) {
         const origenes = {
+            'scikit-learn-ml': 'Modelos de Machine Learning (scikit-learn)',
             'scikit-learn-randomforest': 'Modelo de Machine Learning (Random Forest)',
             'gemini': 'IA generativa (Gemini)',
             'local-fallback': 'Reglas clínicas de respaldo',
@@ -220,6 +295,8 @@ function pintarResultado(data) {
         extraEl.textContent = data.analisis_adicional || '';
         extraEl.parentElement.classList.toggle('d-none', !data.analisis_adicional);
     }
+
+    pintarSignosYDiferencial(data);
 
     const ul = document.getElementById('recomendacionesLista');
     ul.innerHTML = '';

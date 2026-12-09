@@ -1,56 +1,87 @@
 package com.veterinariapetCcinic.veterinaria_pet_clinic.controller;
 
-
-import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Promocion;
-import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Producto;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Cliente;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.model.DetalleVenta;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Mascota;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Producto;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Promocion;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Recomendacion;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Usuario;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Venta;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.ClienteRepository;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.MascotaRepository;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.RecomendacionRepository;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.UsuarioRepository;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.VentaRepository;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.service.MlTriajeService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.ProductoService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.PromocionService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
+/**
+ * Recomendaciones de productos para el Vendedor.
+ *
+ * El ranking lo calcula el microservicio Python (chatbot_service/recomendador.py) con el catálogo y
+ * las ventas reales: similitud de contenido TF-IDF con el perfil de la mascota, filtrado colaborativo
+ * item-item sobre el historial de compras y reglas de asociación para explicar cada sugerencia.
+ * Si el servicio no responde se usan reglas fijas de respaldo, y la respuesta lo indica.
+ */
 @Controller
 @RequestMapping("/vendedor")
 public class VendedorRecomendacionesController {
+
+    private static final Logger log = LoggerFactory.getLogger(VendedorRecomendacionesController.class);
+    private static final int MAX_RESULTADOS = 12;
+    private static final int MESES_HISTORIAL = 12;
 
     private final ProductoService productoService;
     private final PromocionService promocionService;
     private final RecomendacionRepository recomendacionRepository;
     private final UsuarioRepository usuarioRepository;
     private final ClienteRepository clienteRepository;
+    private final MascotaRepository mascotaRepository;
+    private final VentaRepository ventaRepository;
+    private final MlTriajeService mlService;
 
     public VendedorRecomendacionesController(ProductoService productoService,
                                              PromocionService promocionService,
                                              RecomendacionRepository recomendacionRepository,
                                              UsuarioRepository usuarioRepository,
-                                             ClienteRepository clienteRepository) {
+                                             ClienteRepository clienteRepository,
+                                             MascotaRepository mascotaRepository,
+                                             VentaRepository ventaRepository,
+                                             MlTriajeService mlService) {
         this.productoService = productoService;
         this.promocionService = promocionService;
         this.recomendacionRepository = recomendacionRepository;
         this.usuarioRepository = usuarioRepository;
         this.clienteRepository = clienteRepository;
+        this.mascotaRepository = mascotaRepository;
+        this.ventaRepository = ventaRepository;
+        this.mlService = mlService;
     }
 
     @GetMapping("/recomendaciones")
@@ -62,8 +93,33 @@ public class VendedorRecomendacionesController {
             .map(Producto::getCategoria)
             .filter(c -> c != null && !c.trim().isEmpty())
             .distinct()
-            .collect(java.util.stream.Collectors.toList());
+            .collect(Collectors.toList());
         model.addAttribute("categorias", categorias);
+
+        // Clientes con sus mascotas para el selector (el historial de compras del cliente alimenta el modelo)
+        Map<Long, List<Map<String, Object>>> mascotasPorCliente = new HashMap<>();
+        Map<Long, Cliente> clientes = new LinkedHashMap<>();
+        for (Mascota m : mascotaRepository.findAllWithCliente()) {
+            if (m.getCliente() == null || Boolean.FALSE.equals(m.getActivo())) continue;
+            clientes.putIfAbsent(m.getCliente().getId(), m.getCliente());
+            Map<String, Object> dato = new HashMap<>();
+            dato.put("nombre", m.getNombre());
+            dato.put("especie", m.getEspecie());
+            dato.put("edad", m.getEdad());
+            mascotasPorCliente.computeIfAbsent(m.getCliente().getId(), k -> new ArrayList<>()).add(dato);
+        }
+        List<Map<String, Object>> opcionesClientes = clientes.values().stream()
+            .sorted(Comparator.comparing(c -> c.getNombre() == null ? "" : c.getNombre().toLowerCase(Locale.ROOT)))
+            .map(c -> {
+                Map<String, Object> o = new HashMap<>();
+                o.put("id", c.getId());
+                o.put("nombre", c.getNombre());
+                o.put("telefono", c.getTelefono());
+                o.put("mascotas", mascotasPorCliente.getOrDefault(c.getId(), List.of()));
+                return o;
+            })
+            .collect(Collectors.toList());
+        model.addAttribute("clientesRecomendacion", opcionesClientes);
 
         return "Vendedor/recomendaciones";
     }
@@ -118,7 +174,19 @@ public class VendedorRecomendacionesController {
         item.put("rangoFechas", rangoFechas(promo));
     }
 
-    private Map<String, Object> calcularScoringML(Producto p, Promocion promo, String especie, String etapa, String necesidad, String prefQ) {
+    private String textoPromo(Promocion promo) {
+        String tipo = tipoNormalizado(promo);
+        String monto = promo.getDescuento() != null ? promo.getDescuento().stripTrailingZeros().toPlainString() : "0";
+        if ("2X1".equals(tipo)) return "2x1";
+        if ("PORCENTAJE".equals(tipo)) return "-" + monto + "%";
+        return "-S/ " + monto;
+    }
+
+    /**
+     * Respaldo cuando el microservicio de ML no está disponible: reglas fijas de afinidad por
+     * palabras clave. No es un modelo entrenado y la respuesta lo indica como "reglas de respaldo".
+     */
+    private Map<String, Object> calcularScoringReglas(Producto p, Promocion promo, String especie, String etapa, String necesidad, String prefQ) {
         String nombre = (p.getNombre() != null ? p.getNombre().toLowerCase(Locale.ROOT) : "");
         String categoria = (p.getCategoria() != null ? p.getCategoria().toLowerCase(Locale.ROOT) : "");
         String desc = (p.getDescripcion() != null ? p.getDescripcion().toLowerCase(Locale.ROOT) : "");
@@ -210,16 +278,86 @@ public class VendedorRecomendacionesController {
         return res;
     }
 
-    private String razonPromo(Promocion promo, int confianza, boolean stockBajo) {
-        String base;
-        if ("2X1".equalsIgnoreCase(promo.getTipo())) {
-            base = "promoción 2x1 activa";
-        } else {
-            BigDecimal d = promo.getDescuento() == null ? BigDecimal.ZERO : promo.getDescuento();
-            base = "descuento activo (" + d.toPlainString() + (promo.getTipo() != null && promo.getTipo().equalsIgnoreCase("PORCENTAJE") ? "%" : " S/") + ")";
+    /** Promoción vigente que aplica a cada producto (la primera que coincida con el tipo pedido). */
+    private Map<Long, Promocion> promocionesPorProducto(List<Producto> catalogo, String prefQ) {
+        Map<Long, Promocion> resultado = new HashMap<>();
+        List<Promocion> activas = promocionService.getPromocionesActivas();
+        for (Promocion promo : (activas != null ? activas : List.<Promocion>of())) {
+            if (promo == null || !coincideTipo(prefQ, promo)) continue;
+            for (Producto p : catalogo) {
+                boolean aplica;
+                if (promo.getProductoId() != null) {
+                    aplica = promo.getProductoId().equals(p.getId());
+                } else if (promo.getCategoriaAplicable() != null && !promo.getCategoriaAplicable().isBlank()) {
+                    aplica = promo.getCategoriaAplicable().equalsIgnoreCase(p.getCategoria());
+                } else {
+                    aplica = true;
+                }
+                if (aplica) resultado.putIfAbsent(p.getId(), promo);
+            }
         }
-        String extra = stockBajo ? " y alta rotación de inventario" : "";
-        return "🧠 Modelo ML · " + confianza + "% de afinidad biológica y comercial (" + base + extra + ").";
+        return resultado;
+    }
+
+    /** Campos del producto que muestra la tarjeta de recomendación. */
+    private Map<String, Object> itemBase(Producto p, Promocion promo) {
+        Map<String, Object> item = new HashMap<>();
+        item.put("id", p.getId());
+        item.put("nombre", p.getNombre());
+        item.put("categoria", p.getCategoria());
+        item.put("foto", p.getFoto());
+        item.put("stock", p.getStock() != null ? p.getStock() : 0);
+        item.put("precioFormateado", p.getPrecio() == null ? "-" : String.format(Locale.US, "%.2f", p.getPrecio()));
+        if (promo != null) {
+            item.put("promo", textoPromo(promo));
+            adjuntarInfoPromo(item, promo);
+        }
+        return item;
+    }
+
+    /** Cuerpo para el recomendador de Python: catálogo candidato + ventas reales con su detalle. */
+    private Map<String, Object> cuerpoRecomendador(List<Producto> candidatos, Map<Long, Promocion> promos,
+                                                   Long clienteId, String especie, String etapa, String necesidad) {
+        List<Map<String, Object>> productos = new ArrayList<>();
+        for (Producto p : candidatos) {
+            Map<String, Object> dto = new HashMap<>();
+            dto.put("id", p.getId());
+            dto.put("nombre", p.getNombre());
+            dto.put("categoria", p.getCategoria());
+            dto.put("descripcion", p.getDescripcion());
+            dto.put("stock", p.getStock() != null ? p.getStock() : 0);
+            dto.put("precio", p.getPrecio());
+            Promocion promo = promos.get(p.getId());
+            if (promo != null) {
+                dto.put("promo", Map.of("tipo", tipoNormalizado(promo), "texto", textoPromo(promo)));
+            }
+            productos.add(dto);
+        }
+
+        List<Map<String, Object>> ventas = new ArrayList<>();
+        for (Venta v : ventaRepository.findConDetallesDesde(LocalDateTime.now().minusMonths(MESES_HISTORIAL))) {
+            List<Long> ids = v.getDetalles().stream()
+                .map(DetalleVenta::getProducto)
+                .filter(Objects::nonNull)
+                .map(Producto::getId)
+                .distinct()
+                .collect(Collectors.toList());
+            if (ids.isEmpty()) continue;
+            Map<String, Object> venta = new HashMap<>();
+            venta.put("cliente_id", v.getCliente() != null ? v.getCliente().getId() : null);
+            venta.put("productos", ids);
+            ventas.add(venta);
+        }
+
+        Map<String, Object> cuerpo = new HashMap<>();
+        cuerpo.put("productos", productos);
+        cuerpo.put("ventas", ventas);
+        cuerpo.put("cliente_id", clienteId);
+        cuerpo.put("especie", especie);
+        cuerpo.put("etapa", etapa);
+        cuerpo.put("necesidad", necesidad);
+        cuerpo.put("top_n", MAX_RESULTADOS);
+        return cuerpo;
     }
 
     @GetMapping(value = "/recomendaciones/api", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -229,7 +367,8 @@ public class VendedorRecomendacionesController {
             @RequestParam(value = "pref", required = false) String pref,
             @RequestParam(value = "especie", required = false) String especie,
             @RequestParam(value = "etapa", required = false) String etapa,
-            @RequestParam(value = "necesidad", required = false) String necesidad) {
+            @RequestParam(value = "necesidad", required = false) String necesidad,
+            @RequestParam(value = "clienteId", required = false) Long clienteId) {
 
         String petQ = pet == null ? "" : pet.trim().toLowerCase(Locale.ROOT);
         String prefQ = pref == null ? "" : pref.trim().toUpperCase(Locale.ROOT);
@@ -237,123 +376,71 @@ public class VendedorRecomendacionesController {
         String etapaQ = etapa == null ? "" : etapa.trim();
         String necesidadQ = necesidad == null ? "" : necesidad.trim();
 
-        List<Promocion> activas = promocionService.getPromocionesActivas();
+        List<Producto> catalogo = productoService.listarTodos().stream()
+            .filter(p -> p != null && p.getId() != null && !Boolean.FALSE.equals(p.getActivo()))
+            .filter(p -> petQ.isBlank()
+                || (p.getNombre() != null && p.getNombre().toLowerCase(Locale.ROOT).contains(petQ))
+                || (p.getCategoria() != null && p.getCategoria().toLowerCase(Locale.ROOT).contains(petQ)))
+            .collect(Collectors.toList());
+        Map<Long, Promocion> promos = promocionesPorProducto(catalogo, prefQ);
 
-        List<Map<String, Object>> items = new ArrayList<>();
-        java.util.Set<Long> idsAgregados = new java.util.HashSet<>();
-
-        for (Promocion promo : (activas != null ? activas : new ArrayList<Promocion>())) {
-            if (promo == null) continue;
-            if (!coincideTipo(prefQ, promo)) continue;
-
-            List<Producto> productosPromo = new ArrayList<>();
-
-            if (promo.getProductoId() != null) {
-                try {
-                    Producto p = productoService.buscarPorId(promo.getProductoId());
-                    if (p != null) productosPromo.add(p);
-                } catch (Exception ex) {
-                    continue;
-                }
-            } else if (promo.getCategoriaAplicable() != null && !promo.getCategoriaAplicable().isBlank()) {
-                for (Producto p : productoService.listarTodos()) {
-                    if (p != null && promo.getCategoriaAplicable().equalsIgnoreCase(p.getCategoria())) {
-                        productosPromo.add(p);
-                    }
-                }
-            } else {
-                productosPromo.addAll(productoService.listarTodos());
-            }
-
-            for (Producto p : productosPromo) {
-                if (p == null || p.getId() == null || idsAgregados.contains(p.getId())) continue;
-
-                String nombre = p.getNombre() == null ? "" : p.getNombre().toLowerCase(Locale.ROOT);
-                String categoria = p.getCategoria() == null ? "" : p.getCategoria().toLowerCase(Locale.ROOT);
-
-                if (!petQ.isBlank() && !(nombre.contains(petQ) || categoria.contains(petQ))) continue;
-
-                idsAgregados.add(p.getId());
-
-                BigDecimal precio = p.getPrecio();
-                String precioFormateado = precio == null ? "-" : String.format(Locale.US, "%.2f", precio);
-                boolean stockBajo = p.getStock() != null && p.getStock() <= 5;
-
-                Map<String, Object> mlResult = calcularScoringML(p, promo, especieQ, etapaQ, necesidadQ, prefQ);
-                int confianza = (int) mlResult.get("confianza");
-                @SuppressWarnings("unchecked")
-                List<String> factores = (List<String>) mlResult.get("factores");
-
-                Map<String, Object> item = new HashMap<>();
-                item.put("id", p.getId());
-                item.put("nombre", p.getNombre());
-                item.put("categoria", p.getCategoria());
-                item.put("foto", p.getFoto());
-                item.put("stock", p.getStock() != null ? p.getStock() : 0);
-                item.put("precioFormateado", precioFormateado);
-                item.put("confianza", confianza);
-                item.put("factores", factores);
-                item.put("razon", razonPromo(promo, confianza, stockBajo));
-                adjuntarInfoPromo(item, promo);
-                items.add(item);
-            }
-        }
-
-        // Catálogo general evaluado con Modelo ML si no hay promos obligatorias
-        boolean sePidioTipoEspecifico = !prefQ.isBlank();
-        if ((items.size() < 6) && !sePidioTipoEspecifico) {
-            List<Producto> catalogo = productoService.listarTodos();
-            if (catalogo != null) {
-                for (Producto p : catalogo) {
-                    if (p == null || p.getId() == null || idsAgregados.contains(p.getId())) continue;
-
-                    String nombre = p.getNombre() == null ? "" : p.getNombre().toLowerCase(Locale.ROOT);
-                    String categoria = p.getCategoria() == null ? "" : p.getCategoria().toLowerCase(Locale.ROOT);
-
-                    if (!petQ.isBlank() && !(nombre.contains(petQ) || categoria.contains(petQ))) continue;
-
-                    idsAgregados.add(p.getId());
-                    BigDecimal precio = p.getPrecio();
-                    String precioFormateado = precio == null ? "-" : String.format(Locale.US, "%.2f", precio);
-
-                    int stock = p.getStock() != null ? p.getStock() : 0;
-                    Map<String, Object> mlResult = calcularScoringML(p, null, especieQ, etapaQ, necesidadQ, prefQ);
-                    int confianza = (int) mlResult.get("confianza");
-                    @SuppressWarnings("unchecked")
-                    List<String> factores = (List<String>) mlResult.get("factores");
-
-                    String razon = stock <= 5
-                            ? "🧠 Modelo ML · " + confianza + "% de afinidad biológica (Bajo stock: " + stock + " unid. — Alta rotación recomendada)."
-                            : "🧠 Modelo ML · " + confianza + "% de afinidad biológica según perfil del paciente y catálogo.";
-
-                    Map<String, Object> item = new HashMap<>();
-                    item.put("id", p.getId());
-                    item.put("nombre", p.getNombre());
-                    item.put("categoria", p.getCategoria());
-                    item.put("foto", p.getFoto());
-                    item.put("stock", stock);
-                    item.put("precioFormateado", precioFormateado);
-                    item.put("confianza", confianza);
-                    item.put("factores", factores);
-                    item.put("razon", razon);
-                    items.add(item);
-
-                    if (items.size() >= 12) break;
-                }
-            }
-        }
-
-        // Ordenar recomendaciones por afinidad ML (mayor a menor)
-        items.sort((a, b) -> Integer.compare((int) b.get("confianza"), (int) a.get("confianza")));
-
-        String aiMessage = "¡Modelo predictivo activado! Se analizaron " + (items.size()) + " productos coincidentes mediante Filtrado Basado en Contenido y Reglas de Afinidad de la Clínica.";
+        // Si el vendedor pidió un tipo de promoción, solo compiten los productos con esa promoción
+        List<Producto> candidatos = prefQ.isBlank()
+            ? catalogo
+            : catalogo.stream().filter(p -> promos.containsKey(p.getId())).collect(Collectors.toList());
+        Map<Long, Producto> porId = candidatos.stream().collect(Collectors.toMap(Producto::getId, p -> p, (a, b) -> a));
 
         Map<String, Object> response = new HashMap<>();
-        response.put("items", items);
-        response.put("message", aiMessage);
-        response.put("totalCoincidentes", items.size());
-        response.put("precisionModelo", "94.8%");
+        List<Map<String, Object>> items = new ArrayList<>();
 
+        try {
+            Map<String, Object> ml = mlService.recomendar(
+                cuerpoRecomendador(candidatos, promos, clienteId, especieQ, etapaQ, necesidadQ));
+
+            Object listaMl = ml != null ? ml.get("items") : null;
+            if (listaMl instanceof List<?> lista) {
+                for (Object o : lista) {
+                    if (!(o instanceof Map<?, ?> r) || !(r.get("id") instanceof Number num)) continue;
+                    Producto p = porId.get(num.longValue());
+                    if (p == null) continue;
+                    int afinidad = r.get("afinidad") instanceof Number a ? a.intValue() : 0;
+                    Map<String, Object> item = itemBase(p, promos.get(p.getId()));
+                    item.put("confianza", afinidad);
+                    item.put("factores", r.get("factores"));
+                    item.put("componentes", r.get("componentes"));
+                    item.put("razon", "🧠 Modelo ML · " + afinidad + "% de afinidad (contenido"
+                        + (clienteId != null ? ", historial del cliente" : "") + " y ventas registradas).");
+                    items.add(item);
+                }
+            }
+            response.put("fuente", "ml");
+            response.put("message", ml != null && ml.get("mensaje") != null
+                ? String.valueOf(ml.get("mensaje"))
+                : "Ranking calculado por el modelo de recomendación.");
+            response.put("modelo", ml != null ? ml.get("modelo") : null);
+            response.put("metricas", ml != null ? ml.get("metricas") : null);
+        } catch (MlTriajeService.MlNoDisponibleException e) {
+            log.warn("Recomendador ML no disponible; se usan reglas de respaldo");
+            for (Producto p : candidatos) {
+                Promocion promo = promos.get(p.getId());
+                Map<String, Object> reglas = calcularScoringReglas(p, promo, especieQ, etapaQ, necesidadQ, prefQ);
+                int confianza = (int) reglas.get("confianza");
+                Map<String, Object> item = itemBase(p, promo);
+                item.put("confianza", confianza);
+                item.put("factores", reglas.get("factores"));
+                item.put("razon", "Reglas de respaldo · " + confianza + "% de coincidencia por palabras clave"
+                    + (promo != null ? " (" + textoPromo(promo) + ")" : "") + ".");
+                items.add(item);
+            }
+            items.sort((a, b) -> Integer.compare((int) b.get("confianza"), (int) a.get("confianza")));
+            if (items.size() > MAX_RESULTADOS) items = new ArrayList<>(items.subList(0, MAX_RESULTADOS));
+            response.put("fuente", "reglas");
+            response.put("message", "El servicio de Machine Learning no está disponible (chatbot_service). "
+                + "Se muestran reglas de respaldo por palabras clave, sin historial de compras.");
+        }
+
+        response.put("items", items);
+        response.put("totalCoincidentes", items.size());
         return response;
     }
 

@@ -8,6 +8,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/x-icon" th:href="@{/Imagen/Iconos/logo.png}" />
+    <!-- Decoración navideña: solo se activa del 1 de diciembre al 6 de enero -->
+    <link rel="stylesheet" th:href="@{/Css/navidad.css}">
 </head>
 <body>
  
@@ -41,7 +43,7 @@
         </ul>
  
         <div class="left-footer">
-            <span>© 2026 Veterinaria Pet Clinic</span>
+            <span th:text="${'© ' + #dates.year(#dates.createNow()) + ' Veterinaria Pet Clinic'}">© 2026 Veterinaria Pet Clinic</span>
         </div>
     </div>
  
@@ -53,6 +55,7 @@
                 <div class="paw-badge">
                     <i class="fa-solid fa-paw"></i>
                 </div>
+                <span class="card-greeting" id="saludoHora">Hola</span>
                 <h2>Bienvenido de vuelta</h2>
                 <p>Ingresa tus credenciales para continuar</p>
             </div>
@@ -106,6 +109,9 @@
                             <i class="fa-regular fa-eye"></i>
                         </button>
                     </div>
+                    <span class="caps-warning" id="capsWarning" hidden>
+                        <i class="fa-solid fa-triangle-exclamation"></i> Bloq Mayús está activado
+                    </span>
                     <span class="field-error" id="passwordError"></span>
                 </div>
  
@@ -121,8 +127,13 @@
                     <span class="btn-text">Ingresar</span>
                     <i class="fa-solid fa-arrow-right btn-arrow"></i>
                 </button>
- 
+
             </form>
+
+            <div class="card-secure">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>Acceso exclusivo para el personal de la clínica</span>
+            </div>
  
         </div>
     </div>
@@ -130,5 +141,6 @@
 </div>
  
 <script th:src="@{/Js/login.js}"></script>
+<script th:src="@{/Js/navidad.js}" data-guirnalda data-nieve=".login-left"></script>
 </body>
 </html>

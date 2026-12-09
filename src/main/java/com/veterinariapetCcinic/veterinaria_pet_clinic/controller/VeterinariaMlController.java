@@ -33,8 +33,7 @@ public class VeterinariaMlController {
             return ResponseEntity.badRequest().body(Map.of("error", "Los síntomas son obligatorios."));
         }
         try {
-            return ResponseEntity.ok(mlTriajeService.diagnosticar(texto(body.get("especie")), body.get("edad"),
-                    body.get("temperatura"), sintomas));
+            return ResponseEntity.ok(mlTriajeService.diagnosticar(body));
         } catch (MlTriajeService.MlNoDisponibleException e) {
             return noDisponible();
         }
@@ -47,8 +46,7 @@ public class VeterinariaMlController {
             return ResponseEntity.badRequest().body(Map.of("error", "Describe el motivo o los síntomas para la sugerencia."));
         }
         try {
-            return ResponseEntity.ok(mlTriajeService.predecirTriaje(texto(body.get("especie")), body.get("edad"),
-                    body.get("temperatura"), sintomas));
+            return ResponseEntity.ok(mlTriajeService.predecirTriaje(body));
         } catch (MlTriajeService.MlNoDisponibleException e) {
             return noDisponible();
         }
