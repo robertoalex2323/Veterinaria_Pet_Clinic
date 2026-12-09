@@ -31,6 +31,7 @@ services:
       SERVER_PORT: 8080
       MAIL_USERNAME: betodokij15@gmail.com
       MAIL_PASSWORD: "cmrb vmlh wcqk lkkq"
+      ML_SERVICE_URL: http://host.docker.internal:5000
     ports:
       - "8080:8080"
 
