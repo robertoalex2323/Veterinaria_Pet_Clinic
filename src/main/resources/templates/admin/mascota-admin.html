@@ -6,49 +6,110 @@
 </head>
 <body>
 <div th:fragment="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="mb-0"><i class="fas fa-paw text-primary"></i> Mascotas</h2>
-            <p class="text-muted mb-0">Listado de mascotas registradas</p>
+    <div class="admin-page-header">
+        <div class="admin-page-title">
+            <span class="admin-page-icon icon-purple"><i class="fas fa-paw"></i></span>
+            <div>
+                <h2>Mascotas</h2>
+                <p>Listado de mascotas registradas</p>
+            </div>
+        </div>
+        <span class="admin-count-chip"><i class="fas fa-paw"></i> <strong th:text="${#lists.size(mascotas)}">0</strong> mascotas</span>
+    </div>
+
+    <div class="admin-summary">
+        <div class="admin-summary-item">
+            <span class="admin-pill no-dot pill-info"><i class="fas fa-dog"></i> Perros</span>
+            <strong th:text="${#lists.size(mascotas.?[especie != null and (especie.toLowerCase().contains('perro') or especie.toLowerCase().contains('canino'))])}">0</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill no-dot estado-en_consulta"><i class="fas fa-cat"></i> Gatos</span>
+            <strong th:text="${#lists.size(mascotas.?[especie != null and (especie.toLowerCase().contains('gato') or especie.toLowerCase().contains('felino'))])}">0</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill no-dot pill-success"><i class="fas fa-camera"></i> Con foto</span>
+            <strong th:text="${#lists.size(mascotas.?[fotoUrl != null and !fotoUrl.isEmpty()])}">0</strong>
         </div>
     </div>
 
-    <div class="card mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Lista de Mascotas</h6>
+    <div class="admin-table-card">
+        <div class="admin-table-toolbar">
+            <h3><i class="fas fa-list text-primary"></i> Lista de mascotas</h3>
+            <label class="admin-search">
+                <i class="fas fa-search"></i>
+                <input type="search" data-admin-search="tablaMascotas" placeholder="Buscar nombre, especie, dueño...">
+            </label>
         </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>ID</th>
-                            <th>Nombre</th>
-                            <th>Especie</th>
-                            <th>Raza</th>
-                            <th>Edad</th>
-                            <th>Peso</th>
-                            <th>Cliente</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="mascota : ${mascotas}">
-                            <td th:text="${mascota.id}">1</td>
-                            <td class="fw-bold" th:text="${mascota.nombre}">Mascota</td>
-                            <td th:text="${mascota.especie}">Canino</td>
-                            <td th:text="${mascota.raza != null ? mascota.raza : '-'}">-</td>
-                            <td th:text="${mascota.edad != null ? mascota.edad : '-'}">-</td>
-                            <td th:text="${mascota.peso != null ? mascota.peso + ' kg' : '-'}">-</td>
-                            <td th:text="${mascota.cliente != null ? mascota.cliente.nombre : '-'}">-</td>
-                        </tr>
-                        <tr th:if="${#lists.isEmpty(mascotas)}">
-                            <td colspan="7" class="text-center text-muted py-4">No hay mascotas registradas.</td>
-                        </tr>
-                    </tbody>
-                </table>
+        <div class="table-responsive">
+            <table class="table admin-table" id="tablaMascotas">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Mascota</th>
+                        <th>Especie</th>
+                        <th>Raza</th>
+                        <th>Edad</th>
+                        <th>Peso</th>
+                        <th>Dueño</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="mascota : ${mascotas}">
+                        <td class="cell-id" th:text="${'#' + mascota.id}">#1</td>
+                        <td th:with="esp=${mascota.especie != null ? #strings.toLowerCase(mascota.especie) : ''}">
+                            <div class="admin-person">
+                                <span class="admin-pet-photo">
+                                    <i th:class="${#strings.contains(esp, 'gato') or #strings.contains(esp, 'felino') ? 'fas fa-cat' : (#strings.contains(esp, 'perro') or #strings.contains(esp, 'canino') ? 'fas fa-dog' : 'fas fa-paw')}"></i>
+                                    <img th:if="${mascota.fotoUrl != null and !#strings.isEmpty(mascota.fotoUrl)}"
+                                         th:src="${mascota.fotoUrl}" th:alt="${'Foto de ' + mascota.nombre}"
+                                         data-pet-photo onerror="this.remove()">
+                                </span>
+                                <div>
+                                    <strong th:text="${mascota.nombre}">Mascota</strong>
+                                    <small th:text="${(mascota.sexo != null ? mascota.sexo : '') + (mascota.color != null ? ' · ' + mascota.color : '')}">Macho · Dorado</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="admin-pill no-dot pill-info" th:text="${mascota.especie != null ? mascota.especie : '-'}">Canino</span></td>
+                        <td th:text="${mascota.raza != null ? mascota.raza : '-'}">-</td>
+                        <td th:text="${mascota.edad != null ? mascota.edad + (mascota.edad == 1 ? ' año' : ' años') : '-'}">-</td>
+                        <td th:text="${mascota.peso != null ? mascota.peso + ' kg' : '-'}">-</td>
+                        <td>
+                            <span class="cell-main" th:text="${mascota.cliente != null ? mascota.cliente.nombre : '-'}">-</span>
+                            <span class="cell-sub" th:if="${mascota.cliente != null and mascota.cliente.telefono != null}" th:text="${mascota.cliente.telefono}">999</span>
+                        </td>
+                    </tr>
+                    <tr class="cell-empty" th:if="${#lists.isEmpty(mascotas)}">
+                        <td colspan="7"><i class="fas fa-paw"></i> No hay mascotas registradas.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="admin-no-results"><i class="fas fa-search"></i> Ninguna mascota coincide con la búsqueda.</div>
+    </div>
+
+    <!-- Vista ampliada de la foto -->
+    <div class="modal fade admin-modal" id="modalFotoMascota" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content overflow-hidden">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-paw text-primary"></i> <span id="fotoMascotaTitulo">Mascota</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <img id="fotoMascotaGrande" src="" alt="" style="width:100%;max-height:70vh;object-fit:contain;background:#0F172A">
             </div>
         </div>
     </div>
+    <script>
+        document.querySelectorAll('[data-pet-photo]').forEach(function (img) {
+            img.addEventListener('click', function () {
+                document.getElementById('fotoMascotaGrande').src = img.src;
+                document.getElementById('fotoMascotaGrande').alt = img.alt;
+                document.getElementById('fotoMascotaTitulo').textContent = img.alt;
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalFotoMascota')).show();
+            });
+        });
+    </script>
 </div>
 </body>
 </html>

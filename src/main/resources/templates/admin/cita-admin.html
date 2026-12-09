@@ -6,48 +6,92 @@
 </head>
 <body>
 <div th:fragment="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="mb-0"><i class="fas fa-calendar-check text-primary"></i> Citas</h2>
-            <p class="text-muted mb-0">Listado de citas del sistema</p>
+    <div class="admin-page-header">
+        <div class="admin-page-title">
+            <span class="admin-page-icon icon-amber"><i class="fas fa-calendar-check"></i></span>
+            <div>
+                <h2>Citas</h2>
+                <p>Listado de citas del sistema</p>
+            </div>
+        </div>
+        <span class="admin-count-chip"><i class="fas fa-calendar"></i> <strong th:text="${#lists.size(citas)}">0</strong> citas</span>
+    </div>
+
+    <div class="admin-summary">
+        <div class="admin-summary-item">
+            <span class="admin-pill estado-agendada">AGENDADA</span>
+            <strong th:text="${#lists.size(citas.?[estado == 'AGENDADA'])}">0</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill estado-confirmada">CONFIRMADA</span>
+            <strong th:text="${#lists.size(citas.?[estado == 'CONFIRMADA'])}">0</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill estado-en_espera">EN ESPERA</span>
+            <strong th:text="${#lists.size(citas.?[estado == 'EN_ESPERA'])}">0</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill estado-en_consulta">EN CONSULTA</span>
+            <strong th:text="${#lists.size(citas.?[estado == 'EN_CONSULTA'])}">0</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill estado-atendida">ATENDIDA</span>
+            <strong th:text="${#lists.size(citas.?[estado == 'ATENDIDA'])}">0</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill estado-cancelada">CANCELADA</span>
+            <strong th:text="${#lists.size(citas.?[estado == 'CANCELADA'])}">0</strong>
         </div>
     </div>
 
-    <div class="card mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Lista de Citas</h6>
+    <div class="admin-table-card">
+        <div class="admin-table-toolbar">
+            <h3><i class="fas fa-list text-primary"></i> Lista de citas</h3>
+            <label class="admin-search">
+                <i class="fas fa-search"></i>
+                <input type="search" data-admin-search="tablaCitas" placeholder="Buscar mascota, cliente, estado...">
+            </label>
         </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>ID</th>
-                            <th>Fecha y Hora</th>
-                            <th>Mascota</th>
-                            <th>Cliente</th>
-                            <th>Veterinario</th>
-                            <th>Motivo</th>
-                            <th>Estado</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="cita : ${citas}">
-                            <td th:text="${cita.id}">1</td>
-                            <td th:text="${cita.fechaHora != null ? #temporals.format(cita.fechaHora, 'dd/MM/yyyy HH:mm') : '-'}">-</td>
-                            <td class="fw-bold" th:text="${cita.mascota != null ? cita.mascota.nombre : '-'}">-</td>
-                            <td th:text="${cita.mascota != null && cita.mascota.cliente != null ? cita.mascota.cliente.nombre : '-'}">-</td>
-                            <td th:text="${cita.veterinario != null ? cita.veterinario.nombre : '-'}">-</td>
-                            <td th:text="${cita.motivo != null ? cita.motivo : '-'}">-</td>
-                            <td><span class="badge bg-info" th:text="${cita.estado}">AGENDADA</span></td>
-                        </tr>
-                        <tr th:if="${#lists.isEmpty(citas)}">
-                            <td colspan="7" class="text-center text-muted py-4">No hay citas registradas.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+        <div class="table-responsive">
+            <table class="table admin-table" id="tablaCitas">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Fecha y hora</th>
+                        <th>Mascota</th>
+                        <th>Cliente</th>
+                        <th>Veterinario</th>
+                        <th>Motivo</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="cita : ${citas}">
+                        <td class="cell-id" th:text="${'#' + cita.id}">#1</td>
+                        <td>
+                            <span class="cell-main" th:text="${cita.fechaHora != null ? #temporals.format(cita.fechaHora, 'dd/MM/yyyy') : '-'}">-</span>
+                            <span class="cell-sub" th:if="${cita.fechaHora != null}" th:text="${#temporals.format(cita.fechaHora, 'HH:mm')}">00:00</span>
+                        </td>
+                        <td class="cell-main">
+                            <i class="fas fa-paw text-secondary me-1"></i>
+                            <span th:text="${cita.mascota != null ? cita.mascota.nombre : '-'}">-</span>
+                        </td>
+                        <td th:text="${cita.mascota != null && cita.mascota.cliente != null ? cita.mascota.cliente.nombre : '-'}">-</td>
+                        <td th:text="${cita.veterinario != null ? cita.veterinario.nombre : 'Sin asignar'}">-</td>
+                        <td th:text="${cita.motivo != null ? cita.motivo : '-'}">-</td>
+                        <td>
+                            <span class="admin-pill"
+                                  th:classappend="${cita.estado != null ? 'estado-' + #strings.toLowerCase(cita.estado) : ''}"
+                                  th:text="${cita.estado != null ? #strings.replace(cita.estado, '_', ' ') : '-'}">AGENDADA</span>
+                        </td>
+                    </tr>
+                    <tr class="cell-empty" th:if="${#lists.isEmpty(citas)}">
+                        <td colspan="7"><i class="fas fa-calendar-xmark"></i> No hay citas registradas.</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
+        <div class="admin-no-results"><i class="fas fa-search"></i> Ninguna cita coincide con la búsqueda.</div>
     </div>
 </div>
 </body>

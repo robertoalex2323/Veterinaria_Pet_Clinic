@@ -5,111 +5,238 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/x-icon" th:href="@{/Imagen/Iconos/logo.png}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" th:href="@{/Css/global.css}">
     <link rel="stylesheet" th:href="@{/Css/sidebar.css}">
+    <link rel="stylesheet" th:if="${currentPage == 'perfil'}" th:href="@{/Css/perfil.css}">
     <link rel="stylesheet" th:href="@{/Css/admin.css}">
 </head>
 
-<body>
+<body class="admin-body"
+      th:with="nombreVisible=${nombreUsuarioCompleto != null and !#strings.isEmpty(nombreUsuarioCompleto) ? nombreUsuarioCompleto : (nombreUsuario != null ? nombreUsuario : 'Administrador')},
+               inicial=${#strings.toUpperCase(#strings.substring(nombreVisible, 0, 1))}">
     <div class="container-fluid p-0">
-        <div class="sidebar admin-sidebar">
+        <aside class="sidebar admin-sidebar">
             <div class="sidebar-logo">
                 <img th:src="@{/Imagen/Iconos/logo.png}" alt="Logo Pet Clinic">
                 <h3>Pet Clinic</h3>
-                <p>Administrador</p>
+                <p>Panel de administración</p>
             </div>
 
             <ul class="sidebar-nav">
+                <li class="nav-section">Principal</li>
                 <li class="nav-item">
-                    <a th:classappend="${currentPage == 'dashboard'} ? 'active' : ''" class="nav-link" href="/admin/dashboard">
-                        <i class="fas fa-tachometer-alt"></i>
-                        <span>Dashboard</span>
+                    <a th:classappend="${currentPage == 'dashboard'} ? 'active' : ''" class="nav-link" href="/admin/dashboard" title="Dashboard">
+                        <i class="fas fa-chart-line"></i><span>Dashboard</span>
+                    </a>
+                </li>
+
+                <li class="nav-section">Seguridad</li>
+                <li class="nav-item">
+                    <a th:classappend="${currentPage == 'usuarios'} ? 'active' : ''" class="nav-link" href="/admin/usuarios" title="Usuarios">
+                        <i class="fas fa-user-shield"></i><span>Usuarios</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a th:classappend="${currentPage == 'usuarios'} ? 'active' : ''" class="nav-link" href="/admin/usuarios">
-                        <i class="fas fa-user-shield"></i>
-                        <span>Usuarios</span>
+                    <a th:classappend="${currentPage == 'roles'} ? 'active' : ''" class="nav-link" href="/admin/roles" title="Roles">
+                        <i class="fas fa-user-lock"></i><span>Roles</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a th:classappend="${currentPage == 'roles'} ? 'active' : ''" class="nav-link" href="/admin/roles">
-                        <i class="fas fa-user-lock"></i>
-                        <span>Roles</span>
+                    <a th:classappend="${currentPage == 'auditoria'} ? 'active' : ''" class="nav-link" href="/admin/auditoria" title="Auditoría">
+                        <i class="fas fa-clipboard-list"></i><span>Auditoría</span>
+                    </a>
+                </li>
+
+                <li class="nav-section">Operación</li>
+                <li class="nav-item">
+                    <a th:classappend="${currentPage == 'clientes'} ? 'active' : ''" class="nav-link" href="/admin/clientes" title="Clientes">
+                        <i class="fas fa-users"></i><span>Clientes</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a th:classappend="${currentPage == 'auditoria'} ? 'active' : ''" class="nav-link" href="/admin/auditoria">
-                        <i class="fas fa-clipboard-list"></i>
-                        <span>Auditoria</span>
+                    <a th:classappend="${currentPage == 'mascotas'} ? 'active' : ''" class="nav-link" href="/admin/mascotas" title="Mascotas">
+                        <i class="fas fa-paw"></i><span>Mascotas</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a th:classappend="${currentPage == 'clientes'} ? 'active' : ''" class="nav-link" href="/admin/clientes">
-                        <i class="fas fa-users"></i>
-                        <span>Clientes</span>
+                    <a th:classappend="${currentPage == 'citas'} ? 'active' : ''" class="nav-link" href="/admin/citas" title="Citas">
+                        <i class="fas fa-calendar-check"></i><span>Citas</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a th:classappend="${currentPage == 'mascotas'} ? 'active' : ''" class="nav-link" href="/admin/mascotas">
-                        <i class="fas fa-paw"></i>
-                        <span>Mascotas</span>
+                    <a th:classappend="${currentPage == 'agenda'} ? 'active' : ''" class="nav-link" href="/admin/agenda" title="Agenda">
+                        <i class="fas fa-calendar-day"></i><span>Agenda</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a th:classappend="${currentPage == 'citas'} ? 'active' : ''" class="nav-link" href="/admin/citas">
-                        <i class="fas fa-calendar-check"></i>
-                        <span>Citas</span>
+                    <a th:classappend="${currentPage == 'pagos'} ? 'active' : ''" class="nav-link" href="/admin/pagos" title="Pagos">
+                        <i class="fas fa-money-bill-wave"></i><span>Pagos</span>
                     </a>
                 </li>
+
+                <li class="nav-section">Cuenta</li>
                 <li class="nav-item">
-                    <a th:classappend="${currentPage == 'agenda'} ? 'active' : ''" class="nav-link" href="/admin/agenda">
-                        <i class="fas fa-calendar-day"></i>
-                        <span>Agenda</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a th:classappend="${currentPage == 'pagos'} ? 'active' : ''" class="nav-link" href="/admin/pagos">
-                        <i class="fas fa-money-bill-wave"></i>
-                        <span>Pagos</span>
+                    <a th:classappend="${currentPage == 'perfil'} ? 'active' : ''" class="nav-link" href="/admin/perfil" title="Mi perfil">
+                        <i class="fas fa-id-badge"></i><span>Mi perfil</span>
                     </a>
                 </li>
             </ul>
 
-            <div class="sidebar-user">
-                <div class="user-name">
-                    <i class="fas fa-user-circle"></i>
-                    <span th:text="${nombreUsuario != null ? nombreUsuario : 'Administrador'}">Administrador</span>
-                </div>
-                <div class="user-role text-muted">Administrador</div>
-                <a href="/logout" class="logout-link mt-2">
-                    <i class="fas fa-sign-out-alt"></i> <span>Cerrar Sesion</span>
+            <div class="sidebar-user admin-sidebar-user">
+                <a href="/admin/perfil" class="admin-user-card" title="Mi perfil">
+                    <span class="admin-avatar lg">
+                        <img th:if="${fotoUsuario != null}" th:src="@{${fotoUsuario}}" alt="Foto de perfil"
+                             onerror="this.remove()">
+                        <span th:text="${inicial}">A</span>
+                    </span>
+                    <span class="user-name">
+                        <span th:text="${nombreVisible}">Administrador</span>
+                        <small class="user-role">Administrador</small>
+                    </span>
+                </a>
+                <a href="/logout" class="logout-link">
+                    <i class="fas fa-arrow-right-from-bracket"></i> <span>Cerrar sesión</span>
                 </a>
             </div>
-        </div>
+        </aside>
 
         <div class="main-content">
-            <div class="navbar-custom">
+            <header class="navbar-custom admin-topbar">
                 <div class="d-flex justify-content-between align-items-center">
                     <h4 class="mb-0">
-                        <i class="fas fa-clinic-medical"></i> Veterinaria Pet Clinic
+                        <i class="fas fa-clinic-medical"></i> <span class="brand-text">Veterinaria Pet Clinic</span>
                     </h4>
-                    <a href="/logout" class="btn btn-outline-danger btn-sm">
-                        <i class="fas fa-sign-out-alt"></i> Salir
-                    </a>
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="admin-topbar-date d-none d-lg-inline-flex">
+                            <i class="far fa-calendar"></i>
+                            <span th:text="${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy')}">01/01/2026</span>
+                        </span>
+                        <div class="dropdown">
+                            <button class="admin-user-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <span class="admin-avatar">
+                                    <img th:if="${fotoUsuario != null}" th:src="@{${fotoUsuario}}" alt="Foto de perfil"
+                                         onerror="this.remove()">
+                                    <span th:text="${inicial}">A</span>
+                                </span>
+                                <span class="admin-user-toggle-text d-none d-md-flex">
+                                    <strong th:text="${nombreVisible}">Administrador</strong>
+                                    <small>Administrador</small>
+                                </span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end admin-user-menu">
+                                <li class="admin-user-menu-head">
+                                    <strong th:text="${nombreVisible}">Administrador</strong>
+                                    <small th:text="${'@' + nombreUsuario}">@admin</small>
+                                </li>
+                                <li><a class="dropdown-item" href="/admin/perfil"><i class="fas fa-id-badge"></i> Mi perfil</a></li>
+                                <li><a class="dropdown-item" href="/admin/auditoria"><i class="fas fa-clipboard-list"></i> Auditoría</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item text-danger" href="/logout"><i class="fas fa-arrow-right-from-bracket"></i> Cerrar sesión</a></li>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
-            </div>
+            </header>
 
-            <div class="content-wrapper">
+            <main class="content-wrapper">
+                <div th:if="${success}" class="alert alert-success alert-dismissible fade show admin-alert" role="alert">
+                    <i class="fas fa-circle-check"></i> <span th:text="${success}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+                <div th:if="${error}" class="alert alert-danger alert-dismissible fade show admin-alert" role="alert">
+                    <i class="fas fa-circle-exclamation"></i> <span th:text="${error}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+                <div th:if="${info}" class="alert alert-info alert-dismissible fade show admin-alert" role="alert">
+                    <i class="fas fa-circle-info"></i> <span th:text="${info}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+
                 <div th:replace="${content}"></div>
-            </div>
+            </main>
         </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script th:src="@{/Js/global.js}"></script>
     <script th:src="@{/Js/sidebar-responsive.js}"></script>
+    <script>
+        // Buscador de tablas: <input data-admin-search="idTabla"> filtra las filas en vivo
+        document.querySelectorAll('[data-admin-search]').forEach(function (input) {
+            var table = document.getElementById(input.getAttribute('data-admin-search'));
+            if (!table) return;
+            var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr:not(.cell-empty)'));
+            var card = table.closest('.admin-table-card');
+            var noResults = card ? card.querySelector('.admin-no-results') : null;
+            // Texto buscable de cada fila: sin las opciones de los <select>, pero con el valor de los inputs
+            function textoFila(row) {
+                var copia = row.cloneNode(true);
+                copia.querySelectorAll('select, button, .dropdown-menu').forEach(function (el) { el.remove(); });
+                var valores = Array.prototype.map.call(row.querySelectorAll('input:not([type=password]):not([type=hidden])'),
+                    function (el) { return el.value; }).join(' ');
+                return (copia.textContent + ' ' + valores).toLowerCase();
+            }
+            function filtrar() {
+                var q = input.value.trim().toLowerCase();
+                var filtro = input.dataset.filtro || '';
+                var visibles = 0;
+                rows.forEach(function (row) {
+                    var okTexto = textoFila(row).indexOf(q) !== -1;
+                    var okFiltro = !filtro || (row.dataset.filtro || '').split(' ').indexOf(filtro) !== -1;
+                    var match = okTexto && okFiltro;
+                    row.style.display = match ? '' : 'none';
+                    if (match) visibles++;
+                });
+                if (noResults) noResults.style.display = (rows.length > 0 && visibles === 0) ? 'block' : 'none';
+            }
+            input.addEventListener('input', filtrar);
+            input.addEventListener('admin:filtrar', filtrar);
+        });
+
+        // Chips de filtro: <button data-admin-filter="valor" data-target="idInputBusqueda">
+        document.querySelectorAll('[data-admin-filter]').forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                var input = document.getElementById(chip.dataset.target);
+                if (!input) return;
+                document.querySelectorAll('[data-target="' + chip.dataset.target + '"]').forEach(function (c) {
+                    c.classList.toggle('active', c === chip);
+                });
+                input.dataset.filtro = chip.dataset.adminFilter;
+                input.dispatchEvent(new Event('admin:filtrar'));
+            });
+        });
+
+        // Confirmación elegante para formularios con data-confirm
+        document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                if (form.dataset.confirmado === '1') return;
+                e.preventDefault();
+                var texto = form.dataset.confirm;
+                if (!window.Swal) {
+                    if (confirm(texto)) { form.dataset.confirmado = '1'; form.submit(); }
+                    return;
+                }
+                Swal.fire({
+                    title: form.dataset.confirmTitle || '¿Estás seguro?',
+                    text: texto,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: form.dataset.confirmButton || 'Sí, continuar',
+                    cancelButtonText: 'Cancelar',
+                    confirmButtonColor: '#DC2626',
+                    cancelButtonColor: '#64748B',
+                    reverseButtons: true
+                }).then(function (r) {
+                    if (r.isConfirmed) { form.dataset.confirmado = '1'; form.submit(); }
+                });
+            });
+        });
+    </script>
 </body>
 
 </html>

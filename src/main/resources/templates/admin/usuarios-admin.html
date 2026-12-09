@@ -5,137 +5,333 @@
     <title>Usuarios - Administrador</title>
 </head>
 <body>
-<div th:fragment="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="mb-0"><i class="fas fa-user-shield text-primary"></i> Seguridad y Usuarios</h2>
-            <p class="text-muted mb-0">Gestiona usuarios, roles, restablecimientos y bloqueos.</p>
+<div th:fragment="content"
+     th:with="activos=${usuarios.?[activo == true and bloqueado != true]},
+              bloqueados=${usuarios.?[!(activo == true and bloqueado != true)]}">
+
+    <!-- ============ ENCABEZADO ============ -->
+    <div class="admin-page-header">
+        <div class="admin-page-title">
+            <span class="admin-page-icon"><i class="fas fa-user-shield"></i></span>
+            <div>
+                <h2>Seguridad y usuarios</h2>
+                <p>Gestiona cuentas, roles, contraseñas y bloqueos del personal.</p>
+            </div>
+        </div>
+        <button type="button" class="admin-btn primary" data-bs-toggle="modal" data-bs-target="#modalNuevoUsuario">
+            <i class="fas fa-user-plus"></i> Nuevo usuario
+        </button>
+    </div>
+
+    <!-- ============ RESUMEN ============ -->
+    <div class="admin-stats">
+        <div class="admin-stat-card stat-users">
+            <span>Total de usuarios</span>
+            <strong th:text="${#lists.size(usuarios)}">0</strong>
+            <i class="fas fa-users"></i>
+            <small>Cuentas registradas</small>
+        </div>
+        <div class="admin-stat-card stat-payments">
+            <span>Activos</span>
+            <strong th:text="${#lists.size(activos)}">0</strong>
+            <i class="fas fa-user-check"></i>
+            <small>Pueden iniciar sesión</small>
+        </div>
+        <div class="admin-stat-card stat-agenda">
+            <span>Bloqueados</span>
+            <strong th:text="${#lists.size(bloqueados)}">0</strong>
+            <i class="fas fa-user-lock"></i>
+            <small>Sin acceso al sistema</small>
+        </div>
+        <div class="admin-stat-card stat-pets">
+            <span>Roles</span>
+            <strong th:text="${#lists.size(roles)}">5</strong>
+            <i class="fas fa-id-card-clip"></i>
+            <small>Perfiles de acceso</small>
         </div>
     </div>
 
-    <div th:if="${success}" class="alert alert-success" th:text="${success}">OK</div>
-    <div th:if="${error}" class="alert alert-danger" th:text="${error}">Error</div>
-
-    <div class="admin-dashboard-grid mb-4">
-        <article class="admin-panel">
-            <div class="admin-panel-header">
-                <h3>Crear usuario</h3>
-                <span>Alta controlada</span>
-            </div>
-            <form class="admin-form-grid" th:action="@{/admin/usuarios}" method="post">
-                <label>Usuario
-                    <input name="username" required maxlength="50" placeholder="usuario">
-                </label>
-                <label>Nombre
-                    <input name="nombre" required maxlength="100" placeholder="Nombre completo">
-                </label>
-                <label>Email
-                    <input name="email" type="email" maxlength="100" placeholder="correo@dominio.com">
-                </label>
-                <label>Rol
-                    <select name="rol" required>
-                        <option th:each="rol : ${roles}" th:value="${rol}" th:text="${rol}">ROL</option>
-                    </select>
-                </label>
-                <label class="admin-form-wide">Password inicial
-                    <input name="password" type="password" required minlength="6" placeholder="Minimo 6 caracteres">
-                </label>
-                <button class="btn btn-primary admin-form-wide" type="submit">
-                    <i class="fas fa-user-plus"></i> Crear usuario
+    <!-- ============ TABLA ============ -->
+    <div class="admin-table-card">
+        <div class="admin-table-toolbar">
+            <div class="admin-filter-chips">
+                <button type="button" class="admin-chip active" data-admin-filter="" data-target="buscarUsuarios">
+                    Todos <span class="count" th:text="${#lists.size(usuarios)}">0</span>
                 </button>
-            </form>
-        </article>
-
-        <article class="admin-panel">
-            <div class="admin-panel-header">
-                <h3>Politicas activas</h3>
-                <span>Seguridad</span>
+                <button type="button" class="admin-chip" data-admin-filter="activo" data-target="buscarUsuarios">
+                    <i class="fas fa-circle text-success" style="font-size:.5rem"></i> Activos
+                    <span class="count" th:text="${#lists.size(activos)}">0</span>
+                </button>
+                <button type="button" class="admin-chip" data-admin-filter="bloqueado" data-target="buscarUsuarios">
+                    <i class="fas fa-circle text-danger" style="font-size:.5rem"></i> Bloqueados
+                    <span class="count" th:text="${#lists.size(bloqueados)}">0</span>
+                </button>
+                <button type="button" class="admin-chip" th:each="rol : ${roles}"
+                        th:attr="data-admin-filter=${'rol-' + #strings.toLowerCase(rol)}" data-target="buscarUsuarios"
+                        th:text="${#strings.capitalize(#strings.toLowerCase(rol))}">Rol</button>
             </div>
-            <div class="admin-policy-list">
-                <p><i class="fas fa-check-circle"></i> El bloqueo impide iniciar sesion.</p>
-                <p><i class="fas fa-check-circle"></i> Cada cambio queda registrado en auditoria.</p>
-                <p><i class="fas fa-check-circle"></i> Los roles conectan con admin, veterinaria, recepcion, ventas y farmacia.</p>
-            </div>
-        </article>
-    </div>
-
-    <div class="card mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Lista de Usuarios</h6>
+            <label class="admin-search">
+                <i class="fas fa-search"></i>
+                <input type="search" id="buscarUsuarios" data-admin-search="tablaUsuarios" placeholder="Buscar nombre, usuario o correo...">
+            </label>
         </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>ID</th>
-                            <th>Usuario</th>
-                            <th>Datos</th>
-                            <th>Rol</th>
-                            <th>Estado</th>
-                            <th>Auditoria</th>
-                            <th>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="usuario : ${usuarios}">
-                            <td th:text="${usuario.id}">1</td>
-                            <td class="fw-bold" th:text="${usuario.username}">admin</td>
-                            <td>
-                                <form class="admin-inline-form" th:action="@{/admin/usuarios/{id}/actualizar(id=${usuario.id})}" method="post">
-                                    <input name="nombre" th:value="${usuario.nombre}" required>
-                                    <input name="email" type="email" th:value="${usuario.email}" placeholder="email">
-                                    <select name="rol" required>
-                                        <option th:each="rol : ${roles}" th:value="${rol}" th:text="${rol}"
-                                                th:selected="${rol == usuario.rol}">ROL</option>
-                                    </select>
-                                    <button class="btn btn-sm btn-outline-primary" type="submit" title="Guardar cambios">
-                                        <i class="fas fa-save"></i>
-                                    </button>
-                                </form>
-                            </td>
-                            <td><span class="badge bg-info" th:text="${usuario.rol}">ADMIN</span></td>
-                            <td>
-                                <span class="badge"
-                                      th:classappend="${usuario.activo == true and usuario.bloqueado != true} ? 'bg-success' : 'bg-danger'"
-                                      th:text="${usuario.activo == true and usuario.bloqueado != true} ? 'Activo' : 'Bloqueado'">Activo</span>
-                            </td>
-                            <td class="small text-muted">
-                                <div>Creado: <span th:text="${usuario.creadoPor != null ? usuario.creadoPor : 'sistema'}">sistema</span></div>
-                                <div th:text="${usuario.fechaCreacion != null ? #temporals.format(usuario.fechaCreacion, 'dd/MM/yyyy HH:mm') : '-'}">-</div>
-                                <div>Editado: <span th:text="${usuario.editadoPor != null ? usuario.editadoPor : '-'}">-</span></div>
-                            </td>
-                            <td>
-                                <div class="admin-action-stack">
-                                    <form th:action="@{/admin/usuarios/{id}/password(id=${usuario.id})}" method="post" class="admin-password-form">
-                                        <input name="nuevaPassword" type="password" minlength="6" required placeholder="Nueva clave">
-                                        <button class="btn btn-sm btn-warning" type="submit">
-                                            <i class="fas fa-key"></i>
-                                        </button>
-                                    </form>
-                                    <form th:action="@{/admin/usuarios/{id}/bloqueo(id=${usuario.id})}" method="post">
-                                        <button class="btn btn-sm" th:classappend="${usuario.bloqueado == true} ? 'btn-success' : 'btn-outline-danger'" type="submit">
-                                            <i th:class="${usuario.bloqueado == true ? 'fas fa-unlock' : 'fas fa-lock'}"></i>
-                                            <span th:text="${usuario.bloqueado == true ? 'Desbloquear' : 'Bloquear'}">Bloquear</span>
-                                        </button>
-                                    </form>
-                                    <form th:action="@{/admin/usuarios/{id}/eliminar(id=${usuario.id})}" method="post"
-                                          onsubmit="return confirm('Confirmar eliminacion o bloqueo si tiene registros asociados');">
-                                        <button class="btn btn-sm btn-outline-secondary" type="submit">
-                                            <i class="fas fa-trash"></i> Eliminar
-                                        </button>
-                                    </form>
+
+        <div class="table-responsive">
+            <table class="table admin-table" id="tablaUsuarios">
+                <thead>
+                    <tr>
+                        <th>Usuario</th>
+                        <th>Rol</th>
+                        <th>Estado</th>
+                        <th>Registro</th>
+                        <th>Última modificación</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="usuario : ${usuarios}"
+                        th:with="activoU=${usuario.activo == true and usuario.bloqueado != true},
+                                 esYo=${usuario.username == nombreUsuario},
+                                 nomU=${usuario.nombre != null and !#strings.isEmpty(usuario.nombre) ? usuario.nombre : usuario.username}"
+                        th:attr="data-filtro=${(activoU ? 'activo' : 'bloqueado') + ' rol-' + (usuario.rol != null ? #strings.toLowerCase(usuario.rol) : '')}">
+                        <td>
+                            <div class="admin-person">
+                                <span class="admin-avatar">
+                                    <img th:if="${usuario.fotoUrl != null and !#strings.isEmpty(usuario.fotoUrl)}"
+                                         th:src="@{${usuario.fotoUrl}}" alt="Foto" onerror="this.remove()">
+                                    <span th:text="${#strings.toUpperCase(#strings.substring(nomU, 0, 1))}">U</span>
+                                </span>
+                                <div>
+                                    <strong>
+                                        <span th:text="${nomU}">Nombre</span>
+                                        <span th:if="${esYo}" class="admin-pill no-dot pill-info ms-1" style="padding:2px 8px">Tú</span>
+                                    </strong>
+                                    <small>
+                                        <span th:text="${'@' + usuario.username}">@usuario</span>
+                                        <span th:if="${usuario.email != null and !#strings.isEmpty(usuario.email)}"
+                                              th:text="${' · ' + usuario.email}"> · correo</span>
+                                    </small>
                                 </div>
-                            </td>
-                        </tr>
-                        <tr th:if="${#lists.isEmpty(usuarios)}">
-                            <td colspan="7" class="text-center text-muted py-4">No hay usuarios registrados.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="admin-pill no-dot"
+                                  th:classappend="${usuario.rol != null ? 'rol-' + #strings.toLowerCase(usuario.rol) : ''}"
+                                  th:text="${usuario.rol}">ADMIN</span>
+                        </td>
+                        <td>
+                            <span class="admin-pill" th:classappend="${activoU} ? 'pill-success' : 'pill-danger'"
+                                  th:text="${activoU} ? 'Activo' : 'Bloqueado'">Activo</span>
+                        </td>
+                        <td>
+                            <span class="cell-main" th:text="${usuario.fechaCreacion != null ? #temporals.format(usuario.fechaCreacion, 'dd/MM/yyyy') : '-'}">-</span>
+                            <span class="cell-sub" th:text="${'por ' + (usuario.creadoPor != null ? usuario.creadoPor : 'sistema')}">por sistema</span>
+                        </td>
+                        <td>
+                            <span class="cell-main" th:text="${usuario.fechaActualizacion != null ? #temporals.format(usuario.fechaActualizacion, 'dd/MM/yyyy HH:mm') : 'Sin cambios'}">-</span>
+                            <span class="cell-sub" th:if="${usuario.editadoPor != null}" th:text="${'por ' + usuario.editadoPor}">por admin</span>
+                        </td>
+                        <td class="text-end">
+                            <div class="dropdown">
+                                <button class="admin-kebab dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                                        data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Acciones">
+                                    <i class="fas fa-ellipsis-vertical"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end admin-actions-menu">
+                                    <li>
+                                        <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalEditarUsuario"
+                                                th:attr="data-id=${usuario.id},data-username=${usuario.username},data-nombre=${usuario.nombre},data-email=${usuario.email},data-rol=${usuario.rol}">
+                                            <i class="fas fa-pen"></i> Editar datos y rol
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalPassword"
+                                                th:attr="data-id=${usuario.id},data-username=${usuario.username}">
+                                            <i class="fas fa-key"></i> Restablecer contraseña
+                                        </button>
+                                    </li>
+                                    <th:block th:unless="${esYo}">
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li>
+                                            <form th:action="@{/admin/usuarios/{id}/bloqueo(id=${usuario.id})}" method="post"
+                                                  th:attr="data-confirm=${usuario.bloqueado == true ? 'El usuario ' + usuario.username + ' podrá volver a iniciar sesión.' : 'El usuario ' + usuario.username + ' no podrá iniciar sesión.'},
+                                                           data-confirm-title=${usuario.bloqueado == true ? '¿Desbloquear usuario?' : '¿Bloquear usuario?'},
+                                                           data-confirm-button=${usuario.bloqueado == true ? 'Sí, desbloquear' : 'Sí, bloquear'}">
+                                                <button type="submit" class="dropdown-item" th:classappend="${usuario.bloqueado == true} ? 'text-success' : 'text-warning'">
+                                                    <i th:class="${usuario.bloqueado == true ? 'fas fa-unlock' : 'fas fa-lock'}"></i>
+                                                    <span th:text="${usuario.bloqueado == true ? 'Desbloquear' : 'Bloquear'}">Bloquear</span>
+                                                </button>
+                                            </form>
+                                        </li>
+                                        <li>
+                                            <form th:action="@{/admin/usuarios/{id}/eliminar(id=${usuario.id})}" method="post"
+                                                  data-confirm-title="¿Eliminar usuario?" data-confirm-button="Sí, eliminar"
+                                                  th:attr="data-confirm=${'Se eliminará la cuenta ' + usuario.username + '. Si tiene registros asociados, quedará bloqueada en su lugar.'}">
+                                                <button type="submit" class="dropdown-item text-danger">
+                                                    <i class="fas fa-trash"></i> Eliminar
+                                                </button>
+                                            </form>
+                                        </li>
+                                    </th:block>
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr class="cell-empty" th:if="${#lists.isEmpty(usuarios)}">
+                        <td colspan="6"><i class="fas fa-users-slash"></i> No hay usuarios registrados.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="admin-no-results"><i class="fas fa-search"></i> Ningún usuario coincide con la búsqueda o el filtro.</div>
+    </div>
+
+    <!-- ============ POLÍTICAS ============ -->
+    <section class="admin-panel">
+        <div class="admin-panel-header">
+            <h3><i class="fas fa-shield-halved"></i> Políticas de seguridad activas</h3>
+            <span>Se aplican a todas las cuentas</span>
+        </div>
+        <div class="admin-activity">
+            <p><i class="fas fa-lock"></i><span>El bloqueo impide iniciar sesión de inmediato.</span></p>
+            <p><i class="fas fa-clipboard-check"></i><span>Cada cambio queda registrado en la auditoría.</span></p>
+            <p><i class="fas fa-key"></i><span>Las contraseñas se guardan cifradas (BCrypt), mínimo 6 caracteres.</span></p>
+        </div>
+    </section>
+
+    <!-- ============ MODAL: NUEVO USUARIO ============ -->
+    <div class="modal fade admin-modal" id="modalNuevoUsuario" tabindex="-1" aria-labelledby="tituloNuevoUsuario" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <form class="modal-content" th:action="@{/admin/usuarios}" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="tituloNuevoUsuario">
+                        <span class="admin-page-icon"><i class="fas fa-user-plus"></i></span> Crear usuario
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="admin-form-grid">
+                        <label>Usuario de acceso
+                            <input name="username" required maxlength="50" placeholder="ej. mlopez" autocomplete="off">
+                        </label>
+                        <label>Nombre completo
+                            <input name="nombre" required maxlength="100" placeholder="Nombre y apellido">
+                        </label>
+                        <label>Correo electrónico
+                            <input name="email" type="email" maxlength="100" placeholder="correo@dominio.com">
+                        </label>
+                        <label>Rol
+                            <select name="rol" required>
+                                <option th:each="rol : ${roles}" th:value="${rol}" th:text="${rol}">ROL</option>
+                            </select>
+                        </label>
+                        <label class="admin-form-wide">Contraseña inicial
+                            <input name="password" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="admin-btn ghost" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="admin-btn primary"><i class="fas fa-check"></i> Crear usuario</button>
+                </div>
+            </form>
         </div>
     </div>
+
+    <!-- ============ MODAL: EDITAR USUARIO ============ -->
+    <div class="modal fade admin-modal" id="modalEditarUsuario" tabindex="-1" aria-labelledby="tituloEditarUsuario" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="formEditarUsuario" method="post" action="#">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="tituloEditarUsuario">
+                        <span class="admin-page-icon icon-teal"><i class="fas fa-user-pen"></i></span>
+                        <span>Editar <span data-campo="username">usuario</span></span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="admin-form-grid">
+                        <label class="admin-form-wide">Nombre completo
+                            <input name="nombre" required maxlength="100">
+                        </label>
+                        <label>Correo electrónico
+                            <input name="email" type="email" maxlength="100" placeholder="correo@dominio.com">
+                        </label>
+                        <label>Rol
+                            <select name="rol" required>
+                                <option th:each="rol : ${roles}" th:value="${rol}" th:text="${rol}">ROL</option>
+                            </select>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="admin-btn ghost" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="admin-btn primary"><i class="fas fa-save"></i> Guardar cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============ MODAL: RESTABLECER CONTRASEÑA ============ -->
+    <div class="modal fade admin-modal" id="modalPassword" tabindex="-1" aria-labelledby="tituloPassword" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="formPassword" method="post" action="#">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="tituloPassword">
+                        <span class="admin-page-icon icon-amber"><i class="fas fa-key"></i></span>
+                        <span>Contraseña de <span data-campo="username">usuario</span></span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="admin-form-grid">
+                        <label class="admin-form-wide">Nueva contraseña
+                            <input name="nuevaPassword" id="nuevaPassword" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+                        </label>
+                        <label class="admin-form-wide">Confirmar contraseña
+                            <input id="confirmarPassword" type="password" required minlength="6" placeholder="Repite la contraseña" autocomplete="new-password">
+                        </label>
+                    </div>
+                    <p class="text-muted small mt-3 mb-0"><i class="fas fa-circle-info"></i> El usuario deberá usar esta contraseña en su próximo inicio de sesión.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="admin-btn ghost" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="admin-btn primary"><i class="fas fa-key"></i> Restablecer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            // Rellena los modales con los datos del usuario elegido
+            document.getElementById('modalEditarUsuario').addEventListener('show.bs.modal', function (e) {
+                var b = e.relatedTarget, form = document.getElementById('formEditarUsuario');
+                form.action = '/admin/usuarios/' + b.dataset.id + '/actualizar';
+                form.nombre.value = b.dataset.nombre || '';
+                form.email.value = b.dataset.email || '';
+                form.rol.value = b.dataset.rol || '';
+                this.querySelector('[data-campo="username"]').textContent = b.dataset.username;
+            });
+            document.getElementById('modalPassword').addEventListener('show.bs.modal', function (e) {
+                var b = e.relatedTarget, form = document.getElementById('formPassword');
+                form.action = '/admin/usuarios/' + b.dataset.id + '/password';
+                form.reset();
+                this.querySelector('[data-campo="username"]').textContent = b.dataset.username;
+            });
+            document.getElementById('formPassword').addEventListener('submit', function (e) {
+                var p1 = document.getElementById('nuevaPassword'), p2 = document.getElementById('confirmarPassword');
+                if (p1.value !== p2.value) {
+                    e.preventDefault();
+                    p2.setCustomValidity('Las contraseñas no coinciden');
+                    p2.reportValidity();
+                }
+            });
+            document.getElementById('confirmarPassword').addEventListener('input', function () {
+                this.setCustomValidity('');
+            });
+        })();
+    </script>
 </div>
 </body>
 </html>

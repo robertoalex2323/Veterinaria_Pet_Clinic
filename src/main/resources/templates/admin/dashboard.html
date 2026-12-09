@@ -7,107 +7,138 @@
 <body>
 <div th:fragment="content">
     <div class="admin-header admin-hero">
-        <div>
+        <div class="admin-hero-main">
+            <span class="admin-avatar admin-hero-avatar">
+                <img th:if="${fotoUsuario != null}" th:src="@{${fotoUsuario}}" alt="Foto de perfil" onerror="this.remove()">
+                <span th:text="${#strings.toUpperCase(#strings.substring(nombreUsuarioCompleto != null ? nombreUsuarioCompleto : nombreUsuario, 0, 1))}">A</span>
+            </span>
+            <div>
             <span class="admin-eyebrow">Panel administrativo</span>
-            <h2>Bienvenido, Administrador</h2>
-            <p>
-                <strong th:text="${nombreUsuario}">Administrador</strong>
-                <span> · Rol ADMIN · </span>
-                <span th:text="${#temporals.format(fechaActual, 'dd/MM/yyyy')}">31/05/2026</span>
-                <span> · </span>
-                <span id="adminClock">--:--</span>
-            </p>
+            <h2><span id="adminSaludo">Bienvenido</span>, <span th:text="${nombreUsuarioCompleto != null ? nombreUsuarioCompleto : nombreUsuario}">Administrador</span></h2>
+            <p>Supervisa usuarios, atención clínica, pagos y farmacia desde un solo lugar.</p>
+            <div class="admin-hero-meta">
+                <span><i class="fas fa-user-shield"></i> Rol ADMIN</span>
+                <span><i class="far fa-calendar"></i>
+                    <span th:text="${#temporals.format(fechaActual, 'dd/MM/yyyy')}">31/05/2026</span>
+                </span>
+                <span><i class="far fa-clock"></i> <span id="adminClock">--:--</span></span>
+                <a href="/admin/perfil"><i class="fas fa-id-badge"></i> Mi perfil</a>
+            </div>
+            </div>
         </div>
         <span class="admin-status">
-            <i class="fas fa-circle-check"></i>
-            <span th:text="${estadoSistema}">Operativo</span>
+            <span class="pulse"></span>
+            <span th:text="${'Sistema ' + estadoSistema}">Sistema Operativo</span>
         </span>
     </div>
 
     <div class="admin-stats">
-        <a class="admin-stat-card stat-users" href="/admin/usuarios-admin">
-            <i class="fas fa-user-shield"></i>
+        <a class="admin-stat-card stat-users" href="/admin/usuarios">
             <span>Usuarios</span>
             <strong th:text="${totalUsuarios}">0</strong>
+            <i class="fas fa-user-shield"></i>
+            <small>Gestionar accesos</small>
         </a>
-        <a class="admin-stat-card stat-clients" href="/admin/clientes-admin">
-            <i class="fas fa-users"></i>
+        <a class="admin-stat-card stat-clients" href="/admin/clientes">
             <span>Clientes</span>
             <strong th:text="${totalClientes}">0</strong>
+            <i class="fas fa-users"></i>
+            <small>Ver clientes</small>
         </a>
-        <a class="admin-stat-card stat-pets" href="/admin/mascotas-admin">
-            <i class="fas fa-paw"></i>
+        <a class="admin-stat-card stat-pets" href="/admin/mascotas">
             <span>Mascotas</span>
             <strong th:text="${totalMascotas}">0</strong>
+            <i class="fas fa-paw"></i>
+            <small>Ver pacientes</small>
         </a>
-        <a class="admin-stat-card stat-citas" href="/admin/citas-admin">
-            <i class="fas fa-calendar-check"></i>
+        <a class="admin-stat-card stat-citas" href="/admin/citas">
             <span>Citas</span>
             <strong th:text="${totalCitas}">0</strong>
+            <i class="fas fa-calendar-check"></i>
+            <small>Ver citas</small>
         </a>
-        <a class="admin-stat-card stat-payments" href="/admin/pagos-admin">
-            <i class="fas fa-money-bill-wave"></i>
+        <a class="admin-stat-card stat-payments" href="/admin/pagos">
             <span>Pagos</span>
             <strong th:text="${totalPagos}">0</strong>
+            <i class="fas fa-money-bill-wave"></i>
+            <small>Ver pagos</small>
         </a>
-        <a class="admin-stat-card stat-agenda" href="/admin/agenda-admin">
-            <i class="fas fa-calendar-day"></i>
+        <a class="admin-stat-card stat-agenda" href="/admin/agenda">
             <span>Agendas</span>
             <strong th:text="${totalAgendas}">0</strong>
+            <i class="fas fa-calendar-day"></i>
+            <small>Ver horarios</small>
         </a>
         <a class="admin-stat-card stat-sales" href="/farmaceutico/ventas">
-            <i class="fas fa-cash-register"></i>
-            <span>Ventas del dia</span>
+            <span>Ventas del día</span>
             <strong th:text="${'S/ ' + #numbers.formatDecimal(ventasDia, 1, 2)}">S/ 0.00</strong>
+            <i class="fas fa-cash-register"></i>
+            <small>Farmacia</small>
         </a>
         <a class="admin-stat-card stat-expiring" href="/farmaceutico/medicamentos">
-            <i class="fas fa-prescription-bottle-medical"></i>
-            <span>Medicamentos por vencer</span>
+            <span>Por vencer</span>
             <strong th:text="${medicamentosProximosVencer}">0</strong>
+            <i class="fas fa-prescription-bottle-medical"></i>
+            <small>Próximos 30 días</small>
         </a>
     </div>
 
+    <h3 class="admin-section-title"><i class="fas fa-bolt"></i> Accesos rápidos</h3>
     <section class="admin-quick">
-        <a href="/admin/usuarios" class="btn btn-primary"><i class="fas fa-user-plus"></i> Nuevo Usuario</a>
-        <a href="/admin/roles" class="btn btn-dark"><i class="fas fa-user-lock"></i> Gestionar Roles</a>
-        <a href="/admin/auditoria" class="btn btn-secondary"><i class="fas fa-clipboard-list"></i> Ver Auditoria</a>
-        <a href="/recepcionista/clientes/nuevo" class="btn btn-success"><i class="fas fa-user-friends"></i> Nuevo Cliente</a>
-        <a href="/recepcionista/mascotas/nuevo" class="btn btn-warning"><i class="fas fa-paw"></i> Nueva Mascota</a>
-        <a href="/recepcionista/citas/nueva" class="btn btn-info"><i class="fas fa-calendar-plus"></i> Nueva Cita</a>
+        <a href="/admin/usuarios" class="admin-quick-item" style="--accent:#2563EB"><i class="fas fa-user-plus"></i> Nuevo usuario</a>
+        <a href="/admin/roles" class="admin-quick-item" style="--accent:#1E293B"><i class="fas fa-user-lock"></i> Gestionar roles</a>
+        <a href="/admin/auditoria" class="admin-quick-item" style="--accent:#475569"><i class="fas fa-clipboard-list"></i> Ver auditoría</a>
+        <a href="/recepcionista/clientes/nuevo" class="admin-quick-item" style="--accent:#0D9488"><i class="fas fa-user-friends"></i> Nuevo cliente</a>
+        <a href="/recepcionista/mascotas/nuevo" class="admin-quick-item" style="--accent:#9333EA"><i class="fas fa-paw"></i> Nueva mascota</a>
+        <a href="/recepcionista/citas/nueva" class="admin-quick-item" style="--accent:#D97706"><i class="fas fa-calendar-plus"></i> Nueva cita</a>
     </section>
 
     <section class="admin-dashboard-grid">
         <article class="admin-panel">
             <div class="admin-panel-header">
-                <h3>Actividad reciente</h3>
-                <span>Datos reales del sistema</span>
+                <h3><i class="fas fa-wave-square"></i> Actividad reciente</h3>
+                <span>Últimos registros</span>
             </div>
             <div class="admin-activity">
                 <div>
-                    <h4>Usuarios</h4>
-                    <p th:if="${ultimosUsuarios.empty}">Sin usuarios registrados.</p>
-                    <p th:each="usuario : ${ultimosUsuarios}">
-                        <i class="fas fa-user-shield"></i>
-                        <span th:text="${usuario.nombre}">Usuario</span>
-                        <small th:text="${usuario.rol}">ROL</small>
+                    <h4><i class="fas fa-user-shield"></i> Usuarios</h4>
+                    <p class="admin-empty" th:if="${ultimosUsuarios.empty}">Sin usuarios registrados.</p>
+                    <p th:each="usuario : ${ultimosUsuarios}"
+                       th:with="nomU=${usuario.nombre != null and !#strings.isEmpty(usuario.nombre) ? usuario.nombre : usuario.username}">
+                        <span class="admin-avatar sm" style="flex:0 0 auto">
+                            <img th:if="${usuario.fotoUrl != null and !#strings.isEmpty(usuario.fotoUrl)}"
+                                 th:src="@{${usuario.fotoUrl}}" alt="" onerror="this.remove()">
+                            <span th:text="${#strings.toUpperCase(#strings.substring(nomU, 0, 1))}">U</span>
+                        </span>
+                        <span th:text="${nomU}">Usuario</span>
+                        <span class="admin-pill no-dot"
+                              th:classappend="${usuario.rol != null ? 'rol-' + #strings.toLowerCase(usuario.rol) : ''}"
+                              th:text="${usuario.rol}" style="flex:0 0 auto">ROL</span>
                     </p>
                 </div>
                 <div>
-                    <h4>Mascotas</h4>
-                    <p th:if="${ultimasMascotas.empty}">Sin mascotas registradas.</p>
-                    <p th:each="mascota : ${ultimasMascotas}">
-                        <i class="fas fa-paw"></i>
+                    <h4><i class="fas fa-paw"></i> Mascotas</h4>
+                    <p class="admin-empty" th:if="${ultimasMascotas.empty}">Sin mascotas registradas.</p>
+                    <p th:each="mascota : ${ultimasMascotas}"
+                       th:with="esp=${mascota.especie != null ? #strings.toLowerCase(mascota.especie) : ''}">
+                        <span class="admin-pet-photo sm" style="flex:0 0 auto">
+                            <i th:class="${#strings.contains(esp, 'gato') ? 'fas fa-cat' : (#strings.contains(esp, 'perro') ? 'fas fa-dog' : 'fas fa-paw')}"></i>
+                            <img th:if="${mascota.fotoUrl != null and !#strings.isEmpty(mascota.fotoUrl)}"
+                                 th:src="${mascota.fotoUrl}" alt="" onerror="this.remove()">
+                        </span>
                         <span th:text="${mascota.nombre}">Mascota</span>
                         <small th:text="${mascota.especie}">Especie</small>
                     </p>
                 </div>
                 <div>
-                    <h4>Citas</h4>
-                    <p th:if="${ultimasCitas.empty}">Sin citas registradas.</p>
+                    <h4><i class="fas fa-calendar-check"></i> Citas</h4>
+                    <p class="admin-empty" th:if="${ultimasCitas.empty}">Sin citas registradas.</p>
                     <p th:each="cita : ${ultimasCitas}">
                         <i class="fas fa-calendar-check"></i>
                         <span th:text="${cita.mascota != null ? cita.mascota.nombre : 'Paciente'}">Paciente</span>
-                        <small th:text="${cita.estado}">Estado</small>
+                        <span class="admin-pill no-dot" style="flex:0 0 auto"
+                              th:classappend="${cita.estado != null ? 'estado-' + #strings.toLowerCase(cita.estado) : ''}"
+                              th:text="${cita.estado != null ? #strings.replace(cita.estado, '_', ' ') : '-'}">Estado</span>
                     </p>
                 </div>
             </div>
@@ -115,106 +146,130 @@
 
         <article class="admin-panel">
             <div class="admin-panel-header">
-                <h3>Seguridad y farmacia</h3>
-                <span>Auditoria y vencimientos</span>
+                <h3><i class="fas fa-shield-halved"></i> Seguridad y farmacia</h3>
+                <span>Alertas</span>
             </div>
             <div class="admin-alert-list">
-                <h4>Medicamentos proximos a vencer</h4>
-                <p th:if="${#lists.isEmpty(listaMedicamentosProximosVencer)}">Sin vencimientos en los proximos 30 dias.</p>
-                <p th:each="med : ${listaMedicamentosProximosVencer}">
+                <h4><i class="fas fa-triangle-exclamation"></i> Medicamentos próximos a vencer</h4>
+                <p class="admin-empty" th:if="${#lists.isEmpty(listaMedicamentosProximosVencer)}">Sin vencimientos en los próximos 30 días.</p>
+                <p class="alert-warn" th:each="med : ${listaMedicamentosProximosVencer}">
                     <i class="fas fa-prescription-bottle-medical"></i>
                     <span th:text="${med.nombre}">Medicamento</span>
                     <small th:text="${med.fechaVencimiento != null ? #temporals.format(med.fechaVencimiento, 'dd/MM/yyyy') : '-'}">-</small>
                 </p>
-                <h4 class="mt-3">Auditoria reciente</h4>
-                <p th:if="${#lists.isEmpty(auditoriaReciente)}">Aun no hay acciones auditadas.</p>
-                <p th:each="log : ${auditoriaReciente}">
+                <h4 class="mt-3"><i class="fas fa-clipboard-check"></i> Auditoría reciente</h4>
+                <p class="admin-empty" th:if="${#lists.isEmpty(auditoriaReciente)}">Aún no hay acciones auditadas.</p>
+                <p class="alert-audit" th:each="log : ${auditoriaReciente}">
                     <i class="fas fa-clipboard-check"></i>
-                    <span th:text="${log.accion + ' ' + log.entidad}">Accion</span>
+                    <span th:text="${log.accion + ' ' + log.entidad}">Acción</span>
                     <small th:text="${#temporals.format(log.fechaHora, 'dd/MM HH:mm')}">Fecha</small>
                 </p>
             </div>
         </article>
     </section>
 
-    <section class="admin-dashboard-grid mt-3">
-        <article class="admin-panel">
-            <div class="admin-panel-header">
-                <h3>Graficos</h3>
-                <span>Usuarios y citas</span>
-            </div>
-            <div class="admin-charts">
+    <section class="admin-panel mt-4">
+        <div class="admin-panel-header">
+            <h3><i class="fas fa-chart-pie"></i> Gráficos</h3>
+            <span>Distribución actual</span>
+        </div>
+        <div class="admin-charts">
+            <div class="admin-chart-card">
+                <h4>Usuarios por rol</h4>
                 <div class="admin-chart-box">
                     <canvas id="rolesChart"></canvas>
                 </div>
+            </div>
+            <div class="admin-chart-card">
+                <h4>Citas por estado</h4>
                 <div class="admin-chart-box">
                     <canvas id="citasChart"></canvas>
                 </div>
             </div>
-        </article>
+        </div>
     </section>
 
     <div th:replace="~{fragments/chatbot_widget :: petClinicChatbot}"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script th:inline="javascript">
-    const usuariosPorRol = /*[[${usuariosPorRol}]]*/ {};
-    const citasPorEstado = /*[[${citasPorEstado}]]*/ {};
+    <script th:inline="javascript">
+        const usuariosPorRol = /*[[${usuariosPorRol}]]*/ {};
+        const citasPorEstado = /*[[${citasPorEstado}]]*/ {};
 
-    function refreshClock() {
-        const now = new Date();
-        document.getElementById('adminClock').textContent = now.toLocaleTimeString('es-PE', {
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-    }
-    refreshClock();
-    setInterval(refreshClock, 30000);
+        // Mismos colores que las pastillas de estado/rol de las tablas
+        const COLORES_ROL = {
+            ADMIN: '#1E293B', VETERINARIO: '#16A34A', RECEPCIONISTA: '#2563EB',
+            VENDEDOR: '#EA580C', FARMACEUTICO: '#9333EA'
+        };
+        const COLORES_CITA = {
+            AGENDADA: '#3B82F6', CONFIRMADA: '#6366F1', EN_ESPERA: '#F59E0B',
+            EN_CONSULTA: '#A855F7', ATENDIDA: '#22C55E', CANCELADA: '#EF4444'
+        };
 
-    function renderDoughnut(id, data, label, colors) {
-        const canvas = document.getElementById(id);
-        const labels = Object.keys(data || {});
-        if (!canvas || labels.length === 0) {
-            return;
+        function refreshClock() {
+            const now = new Date();
+            document.getElementById('adminClock').textContent = now.toLocaleTimeString('es-PE', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
         }
-        new Chart(canvas, {
-            type: 'doughnut',
-            data: {
-                labels,
-                datasets: [{ label, data: labels.map(key => data[key]), backgroundColor: colors }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '62%',
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: {
-                            boxWidth: 14,
-                            padding: 12,
-                            font: { size: 11 }
+        refreshClock();
+        setInterval(refreshClock, 30000);
+
+        (function () {
+            const h = new Date().getHours();
+            document.getElementById('adminSaludo').textContent =
+                h < 12 ? 'Buenos días' : (h < 19 ? 'Buenas tardes' : 'Buenas noches');
+        })();
+
+        function renderDoughnut(id, data, label, colorMap) {
+            const canvas = document.getElementById(id);
+            const keys = Object.keys(data || {});
+            if (!canvas || keys.length === 0) {
+                if (canvas) {
+                    canvas.parentElement.innerHTML =
+                        '<p class="text-center text-muted pt-5">Sin datos para mostrar.</p>';
+                }
+                return;
+            }
+            new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: keys.map(k => k.replace(/_/g, ' ')),
+                    datasets: [{
+                        label,
+                        data: keys.map(k => data[k]),
+                        backgroundColor: keys.map(k => colorMap[k] || '#94A3B8'),
+                        borderColor: '#FFFFFF',
+                        borderWidth: 3,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '64%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                usePointStyle: true,
+                                pointStyle: 'circle',
+                                boxWidth: 10,
+                                padding: 14,
+                                font: { size: 11, weight: '600' }
+                            }
                         }
                     }
                 }
-            }
-        });
-    }
+            });
+        }
 
-    // Se llama al cargar el DOM: esto es lo que faltaba
-    document.addEventListener('DOMContentLoaded', function () {
-        renderDoughnut(
-            'rolesChart',
-            usuariosPorRol,
-            'Usuarios por rol',
-            ['#1e3a5f', '#f4c430', '#4CAF50', '#e74c3c', '#3498db', '#9b59b6']
-        );
-        renderDoughnut(
-            'citasChart',
-            citasPorEstado,
-            'Citas por estado',
-            ['#f4c430', '#4CAF50', '#e74c3c', '#3498db', '#9b59b6', '#1e3a5f']
-        );
-    });
-</script> 
+        document.addEventListener('DOMContentLoaded', function () {
+            renderDoughnut('rolesChart', usuariosPorRol, 'Usuarios por rol', COLORES_ROL);
+            renderDoughnut('citasChart', citasPorEstado, 'Citas por estado', COLORES_CITA);
+        });
+    </script>
+</div>
+</body>
+</html>

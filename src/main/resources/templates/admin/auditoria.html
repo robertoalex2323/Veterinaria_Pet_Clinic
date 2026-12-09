@@ -6,43 +6,56 @@
 </head>
 <body>
 <div th:fragment="content">
-    <div class="admin-header">
-        <div>
-            <h2><i class="fas fa-clipboard-list text-primary"></i> Auditoria</h2>
-            <p>Registro de acciones administrativas con usuario, fecha y hora.</p>
-        </div>
-    </div>
-
-    <div class="card">
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Fecha y hora</th>
-                            <th>Usuario</th>
-                            <th>Accion</th>
-                            <th>Entidad</th>
-                            <th>ID</th>
-                            <th>Detalle</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="log : ${logs}">
-                            <td th:text="${#temporals.format(log.fechaHora, 'dd/MM/yyyy HH:mm:ss')}">-</td>
-                            <td class="fw-bold" th:text="${log.usuario}">admin</td>
-                            <td><span class="badge bg-dark" th:text="${log.accion}">CREAR</span></td>
-                            <td th:text="${log.entidad}">Usuario</td>
-                            <td th:text="${log.entidadId != null ? log.entidadId : '-'}">1</td>
-                            <td th:text="${log.detalle}">Detalle</td>
-                        </tr>
-                        <tr th:if="${#lists.isEmpty(logs)}">
-                            <td colspan="6" class="text-center text-muted py-4">Aun no hay registros de auditoria.</td>
-                        </tr>
-                    </tbody>
-                </table>
+    <div class="admin-page-header">
+        <div class="admin-page-title">
+            <span class="admin-page-icon icon-slate"><i class="fas fa-clipboard-list"></i></span>
+            <div>
+                <h2>Auditoría</h2>
+                <p>Registro de acciones administrativas con usuario, fecha y hora.</p>
             </div>
         </div>
+        <span class="admin-count-chip"><i class="fas fa-history"></i> <strong th:text="${#lists.size(logs)}">0</strong> registros</span>
+    </div>
+
+    <div class="admin-table-card">
+        <div class="admin-table-toolbar">
+            <h3><i class="fas fa-list text-primary"></i> Historial de acciones</h3>
+            <label class="admin-search">
+                <i class="fas fa-search"></i>
+                <input type="search" data-admin-search="tablaAuditoria" placeholder="Buscar usuario, acción, entidad...">
+            </label>
+        </div>
+        <div class="table-responsive">
+            <table class="table admin-table" id="tablaAuditoria">
+                <thead>
+                    <tr>
+                        <th>Fecha y hora</th>
+                        <th>Usuario</th>
+                        <th>Acción</th>
+                        <th>Entidad</th>
+                        <th>ID</th>
+                        <th>Detalle</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="log : ${logs}">
+                        <td>
+                            <span class="cell-main" th:text="${#temporals.format(log.fechaHora, 'dd/MM/yyyy')}">-</span>
+                            <span class="cell-sub" th:text="${#temporals.format(log.fechaHora, 'HH:mm:ss')}">-</span>
+                        </td>
+                        <td class="cell-main"><i class="fas fa-user-circle text-secondary me-1"></i> <span th:text="${log.usuario}">admin</span></td>
+                        <td><span class="admin-pill no-dot pill-dark" th:text="${log.accion}">CREAR</span></td>
+                        <td th:text="${log.entidad}">Usuario</td>
+                        <td class="cell-id" th:text="${log.entidadId != null ? '#' + log.entidadId : '-'}">#1</td>
+                        <td th:text="${log.detalle}">Detalle</td>
+                    </tr>
+                    <tr class="cell-empty" th:if="${#lists.isEmpty(logs)}">
+                        <td colspan="6"><i class="fas fa-clipboard"></i> Aún no hay registros de auditoría.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="admin-no-results"><i class="fas fa-search"></i> Ningún registro coincide con la búsqueda.</div>
     </div>
 </div>
 </body>

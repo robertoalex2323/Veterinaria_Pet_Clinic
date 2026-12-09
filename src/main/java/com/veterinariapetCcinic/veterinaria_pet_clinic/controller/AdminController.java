@@ -297,6 +297,67 @@ public class AdminController {
         return "admin/auditoria";
     }
 
+    // ============ MI PERFIL ============
+    private static final java.util.regex.Pattern EMAIL_PATTERN =
+            java.util.regex.Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+
+    @GetMapping("/perfil")
+    public String perfil(Model model) {
+        usuarioRepository.findByUsername(getNombreUsuario())
+                .ifPresent(usuario -> model.addAttribute("usuario", usuario));
+        return "admin/perfil";
+    }
+
+    @PostMapping("/perfil/actualizar")
+    public String actualizarPerfil(@RequestParam String nombre,
+                                   @RequestParam String email,
+                                   @RequestParam(required = false) String currentPassword,
+                                   @RequestParam(required = false) String newPassword,
+                                   RedirectAttributes redirectAttributes) {
+        String username = getNombreUsuario();
+        try {
+            if (nombre == null || nombre.isBlank()) {
+                throw new IllegalArgumentException("El nombre no puede estar vacío.");
+            }
+            if (email == null || email.isBlank() || !EMAIL_PATTERN.matcher(email.trim()).matches()) {
+                throw new IllegalArgumentException("Ingrese un correo electrónico válido (ejemplo: usuario@dominio.com).");
+            }
+            Usuario usuario = usuarioRepository.findByUsername(username)
+                    .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+
+            usuarioRepository.findByEmail(email.trim()).ifPresent(otro -> {
+                if (!otro.getId().equals(usuario.getId())) {
+                    throw new IllegalArgumentException("El correo '" + email.trim() + "' ya está registrado por otro usuario.");
+                }
+            });
+
+            usuario.setNombre(nombre.trim());
+            usuario.setEmail(email.trim());
+
+            boolean cambioPassword = newPassword != null && !newPassword.isBlank();
+            if (cambioPassword) {
+                if (newPassword.length() < 6) {
+                    throw new IllegalArgumentException("La nueva contraseña debe tener al menos 6 caracteres.");
+                }
+                if (currentPassword == null || !passwordEncoder.matches(currentPassword, usuario.getPassword())) {
+                    throw new IllegalArgumentException("La contraseña actual es incorrecta.");
+                }
+                usuario.setPassword(passwordEncoder.encode(newPassword));
+            }
+
+            usuario.setFechaActualizacion(LocalDateTime.now());
+            usuario.setEditadoPor(username);
+            usuarioRepository.save(usuario);
+            auditLogService.registrar("EDITAR", "Usuario", usuario.getId(), username,
+                    cambioPassword ? "Actualizó su perfil y contraseña" : "Actualizó su perfil");
+            redirectAttributes.addFlashAttribute("success",
+                    cambioPassword ? "Perfil y contraseña actualizados correctamente." : "Perfil actualizado correctamente.");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/perfil";
+    }
+
     private String normalizarRol(String rol) {
         String normalizado = rol != null ? rol.trim().toUpperCase() : "RECEPCIONISTA";
         return ROLES.contains(normalizado) ? normalizado : "RECEPCIONISTA";

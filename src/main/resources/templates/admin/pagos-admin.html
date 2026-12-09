@@ -5,49 +5,95 @@
     <title>Pagos - Administrador</title>
 </head>
 <body>
-<div th:fragment="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="mb-0"><i class="fas fa-money-bill-wave text-primary"></i> Pagos</h2>
-            <p class="text-muted mb-0">Listado de pagos registrados</p>
+<div th:fragment="content"
+     th:with="pagados=${pagos.?[estado == 'PAGADO']},
+              pendientes=${pagos.?[estado == 'PENDIENTE']},
+              anulados=${pagos.?[estado == 'ANULADO']},
+              montosPagados=${pagados.?[monto != null].![monto]}">
+    <div class="admin-page-header">
+        <div class="admin-page-title">
+            <span class="admin-page-icon icon-green"><i class="fas fa-money-bill-wave"></i></span>
+            <div>
+                <h2>Pagos</h2>
+                <p>Listado de pagos registrados en recepción</p>
+            </div>
+        </div>
+        <span class="admin-count-chip"><i class="fas fa-receipt"></i> <strong th:text="${#lists.size(pagos)}">0</strong> pagos</span>
+    </div>
+
+    <div class="admin-summary">
+        <div class="admin-summary-item">
+            <span class="admin-pill estado-pagado">Recaudado</span>
+            <strong th:text="${'S/ ' + #numbers.formatDecimal(#lists.isEmpty(montosPagados) ? 0 : #aggregates.sum(montosPagados), 1, 2)}">S/ 0.00</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill estado-pagado">Pagados</span>
+            <strong th:text="${#lists.size(pagados)}">0</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill estado-pendiente">Pendientes</span>
+            <strong th:text="${#lists.size(pendientes)}">0</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill estado-anulado">Anulados</span>
+            <strong th:text="${#lists.size(anulados)}">0</strong>
         </div>
     </div>
 
-    <div class="card mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Lista de Pagos</h6>
+    <div class="admin-table-card">
+        <div class="admin-table-toolbar">
+            <h3><i class="fas fa-list text-primary"></i> Lista de pagos</h3>
+            <label class="admin-search">
+                <i class="fas fa-search"></i>
+                <input type="search" data-admin-search="tablaPagos" placeholder="Buscar cliente, método, estado...">
+            </label>
         </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>ID</th>
-                            <th>Fecha</th>
-                            <th>Cliente</th>
-                            <th>Monto</th>
-                            <th>Metodo</th>
-                            <th>Estado</th>
-                            <th>Cita</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="pago : ${pagos}">
-                            <td th:text="${pago.id}">1</td>
-                            <td th:text="${pago.fechaPago != null ? #temporals.format(pago.fechaPago, 'dd/MM/yyyy HH:mm') : '-'}">-</td>
-                            <td th:text="${pago.cliente != null ? pago.cliente.nombre : '-'}">-</td>
-                            <td class="fw-bold">S/ <span th:text="${pago.monto != null ? pago.monto : 0}">0</span></td>
-                            <td><span class="badge bg-info" th:text="${pago.metodoPago != null ? pago.metodoPago : '-'}">-</span></td>
-                            <td><span class="badge bg-success" th:text="${pago.estado}">PAGADO</span></td>
-                            <td th:text="${pago.cita != null ? pago.cita.id : '-'}">-</td>
-                        </tr>
-                        <tr th:if="${#lists.isEmpty(pagos)}">
-                            <td colspan="7" class="text-center text-muted py-4">No hay pagos registrados.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+        <div class="table-responsive">
+            <table class="table admin-table" id="tablaPagos">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Fecha</th>
+                        <th>Cliente</th>
+                        <th>Monto</th>
+                        <th>Método</th>
+                        <th>Estado</th>
+                        <th>Comprobante</th>
+                        <th>Cita</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="pago : ${pagos}">
+                        <td class="cell-id" th:text="${'#' + pago.id}">#1</td>
+                        <td>
+                            <span class="cell-main" th:text="${pago.fechaPago != null ? #temporals.format(pago.fechaPago, 'dd/MM/yyyy') : '-'}">-</span>
+                            <span class="cell-sub" th:if="${pago.fechaPago != null}" th:text="${#temporals.format(pago.fechaPago, 'HH:mm')}">00:00</span>
+                        </td>
+                        <td class="cell-main" th:text="${pago.cliente != null ? pago.cliente.nombre : '-'}">-</td>
+                        <td class="cell-money" th:text="${'S/ ' + #numbers.formatDecimal(pago.monto != null ? pago.monto : 0, 1, 2)}">S/ 0.00</td>
+                        <td><span class="admin-pill no-dot pill-info" th:text="${pago.metodoPago != null ? pago.metodoPago : '-'}">-</span></td>
+                        <td>
+                            <span class="admin-pill"
+                                  th:classappend="${pago.estado != null ? 'estado-' + #strings.toLowerCase(pago.estado) : ''}"
+                                  th:text="${pago.estado != null ? pago.estado : '-'}">PAGADO</span>
+                        </td>
+                        <td th:text="${pago.comprobante != null and !#strings.isEmpty(pago.comprobante) ? pago.comprobante : '-'}">-</td>
+                        <td th:text="${pago.cita != null ? '#' + pago.cita.id : '-'}">-</td>
+                        <td class="text-end">
+                            <a class="admin-icon-btn" target="_blank" rel="noopener"
+                               th:href="@{/recepcionista/pagos/ver/{id}(id=${pago.id})}" title="Ver / imprimir comprobante">
+                                <i class="fas fa-file-invoice"></i> Ver
+                            </a>
+                        </td>
+                    </tr>
+                    <tr class="cell-empty" th:if="${#lists.isEmpty(pagos)}">
+                        <td colspan="9"><i class="fas fa-receipt"></i> No hay pagos registrados.</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
+        <div class="admin-no-results"><i class="fas fa-search"></i> Ningún pago coincide con la búsqueda.</div>
     </div>
 </div>
 </body>

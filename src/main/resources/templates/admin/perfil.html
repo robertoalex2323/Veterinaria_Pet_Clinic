@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/sildebar_admin::layout(~{::div#content}, 'perfil')}">
+<head>
+    <title>Mi Perfil - Administrador</title>
+</head>
+<body>
+<div id="content" class="pf"
+     th:with="nom=${usuario != null and usuario.nombre != null and !#strings.isEmpty(usuario.nombre) ? usuario.nombre : nombreUsuario},
+              userLogin=${usuario != null ? usuario.username : nombreUsuario},
+              foto=${usuario != null and usuario.fotoUrl != null and !#strings.isEmpty(usuario.fotoUrl) ? usuario.fotoUrl : null},
+              portada=${usuario != null and usuario.portadaUrl != null and !#strings.isEmpty(usuario.portadaUrl) ? usuario.portadaUrl : null},
+              rolTexto='Administrador',
+              accion=@{/admin/perfil/actualizar}">
+
+    <!-- ============ ENCABEZADO ============ -->
+    <header class="pf-head">
+        <span class="pf-eyebrow"><i class="fas fa-user-gear"></i> Cuenta</span>
+        <h1>Mi perfil</h1>
+        <p>Gestiona tu información personal y la seguridad de tu acceso.</p>
+    </header>
+
+    <!-- ============ TARJETA DE IDENTIDAD ============ -->
+    <section class="pf-card pf-hero">
+        <div class="pf-cover" th:classappend="${portada != null} ? ' has-image' : ''">
+            <img class="pf-cover-img" th:if="${portada != null}" th:src="@{${portada}}" alt="Portada del perfil">
+            <div class="pf-cover-actions">
+                <label class="pf-cover-btn" for="pfPortadaInput" role="button">
+                    <i class="fas fa-camera"></i> <span data-pf-portada-texto th:text="${portada != null ? 'Cambiar portada' : 'Agregar portada'}">Agregar portada</span>
+                </label>
+                <button type="button" class="pf-cover-btn icon" data-pf-quitar="portada" th:hidden="${portada == null}" title="Quitar portada" aria-label="Quitar portada">
+                    <i class="far fa-trash-can"></i>
+                </button>
+            </div>
+            <input type="file" id="pfPortadaInput" accept="image/png,image/jpeg,image/webp,image/gif" data-pf-upload="portada" hidden>
+        </div>
+        <div class="pf-identity">
+            <div class="pf-avatar-wrap">
+                <span class="pf-avatar" th:classappend="${foto != null} ? ' has-image' : ''">
+                    <img th:if="${foto != null}" th:src="@{${foto}}" alt="Foto de perfil">
+                    <span class="pf-initial" th:text="${nom != null and !#strings.isEmpty(nom) ? #strings.toUpperCase(#strings.substring(nom, 0, 1)) : '?'}">U</span>
+                </span>
+                <label class="pf-avatar-btn" for="pfFotoInput" role="button" title="Cambiar foto de perfil" aria-label="Cambiar foto de perfil">
+                    <i class="fas fa-camera"></i>
+                </label>
+                <input type="file" id="pfFotoInput" accept="image/png,image/jpeg,image/webp,image/gif" data-pf-upload="foto" hidden>
+            </div>
+            <div class="pf-who">
+                <h2 th:text="${nom}">Nombre de usuario</h2>
+                <div class="pf-meta">
+                    <span class="pf-badge" th:text="${rolTexto}">Rol</span>
+                    <span><i class="fas fa-at"></i> <span th:text="${userLogin}">usuario</span></span>
+                    <span th:if="${usuario != null and usuario.email != null and !#strings.isEmpty(usuario.email)}"><i class="far fa-envelope"></i> <span th:text="${usuario.email}">correo@dominio.com</span></span>
+                </div>
+            </div>
+            <div class="pf-identity-actions">
+                <label class="pf-btn" for="pfFotoInput" role="button"><i class="fas fa-camera"></i> <span data-pf-foto-texto th:text="${foto != null ? 'Cambiar foto' : 'Agregar foto'}">Agregar foto</span></label>
+                <button type="button" class="pf-btn danger" data-pf-quitar="foto" th:hidden="${foto == null}"><i class="far fa-trash-can"></i> Quitar foto</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ CONFIGURACIÓN ============ -->
+    <div class="pf-layout">
+        <aside class="pf-card pf-nav">
+            <div class="nav flex-column nav-pills" id="v-pills-tab" role="tablist" aria-orientation="vertical">
+                <button class="nav-link active" id="v-pills-perfil-tab" data-bs-toggle="pill" data-bs-target="#v-pills-perfil" type="button" role="tab" aria-controls="v-pills-perfil" aria-selected="true">
+                    <span class="pf-ico"><i class="far fa-id-card"></i></span>
+                    <span><b>Información personal</b><small>Nombre y correo</small></span>
+                </button>
+                <button class="nav-link" id="v-pills-seguridad-tab" data-bs-toggle="pill" data-bs-target="#v-pills-seguridad" type="button" role="tab" aria-controls="v-pills-seguridad" aria-selected="false">
+                    <span class="pf-ico info"><i class="fas fa-shield-halved"></i></span>
+                    <span><b>Seguridad</b><small>Cambio de contraseña</small></span>
+                </button>
+            </div>
+        </aside>
+
+        <section class="pf-card pf-panel">
+            <div class="tab-content" id="v-pills-tabContent">
+
+                <!-- TAB: INFORMACIÓN PERSONAL -->
+                <div class="tab-pane fade show active" id="v-pills-perfil" role="tabpanel" aria-labelledby="v-pills-perfil-tab">
+                    <form th:action="${accion}" method="post">
+                        <header class="pf-panel-head">
+                            <h3>Información personal</h3>
+                            <p>Estos datos se muestran en el sistema y en los documentos que generes.</p>
+                        </header>
+
+                        <div class="pf-panel-body">
+                            <div class="pf-grid">
+                                <div class="pf-field">
+                                    <label for="nombre">Nombre completo <span class="req">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-user"></i></span>
+                                        <input type="text" class="form-control" name="nombre" id="nombre" th:value="${usuario != null ? usuario.nombre : ''}" required>
+                                    </div>
+                                </div>
+                                <div class="pf-field">
+                                    <label for="email">Correo electrónico <span class="req">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="far fa-envelope"></i></span>
+                                        <input type="email" class="form-control" name="email" id="email" th:value="${usuario != null ? usuario.email : ''}" required>
+                                    </div>
+                                </div>
+                                <div class="pf-field">
+                                    <label for="loginUsuario">Usuario de acceso</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-at"></i></span>
+                                        <input type="text" class="form-control" id="loginUsuario" th:value="${userLogin}" disabled readonly>
+                                        <span class="input-group-text pf-lock" title="No editable"><i class="fas fa-lock"></i></span>
+                                    </div>
+                                    <span class="pf-help">El usuario de acceso no se puede modificar.</span>
+                                </div>
+                                <div class="pf-field">
+                                    <label for="rolUsuario">Rol asignado</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-briefcase"></i></span>
+                                        <input type="text" class="form-control" id="rolUsuario" th:value="${rolTexto}" disabled readonly>
+                                        <span class="input-group-text pf-lock" title="No editable"><i class="fas fa-lock"></i></span>
+                                    </div>
+                                    <span class="pf-help">Rol con acceso total al sistema.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <footer class="pf-panel-foot">
+                            <button type="reset" class="pf-btn">Descartar</button>
+                            <button type="submit" class="pf-btn primary"><i class="fas fa-check"></i> Guardar cambios</button>
+                        </footer>
+                    </form>
+                </div>
+
+                <!-- TAB: SEGURIDAD -->
+                <div class="tab-pane fade" id="v-pills-seguridad" role="tabpanel" aria-labelledby="v-pills-seguridad-tab">
+                    <!-- Mismo endpoint que la pestaña de información: perfil.js copia nombre y email en los campos ocultos -->
+                    <form id="formSeguridad" th:action="${accion}" method="post">
+                        <input type="hidden" name="nombre" id="hiddenNombre" th:value="${usuario != null ? usuario.nombre : ''}">
+                        <input type="hidden" name="email" id="hiddenEmail" th:value="${usuario != null ? usuario.email : ''}">
+
+                        <header class="pf-panel-head">
+                            <h3>Cambiar contraseña</h3>
+                            <p>Usa una contraseña que no utilices en otros sitios.</p>
+                        </header>
+
+                        <div class="pf-panel-body">
+                            <div class="pf-tip">
+                                <i class="fas fa-shield-halved"></i>
+                                <p>Una contraseña segura combina <b>mayúsculas</b>, <b>números</b> y <b>símbolos</b>, y tiene al menos 6 caracteres.</p>
+                            </div>
+
+                            <div class="pf-grid">
+                                <div class="pf-field span-all">
+                                    <label for="currentPassword">Contraseña actual</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-key"></i></span>
+                                        <input type="password" class="form-control" name="currentPassword" id="currentPassword" placeholder="Tu contraseña actual" autocomplete="current-password">
+                                        <span class="input-group-text password-toggle" role="button" title="Mostrar u ocultar"><i class="fas fa-eye"></i></span>
+                                    </div>
+                                </div>
+                                <div class="pf-field">
+                                    <label for="newPassword">Nueva contraseña</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-lock"></i></span>
+                                        <input type="password" class="form-control" name="newPassword" id="newPassword" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+                                        <span class="input-group-text password-toggle" role="button" title="Mostrar u ocultar"><i class="fas fa-eye"></i></span>
+                                    </div>
+                                </div>
+                                <div class="pf-field">
+                                    <label for="confirmPassword">Confirmar contraseña</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-lock"></i></span>
+                                        <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" placeholder="Repite la nueva contraseña" autocomplete="new-password">
+                                        <span class="input-group-text password-toggle" role="button" title="Mostrar u ocultar"><i class="fas fa-eye"></i></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <footer class="pf-panel-foot">
+                            <button type="submit" class="pf-btn primary"><i class="fas fa-key"></i> Actualizar contraseña</button>
+                        </footer>
+                    </form>
+                </div>
+
+            </div>
+        </section>
+    </div>
+
+    <script th:src="@{/Js/perfil.js}"></script>
+</div>
+</body>
+</html>

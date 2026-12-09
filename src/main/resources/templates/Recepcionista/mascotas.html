@@ -7,123 +7,259 @@
 </head>
 
 <body>
-    <div th:fragment="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <h2 class="mb-0"><i class="fas fa-paw text-success"></i> Mascotas</h2>
-                <p class="text-muted mb-0">Gestión de pacientes veterinarios</p>
-            </div>
-            <div>
-                <a href="/recepcionista/mascotas/nuevo" class="btn btn-success shadow-sm">
-                    <i class="fas fa-plus fa-sm text-white-50"></i> Nueva Mascota
-                </a>
-            </div>
-        </div>
+    <div th:fragment="content" class="mp">
 
-        <!-- Mensajes de alerta -->
-        <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fas fa-check-circle me-1"></i> <span th:text="${success}"></span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-circle me-1"></i> <span th:text="${error}"></span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-
-        <div class="mascotas-card mb-4 bg-white">
-            <div class="mascotas-card-header d-flex justify-content-between align-items-center">
-                <h6 class="m-0 font-weight-bold text-success">Lista de Mascotas</h6>
-                <div class="d-flex gap-2">
-                    <select id="filtroEspecie" class="form-select form-select-sm border-0 bg-light" style="width: auto;"
-                        onchange="filtrarPorEspecie()">
-                        <option value="">Todas las especies</option>
-                        <option value="perro">Perro</option>
-                        <option value="gato">Gato</option>
-                        <option value="ave">Ave</option>
-                        <option value="exotico">Exótico</option>
-                        <option value="otro">Otro</option>
-                    </select>
-                    <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-light border-0"><i class="fas fa-search"></i></span>
-                        <input type="text" id="buscarMascota" class="form-control bg-light border-0"
-                            placeholder="Buscar mascota...">
-                    </div>
+        <!-- ============ ENCABEZADO ============ -->
+        <header class="mp-head">
+            <div class="mp-title">
+                <span class="mp-title-icon"><i class="fas fa-paw"></i></span>
+                <div>
+                    <h2>Mascotas</h2>
+                    <p>Gestión de pacientes veterinarios</p>
                 </div>
             </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table id="mascotasTable" class="table mascotas-table mascotas-table-hover align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th width="80">Perfil</th>
-                                <th>Mascota</th>
-                                <th>Especie / Raza</th>
-                                <th>Edad</th>
-                                <th>Dueño</th>
-                                <th class="text-center">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:each="mascota : ${mascotas}" th:attr="data-especie=${mascota.especie}">
-                                <td>
-                                    <img th:if="${mascota.fotoUrl != null and !mascota.fotoUrl.empty}"
-                                        th:src="${mascota.fotoUrl}" class="mascota-avatar" alt="Foto">
-                                    <div th:unless="${mascota.fotoUrl != null and !mascota.fotoUrl.empty}"
-                                        class="mascota-avatar-placeholder">
-                                        <i
-                                            th:class="${mascota.especie.toLowerCase() == 'gato' ? 'fas fa-cat' : (mascota.especie.toLowerCase() == 'perro' ? 'fas fa-dog' : 'fas fa-paw')}"></i>
+            <a href="/recepcionista/mascotas/nuevo" class="mp-btn primary">
+                <i class="fas fa-plus"></i> Nueva mascota
+            </a>
+        </header>
+
+        <!-- ============ RESUMEN ============ -->
+        <section class="mp-stats">
+            <article class="mp-stat">
+                <span class="mp-stat-icon"><i class="fas fa-paw"></i></span>
+                <div>
+                    <small>Total de pacientes</small>
+                    <strong th:text="${#lists.size(mascotas)}">0</strong>
+                </div>
+            </article>
+            <article class="mp-stat dog">
+                <span class="mp-stat-icon"><i class="fas fa-dog"></i></span>
+                <div>
+                    <small>Perros</small>
+                    <strong data-mp-count="perro">0</strong>
+                </div>
+            </article>
+            <article class="mp-stat cat">
+                <span class="mp-stat-icon"><i class="fas fa-cat"></i></span>
+                <div>
+                    <small>Gatos</small>
+                    <strong data-mp-count="gato">0</strong>
+                </div>
+            </article>
+            <article class="mp-stat other">
+                <span class="mp-stat-icon"><i class="fas fa-dove"></i></span>
+                <div>
+                    <small>Otras especies</small>
+                    <strong data-mp-count="otras">0</strong>
+                </div>
+            </article>
+        </section>
+
+        <!-- ============ LISTADO ============ -->
+        <section class="mp-card">
+            <div class="mp-toolbar">
+                <div class="mp-chips" role="group" aria-label="Filtrar por especie">
+                    <button type="button" class="mp-chip active" data-especie="">Todas</button>
+                    <button type="button" class="mp-chip" data-especie="perro"><i class="fas fa-dog"></i> Perros</button>
+                    <button type="button" class="mp-chip" data-especie="gato"><i class="fas fa-cat"></i> Gatos</button>
+                    <button type="button" class="mp-chip" data-especie="ave"><i class="fas fa-dove"></i> Aves</button>
+                    <button type="button" class="mp-chip" data-especie="exotico"><i class="fas fa-frog"></i> Exóticos</button>
+                    <button type="button" class="mp-chip" data-especie="otro"><i class="fas fa-paw"></i> Otros</button>
+                </div>
+                <label class="mp-search">
+                    <i class="fas fa-search"></i>
+                    <input type="search" id="mpBuscar" placeholder="Buscar mascota, raza o dueño..." autocomplete="off">
+                </label>
+            </div>
+
+            <div class="table-responsive">
+                <table id="mascotasTable" class="table mp-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Mascota</th>
+                            <th>Especie / Raza</th>
+                            <th>Edad</th>
+                            <th>Dueño</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="mascota : ${mascotas}"
+                            th:with="esp=${mascota.especie != null ? #strings.toLowerCase(mascota.especie) : ''},
+                                     cli=${mascota.cliente}"
+                            th:attr="data-especie=${esp}">
+                            <td>
+                                <div class="mp-pet">
+                                    <span class="mp-photo" th:classappend="${'esp-' + esp}">
+                                        <i th:class="${esp == 'gato' ? 'fas fa-cat' : (esp == 'perro' ? 'fas fa-dog' : (esp == 'ave' ? 'fas fa-dove' : 'fas fa-paw'))}"></i>
+                                        <img th:if="${mascota.fotoUrl != null and !#strings.isEmpty(mascota.fotoUrl)}"
+                                             th:src="${mascota.fotoUrl}" th:alt="${'Foto de ' + mascota.nombre}"
+                                             data-mp-foto onerror="this.remove()">
+                                    </span>
+                                    <div>
+                                        <strong th:text="${mascota.nombre}">Max</strong>
+                                        <small>
+                                            <span th:if="${mascota.sexo != null and !#strings.isEmpty(mascota.sexo)}">
+                                                <i th:class="${#strings.toLowerCase(mascota.sexo).startsWith('h') ? 'fas fa-venus' : 'fas fa-mars'}"></i>
+                                                <span th:text="${mascota.sexo}">Macho</span>
+                                            </span>
+                                            <span th:if="${mascota.color != null and !#strings.isEmpty(mascota.color)}"
+                                                  class="mp-color" th:text="${mascota.color}">Dorado</span>
+                                        </small>
                                     </div>
-                                </td>
-                                <td>
-                                    <div class="fw-bold text-dark" th:text="${mascota.nombre}">Max</div>
-                                    <div class="small text-muted"
-                                        th:text="${mascota.color != null ? mascota.color : ''}">Dorado</div>
-                                </td>
-                                <td>
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle"
-                                        th:text="${mascota.especie}">Perro</span>
-                                    <div class="small text-muted mt-1" th:text="${mascota.raza}">Golden Retriever</div>
-                                </td>
-                                <td>
-                                    <span th:text="${mascota.edad != null ? mascota.edad + ' años' : 'N/A'}">3
-                                        años</span>
-                                </td>
-                                <td>
-                                    <div class="dueño-nombre text-dark fw-medium" th:text="${mascota.cliente.nombre}">
-                                        Juan Perez</div>
-                                    <div class="small text-muted"><i class="fas fa-phone-alt"></i> <span
-                                            th:text="${mascota.cliente.telefono}">987654321</span></div>
-                                </td>
-                                <td class="text-center">
+                                </div>
+                            </td>
+                            <td>
+                                <span class="mp-species" th:classappend="${'esp-' + esp}" th:text="${mascota.especie}">Perro</span>
+                                <div class="mp-sub" th:text="${mascota.raza != null and !#strings.isEmpty(mascota.raza) ? mascota.raza : 'Raza no registrada'}">Golden Retriever</div>
+                            </td>
+                            <td>
+                                <span class="mp-age" th:if="${mascota.edad != null}">
+                                    <i class="fas fa-cake-candles"></i>
+                                    <span th:text="${mascota.edad + (mascota.edad == 1 ? ' año' : ' años')}">3 años</span>
+                                </span>
+                                <span class="mp-sub" th:unless="${mascota.edad != null}">Sin dato</span>
+                            </td>
+                            <td>
+                                <div class="mp-owner" th:if="${cli != null}">
+                                    <span class="mp-owner-avatar"
+                                          th:text="${cli.nombre != null and !#strings.isEmpty(cli.nombre) ? #strings.toUpperCase(#strings.substring(cli.nombre, 0, 1)) : '?'}">J</span>
+                                    <div>
+                                        <a class="mp-owner-name" th:href="@{/recepcionista/clientes/ver/{id}(id=${cli.id})}"
+                                           th:text="${cli.nombre}" title="Ver ficha del cliente">Juan Perez</a>
+                                        <a class="mp-sub mp-phone" th:if="${cli.telefono != null}"
+                                           th:href="${'tel:' + cli.telefono}">
+                                            <i class="fas fa-phone"></i> <span th:text="${cli.telefono}">987654321</span>
+                                        </a>
+                                    </div>
+                                </div>
+                                <span class="mp-sub" th:if="${cli == null}">Sin dueño</span>
+                            </td>
+                            <td class="text-end">
+                                <div class="mp-actions">
                                     <a th:href="@{/recepcionista/mascotas/editar/{id}(id=${mascota.id})}"
-                                        class="btn btn-warning btn-sm text-white" title="Editar">
-                                        <i class="fas fa-edit"></i>
+                                       class="mp-icon-btn edit" title="Editar" aria-label="Editar">
+                                        <i class="fas fa-pen"></i>
                                     </a>
-                                    <a href="javascript:void(0)" class="btn btn-danger btn-sm" title="Eliminar"
-                                        th:onclick="'confirmarEliminacion(' + ${mascota.id} + ')'">
+                                    <button type="button" class="mp-icon-btn delete" title="Eliminar" aria-label="Eliminar"
+                                            th:attr="data-id=${mascota.id},data-nombre=${mascota.nombre}" data-mp-eliminar>
                                         <i class="fas fa-trash"></i>
-                                    </a>
-                                </td>
-                            </tr>
-                            <tr th:if="${mascotas.empty}">
-                                <td colspan="6" class="text-center py-5 text-muted">
-                                    <i class="fas fa-paw fa-3x mb-3 d-block opacity-25"></i>
-                                    No se encontraron mascotas registradas.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mp-empty" th:if="${mascotas.empty}">
+                <span class="mp-empty-icon"><i class="fas fa-paw"></i></span>
+                <h4>Aún no hay mascotas registradas</h4>
+                <p>Registra el primer paciente para empezar a agendar citas.</p>
+                <a href="/recepcionista/mascotas/nuevo" class="mp-btn primary"><i class="fas fa-plus"></i> Nueva mascota</a>
+            </div>
+            <div class="mp-empty" id="mpSinResultados" hidden>
+                <span class="mp-empty-icon"><i class="fas fa-magnifying-glass"></i></span>
+                <h4>Sin resultados</h4>
+                <p>Ninguna mascota coincide con la búsqueda o el filtro.</p>
+            </div>
+
+            <footer class="mp-foot" th:unless="${mascotas.empty}">
+                Mostrando <strong id="mpVisibles" th:text="${#lists.size(mascotas)}">0</strong>
+                de <strong th:text="${#lists.size(mascotas)}">0</strong> mascotas
+            </footer>
+        </section>
+
+        <!-- Vista ampliada de la foto -->
+        <div class="modal fade" id="mpModalFoto" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content mp-photo-modal">
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    <img id="mpFotoGrande" src="" alt="">
+                    <div class="mp-photo-caption" id="mpFotoTitulo">Mascota</div>
                 </div>
             </div>
         </div>
 
-        <script th:src="@{/Js/mascota.js}"></script>
         <script>
-            function confirmarEliminacion(id) {
-                if (confirm('¿Está seguro de eliminar esta mascota? Las citas asociadas podrían perderse.')) {
-                    window.location.href = '/recepcionista/mascotas/eliminar/' + id;
+            (function () {
+                var filas = Array.prototype.slice.call(document.querySelectorAll('#mascotasTable tbody tr'));
+                var buscar = document.getElementById('mpBuscar');
+                var chips = document.querySelectorAll('.mp-chip');
+                var sinResultados = document.getElementById('mpSinResultados');
+                var visiblesEl = document.getElementById('mpVisibles');
+                var especieActiva = '';
+                function normalizar(t) {
+                    return (t || '').toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').trim();
                 }
-            }
+                filas.forEach(function (f) { f.dataset.especie = normalizar(f.dataset.especie); });
+
+                // Contadores por especie
+                var conteo = { perro: 0, gato: 0, otras: 0 };
+                filas.forEach(function (f) {
+                    var e = f.dataset.especie;
+                    if (e === 'perro' || e === 'gato') conteo[e]++; else conteo.otras++;
+                });
+                document.querySelectorAll('[data-mp-count]').forEach(function (el) {
+                    el.textContent = conteo[el.dataset.mpCount] || 0;
+                });
+
+                function aplicar() {
+                    var q = buscar.value.trim().toLowerCase();
+                    var visibles = 0;
+                    filas.forEach(function (f) {
+                        var okEspecie = !especieActiva || f.dataset.especie === especieActiva;
+                        var okTexto = !q || f.textContent.toLowerCase().indexOf(q) !== -1;
+                        var mostrar = okEspecie && okTexto;
+                        f.style.display = mostrar ? '' : 'none';
+                        if (mostrar) visibles++;
+                    });
+                    if (visiblesEl) visiblesEl.textContent = visibles;
+                    sinResultados.hidden = !(filas.length > 0 && visibles === 0);
+                }
+
+                buscar.addEventListener('input', aplicar);
+                chips.forEach(function (chip) {
+                    chip.addEventListener('click', function () {
+                        chips.forEach(function (c) { c.classList.toggle('active', c === chip); });
+                        especieActiva = chip.dataset.especie;
+                        aplicar();
+                    });
+                });
+
+                // Foto ampliada
+                document.querySelectorAll('[data-mp-foto]').forEach(function (img) {
+                    img.addEventListener('click', function () {
+                        document.getElementById('mpFotoGrande').src = img.src;
+                        document.getElementById('mpFotoGrande').alt = img.alt;
+                        document.getElementById('mpFotoTitulo').textContent = img.alt;
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('mpModalFoto')).show();
+                    });
+                });
+
+                // Eliminar con confirmación
+                document.querySelectorAll('[data-mp-eliminar]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var url = '/recepcionista/mascotas/eliminar/' + btn.dataset.id;
+                        var texto = 'Se eliminará a «' + btn.dataset.nombre + '». Las citas asociadas podrían perderse.';
+                        if (!window.Swal) {
+                            if (confirm(texto)) window.location.href = url;
+                            return;
+                        }
+                        Swal.fire({
+                            title: '¿Eliminar mascota?',
+                            text: texto,
+                            icon: 'warning',
+                            showCancelButton: true,
+                            confirmButtonText: 'Sí, eliminar',
+                            cancelButtonText: 'Cancelar',
+                            confirmButtonColor: '#DC2626',
+                            cancelButtonColor: '#64748B',
+                            reverseButtons: true
+                        }).then(function (r) { if (r.isConfirmed) window.location.href = url; });
+                    });
+                });
+            })();
         </script>
     </div>
 </body>
