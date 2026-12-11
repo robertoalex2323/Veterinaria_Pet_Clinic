@@ -95,6 +95,65 @@ with app.app.test_client() as client:
     print(f"         accuracy triaje={m.get('accuracy')}  top-3 diferencial={m['diferencial']['accuracy_top3']}"
           f"  aporte vitales={m.get('aporte_signos_vitales', {}).get('aporte_puntos')} pts")
 
+print("\n--- TRIAJE EN EL CHAT ---")
+import triaje_chat  # noqa: E402
+
+app.SPRING_BASE_URL = "http://127.0.0.1:9"   # sin Spring: historial y guardado fallan rapido
+ORDEN = {n: d["orden"] for n, d in app.NIVELES_TRIAJE.items()}
+
+
+def conversar(sid, *mensajes):
+    app.triaje_sesiones.pop(sid, None)
+    app.session_memory.pop(sid, None)
+    app.chat_histories.pop(sid, None)
+    return [app.build_response(m, sid) for m in mensajes]
+
+
+comprobar(triaje_chat.detectar_especie("mi conejo no come") == "Conejo", "el chat reconoce conejo como especie del modelo")
+comprobar(triaje_chat.detectar_especie("mi iguana no come") == "Exotico", "el chat reconoce iguana (Exotico)")
+comprobar(triaje_chat.detectar_especie("le di avena y esta cansado") == "", "no confunde 'avena' con ave ni 'cansado' con perro")
+h = triaje_chat.extraer_hechos(app.normalize_text("vomitó una sola vez, camina bien, no se golpeó, tiene 4 años, desde ayer"))
+comprobar(h == {"frecuencia": "unica", "movilidad": "normal", "causa": "enfermedad", "duracion_horas": 24, "edad": 4.0},
+          f"extrae frecuencia, movilidad, causa, duracion y edad: {h}")
+comprobar("causa" not in triaje_chat.extraer_hechos("tiene caida de pelo"), "'caida de pelo' no cuenta como golpe")
+comprobar(triaje_chat.extraer_hechos("lleva 2 meses con tos").get("edad") is None, "'lleva 2 meses' es duracion, no edad")
+
+r = conversar("t-golpe", "mi perro se golpeo y no puede caminar")[-1]
+comprobar(r["intent"] == "symptoms" and r["ml_triaje"]["nivel_triaje"] == "EMERGENCIA_CRITICA",
+          "golpe + no puede caminar -> emergencia (antes ni pasaba por el triaje)")
+
+r1, r2 = conversar("t-preg", "mi perro vomita",
+                   "vomita sin parar todo el dia, no tiene fuerzas, no se golpeo, 5 años, desde ayer")
+comprobar(r1["provider"] == "triaje-preguntas" and "una sola vez" in r1["response"],
+          "ante un vomito sin detalles pregunta si fue una vez o es persistente")
+comprobar(ORDEN[r2["ml_triaje"]["nivel_triaje"]] <= 2 and r2["ml_triaje"]["motivos_relato"],
+          "vomito persistente sin fuerzas -> al menos Urgencia alta, con motivos")
+
+r = conversar("t-unavez", "mi perro vomito una vez", "camina bien, no se golpeo, tiene 4 años, desde esta mañana")[-1]
+comprobar(ORDEN[r["ml_triaje"]["nivel_triaje"]] >= 3, "un solo vomito con buen estado general no se marca urgente")
+
+r = conversar("t-conejo", "mi conejo no come")[-1]
+comprobar(r["ml_triaje"]["especie_modelo"] == "Conejo" and ORDEN[r["ml_triaje"]["nivel_triaje"]] <= 2,
+          "conejo que no come: el modelo recibe la especie y queda urgente")
+
+# Gemini simulado que intenta restarle importancia a una emergencia
+original = app.generate_with_gemini
+prompts = []
+def gemini_falso(message, intent, history, session_id, triaje=None):
+    prompts.append(app.build_user_prompt(message, intent, history, session_id, triaje))
+    return "Tranquilo, parece algo leve y puede esperar a manana."
+app.generate_with_gemini = gemini_falso
+try:
+    r = conversar("t-gemini", "a mi perro lo atropellaron")[-1]
+finally:
+    app.generate_with_gemini = original
+comprobar("EVALUACION DE TRIAJE DEL SISTEMA" in prompts[-1] and "Emergencia Veterinaria Inmediata" in prompts[-1],
+          "el prompt de Gemini incluye el nivel de triaje decidido")
+comprobar(r["response"].startswith(f"{app.PAWS} Evaluacion de triaje: Emergencia")
+          and app.AVISO_NIVEL["EMERGENCIA_CRITICA"] in r["response"],
+          "aunque Gemini responda, el nivel y el aviso de emergencia se muestran siempre")
+comprobar(r["provider"] == "scikit-learn-ml+gemini", "provider indica modelo + redaccion de Gemini")
+
 print("\n--- RECOMENDADOR ---")
 productos = [
     {"id": 1, "nombre": "Croquetas Pro Plan Cachorro", "categoria": "Alimento", "descripcion": "alimento para perro cachorro", "stock": 20},

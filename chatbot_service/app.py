@@ -17,6 +17,7 @@ import numpy as np
 
 from ml_features import alertas_signos_vitales, construir_registro
 import recomendador
+import triaje_chat
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -141,6 +142,9 @@ INTENT_KEYWORDS = {
         "emergencia", "urgencia", "convulsion", "convulsiona", "sangra", "sangrado",
         "no respira", "ahoga", "intoxic", "veneno", "atropell", "desmayo",
         "no se levanta", "dolor intenso", "respirar", "atropello", "colapso",
+        "atropellado", "atropellada", "atropellaron", "intoxicado", "intoxicada", "intoxicacion",
+        "envenenado", "envenenada", "convulsiones", "convulsionando", "sangrando", "no responde",
+        "se desmayo", "desmayado", "desmayada",
     ),
     "appointment": (
         "cita", "agendar", "agenda", "reservar", "reserva", "manana", "tarde",
@@ -158,6 +162,10 @@ INTENT_KEYWORDS = {
         "no come", "no quiere comer", "vomita", "vomito", "diarrea", "decaido",
         "tos", "cojea", "dolor", "fiebre", "sangre", "heces", "temblor",
         "rasca", "picazon", "picor",
+        "vomitos", "vomitando", "devuelve", "golpe", "golpeo", "golpeado", "golpeada", "se cayo",
+        "caida", "herida", "herido", "lastimado", "lastimada", "se lastimo", "mordido", "mordida",
+        "accidente", "renguea", "no camina", "no puede caminar", "no se puede parar",
+        "no puede pararse", "no tiene fuerza", "no tiene fuerzas", "sin fuerzas", "no anda",
     ),
     "pets": ("perro", "perros", "perrito", "perritos", "gato", "gatos", "gatito", "gatitos", "conejo", "hamster", "cobayo"),
     "greeting": ("hola", "buenos dias", "buenas tardes", "buenas noches"),
@@ -271,6 +279,14 @@ def extract_session_facts(message):
     if pet_type:
         facts["mascota_tipo"] = pet_type.group(1)
 
+    # Especie con la clasificacion del modelo de triaje y edad: se recuerdan para los mensajes siguientes
+    especie = triaje_chat.detectar_especie(normalized)
+    if especie:
+        facts["especie"] = especie
+    edad = triaje_chat.extraer_hechos(normalized).get("edad")
+    if edad is not None:
+        facts["edad"] = edad
+
     return facts
 
 
@@ -290,6 +306,8 @@ def serialize_memory(session_id):
         "mascota_nombre": "Nombre de mascota",
         "mascota_tipo": "Tipo de mascota",
         "motivo": "Motivo",
+        "especie": "Especie",
+        "edad": "Edad (anios)",
     }
     return "\n".join(f"{labels.get(key, key)}: {value}" for key, value in memory.items())
 
@@ -323,13 +341,9 @@ def has_any_keyword(normalized_message, keywords):
 
 
 def detect_species(normalized_message):
-    if has_any_keyword(normalized_message, ("perro", "perrito", "canino")):
-        return "perro"
-    if has_any_keyword(normalized_message, ("gato", "gatito", "felino")):
-        return "gato"
-    if has_any_keyword(normalized_message, ("conejo", "hamster", "cobayo")):
-        return "mascota pequena"
-    return "mascota"
+    """Nombre de la especie para redactar respuestas ("perro", "conejo", "mascota exotica"...)."""
+    especie = triaje_chat.detectar_especie(normalized_message)
+    return triaje_chat.NOMBRE_ESPECIE.get(especie, "mascota")
 
 
 def contextual_response(message, intent):
@@ -447,7 +461,31 @@ def serialize_history(history):
     return "\n".join(lines)
 
 
-def build_user_prompt(message, intent, history, session_id):
+def build_triage_prompt(triaje):
+    """
+    Bloque del prompt con el triaje ya decidido por el modelo y las reglas clinicas. Gemini solo
+    redacta: no puede cambiar el nivel (el nivel se muestra aparte, encima de su texto).
+    """
+    if not triaje:
+        return ""
+    motivos = "; ".join(triaje.get("motivos_relato") or []) or "sintomas descritos"
+    recomendaciones = "; ".join(triaje.get("recomendaciones", [])[:3])
+    return f"""
+
+EVALUACION DE TRIAJE DEL SISTEMA (decidida por el modelo clinico y reglas de seguridad; es obligatoria):
+Nivel: {triaje['nivel_titulo']}
+Motivos: {motivos}
+Datos del paciente: {triaje.get('datos_paciente') or 'no especificados'}
+Recomendaciones del protocolo: {recomendaciones}
+
+Reglas para esta respuesta:
+- Tu respuesta debe ser coherente con ese nivel. No lo cambies, no lo minimices ni digas que es leve o que puede esperar si el nivel es de emergencia o urgencia.
+- No repitas el titulo del nivel (ya se muestra al usuario) ni menciones porcentajes.
+- Explica en 2 o 3 oraciones que hacer ahora y que vigilar mientras llega a la clinica, usando los datos del paciente.
+- No des diagnosticos definitivos, medicamentos ni dosis.""".rstrip()
+
+
+def build_user_prompt(message, intent, history, session_id, triaje=None):
     return f"""
 Datos recordados de esta sesion:
 {serialize_memory(session_id)}
@@ -459,11 +497,11 @@ Intencion detectada: {intent}
 Mensaje actual del usuario: {message}
 
 Responde como recepcionista veterinaria de Pet Clinic. Mantente natural, breve y util.
-Si el usuario esta dando datos para una cita, interpreta nombre, mascota, dia u horario y pregunta solo el dato que falte.
+Si el usuario esta dando datos para una cita, interpreta nombre, mascota, dia u horario y pregunta solo el dato que falte.{build_triage_prompt(triaje)}
 """.strip()
 
 
-def generate_with_gemini(message, intent, history, session_id):
+def generate_with_gemini(message, intent, history, session_id, triaje=None):
     if not GEMINI_API_KEY:
         return None
 
@@ -478,11 +516,12 @@ def generate_with_gemini(message, intent, history, session_id):
         "contents": [
             {
                 "role": "user",
-                "parts": [{"text": build_user_prompt(message, intent, history, session_id)}],
+                "parts": [{"text": build_user_prompt(message, intent, history, session_id, triaje)}],
             }
         ],
         "generationConfig": {
-            "temperature": GEMINI_TEMPERATURE,
+            # Con triaje la respuesta debe ser predecible: menos temperatura
+            "temperature": min(GEMINI_TEMPERATURE, 0.3) if triaje else GEMINI_TEMPERATURE,
             "maxOutputTokens": GEMINI_MAX_OUTPUT_TOKENS,
         },
     }
@@ -861,38 +900,161 @@ def predict_triaje_ml(especie, edad, temperatura, sintomas, peso=None,
         return None
 
 
+# ---------------------------------------------------------------------------------------------
+# Triaje conversacional (ver triaje_chat.py)
+#   1. Si faltan datos que cambian la urgencia (frecuencia, fuerzas para caminar, golpe o
+#      enfermedad, especie, edad, duracion) se preguntan una vez, salvo que ya sea urgente.
+#   2. El modelo ML estima el nivel con todo el relato del episodio + especie y edad recordadas.
+#   3. Las reglas clinicas del relato solo pueden subir ese nivel.
+#   4. Gemini recibe el nivel decidido y solo redacta; el nivel y el aviso se muestran siempre.
+# ---------------------------------------------------------------------------------------------
+
+# Episodio de triaje por sesion: {"textos", "hechos", "preguntado", "pendiente", "ultimas_preguntas"}
+triaje_sesiones = {}
+
+AVISO_NIVEL = {
+    "EMERGENCIA_CRITICA": (f"{WARNING} Lleva a tu mascota a la clinica de inmediato. "
+                           "No esperes a que mejore ni le des medicamentos caseros."),
+    "URGENCIA_ALTA": f"{WARNING} Necesita atencion veterinaria en las proximas horas; no lo dejes para manana.",
+}
+RECOMENDACION_TRAUMA = ("Mantenerlo quieto y trasladarlo sobre una superficie firme, sin manipular la zona "
+                        "lastimada: tras un golpe puede haber lesiones internas aunque se vea bien.")
+
+
+def _triaje_por_reglas(orden_minimo):
+    """Triaje cuando el modelo ML no esta disponible: nivel de las reglas o, sin ellas, prioridad media."""
+    nivel = ORDEN_A_NIVEL[min(orden_minimo or 3, 3)]
+    datos = NIVELES_TRIAJE[nivel]
+    return {
+        "nivel_triaje": nivel,
+        "nivel_titulo": datos["titulo"],
+        "color_triaje": datos["color"],
+        "confianza": None,
+        "justificacion": "Prioridad estimada con las reglas clinicas del asistente (modelo ML no disponible).",
+        "recomendaciones": list(datos["recomendaciones"]),
+        "provider": "reglas-triaje",
+    }
+
+
+def aplicar_reglas_triaje(ml, orden_minimo, motivos, especie):
+    """Combina la prediccion del modelo con las reglas del relato: las reglas solo suben la prioridad."""
+    triaje = ml if ml else _triaje_por_reglas(orden_minimo)
+    triaje["motivos_relato"] = motivos
+    triaje["escalado_por_relato"] = False
+    if ml and orden_minimo and orden_minimo < NIVELES_TRIAJE[ml["nivel_triaje"]]["orden"]:
+        nivel = ORDEN_A_NIVEL[orden_minimo]
+        datos = NIVELES_TRIAJE[nivel]
+        triaje.update(nivel_triaje=nivel, nivel_titulo=datos["titulo"], color_triaje=datos["color"],
+                      escalado_por_relato=True)
+        triaje["justificacion"] += f" La prioridad se elevo a {datos['nombre']} por: {'; '.join(motivos)}."
+        recomendaciones = list(datos["recomendaciones"])
+        if especie in RECOMENDACION_POR_ESPECIE:
+            recomendaciones.insert(1, RECOMENDACION_POR_ESPECIE[especie])
+        triaje["recomendaciones"] = recomendaciones[:5]
+    return triaje
+
+
+def componer_preguntas(claves):
+    lineas = [f"Entiendo tu preocupacion {PAWS}. Para estimar bien la urgencia necesito unos datos:"]
+    lineas += [f"{i}. {triaje_chat.PREGUNTAS[clave]}" for i, clave in enumerate(claves, 1)]
+    lineas.append("Si mientras tanto empeora (no se levanta, respira con dificultad, convulsiona o sangra), "
+                  "llevalo a la clinica de inmediato.")
+    return "\n".join(lineas)
+
+
+def componer_respuesta_triaje(triaje, texto_gemini):
+    """El nivel y el aviso los fija el sistema; Gemini (si responde) solo aporta la explicacion."""
+    nivel = triaje["nivel_triaje"]
+    partes = [f"{PAWS} Evaluacion de triaje: {triaje['nivel_titulo']}"]
+    if nivel in AVISO_NIVEL:
+        partes.append(AVISO_NIVEL[nivel])
+    if texto_gemini:
+        partes.append(texto_gemini)
+    else:
+        if triaje.get("motivos_relato"):
+            partes.append("Lo que mas pesa en esta evaluacion: " + "; ".join(triaje["motivos_relato"]) + ".")
+        partes.append("Que hacer ahora:\n" + "\n".join(f"- {r}" for r in triaje["recomendaciones"][:3]))
+        if nivel != "EMERGENCIA_CRITICA":
+            partes.append("¿Quieres que coordinemos una cita prioritaria?")
+    partes.append("Esta es una orientacion inicial, no reemplaza la evaluacion del veterinario.")
+    return "\n\n".join(partes)
+
+
+def continua_triaje(episodio, intent, hechos, especie_nueva, normalized_message):
+    """Si hay preguntas de triaje pendientes, decide si el mensaje es la respuesta a ellas."""
+    if not episodio or not episodio.get("pendiente"):
+        return False
+    if hechos or especie_nueva or intent in ("symptoms", "emergency"):
+        return True
+    return intent in ("general", "pets") and len(normalized_message.split()) <= 12
+
+
+def responder_triaje(message, intent, history, session_id, episodio, hechos):
+    """Devuelve (triaje o None si se hicieron preguntas, texto de respuesta, provider)."""
+    episodio["textos"].append(message)
+    episodio["hechos"] = triaje_chat.combinar_hechos(episodio["hechos"], hechos)
+    memoria = session_memory[session_id]
+    especie = memoria.get("especie", "")
+    if "edad" not in episodio["hechos"] and memoria.get("edad") is not None:
+        episodio["hechos"]["edad"] = memoria["edad"]
+
+    relato = " ".join(episodio["textos"])
+    texto = normalize_text(relato)
+    es_emergencia = has_intent_keyword(texto, "emergency")
+    orden, motivos = triaje_chat.evaluar_reglas(episodio["hechos"], especie, texto, es_emergencia)
+
+    # 1. Preguntar lo que falta (una sola ronda; si ya es urgente no se hace esperar al tutor)
+    faltan = triaje_chat.preguntas_faltantes(episodio["hechos"], especie, texto)
+    if faltan and not episodio["preguntado"] and (orden is None or orden > triaje_chat.URGENCIA_ALTA):
+        episodio.update(preguntado=True, pendiente=True, ultimas_preguntas=tuple(faltan))
+        return None, componer_preguntas(faltan), "triaje-preguntas"
+    episodio.update(pendiente=False, ultimas_preguntas=())
+
+    # 2-3. Modelo ML con todo el relato + reglas que solo suben el nivel
+    edad = episodio["hechos"].get("edad")
+    ml = predict_triaje_ml(especie, "" if edad is None else edad, "", relato)
+    triaje = aplicar_reglas_triaje(ml, orden, motivos, especie)
+    triaje["datos_paciente"] = triaje_chat.resumen_hechos(episodio["hechos"], especie)
+    if episodio["hechos"].get("causa") == "trauma":
+        triaje["recomendaciones"].insert(1, RECOMENDACION_TRAUMA)
+
+    # 4. Gemini redacta con el nivel ya decidido
+    texto_gemini = generate_with_gemini(message, intent, history, session_id, triaje)
+    provider = triaje["provider"] + ("+gemini" if texto_gemini else "")
+    return triaje, componer_respuesta_triaje(triaje, texto_gemini), provider
+
+
 def build_response(message, session_id):
     update_session_memory(session_id, message)
     history = get_session_history(session_id)
     intent = detect_intent(message, history)
-    
-    # Si el usuario describe sintomas o emergencias, enriquecer con el modelo ML entrenado
-    ml_triage_info = None
-    if intent in ("symptoms", "emergency"):
-        ml_triage_info = predict_triaje_ml(detect_species(normalize_text(message)), "", "", message)
+    normalized_message = normalize_text(message)
 
-    gemini_response = None
-    if intent != "system_data":
-        gemini_response = generate_with_gemini(message, intent, history, session_id)
-    
-    provider = "gemini" if gemini_response else ("scikit-learn-ml" if ml_triage_info else "local-fallback")
-    
-    if gemini_response:
-        response = gemini_response
-    elif ml_triage_info:
-        recs = " ".join([f"- {r}" for r in ml_triage_info.get("recomendaciones", [])[:2]])
-        response = (
-            f"🐾 He analizado los signos con nuestro modelo de Machine Learning de Pet Clinic:\n"
-            f"**{ml_triage_info['nivel_titulo']}** (Confianza ML: {ml_triage_info['confianza']}%)\n\n"
-            f"{ml_triage_info['justificacion']}\n\n"
-            f"💡 **Recomendación prioritaria:**\n{recs}\n\n"
-            f"¿Deseas que coordinemos una cita veterinaria prioritaria ahora mismo?"
-        )
+    episodio = triaje_sesiones.get(session_id)
+    hechos = triaje_chat.extraer_hechos(normalized_message, (episodio or {}).get("ultimas_preguntas", ()))
+    especie_nueva = triaje_chat.detectar_especie(normalized_message)
+    continua = continua_triaje(episodio, intent, hechos, especie_nueva, normalized_message)
+
+    triaje = None
+    if intent in ("symptoms", "emergency") or continua:
+        if continua and intent not in ("symptoms", "emergency"):
+            intent = "symptoms"   # respuesta a las preguntas de triaje
+        if episodio is None:
+            episodio = triaje_sesiones[session_id] = {
+                "textos": [], "hechos": {}, "preguntado": False, "pendiente": False, "ultimas_preguntas": (),
+            }
+        triaje, response, provider = responder_triaje(message, intent, history, session_id, episodio, hechos)
     else:
-        response = fallback_response(message, intent, history)
+        if episodio:
+            episodio.update(pendiente=False, ultimas_preguntas=())   # el usuario cambio de tema
+        gemini_response = None
+        if intent != "system_data":
+            gemini_response = generate_with_gemini(message, intent, history, session_id)
+        provider = "gemini" if gemini_response else "local-fallback"
+        response = gemini_response or fallback_response(message, intent, history)
 
     save_message(session_id, "user", message, intent=intent, provider="user")
-    confianza_valor = ml_triage_info.get("confianza") if ml_triage_info else None
+    confianza_valor = triaje.get("confianza") if triaje else None
     save_message(session_id, "assistant", response, intent=intent, provider=provider, confianza=confianza_valor)
 
     return {
@@ -902,7 +1064,7 @@ def build_response(message, session_id):
         "history_size": len(chat_histories[session_id]),
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "provider": provider,
-        "ml_triaje": ml_triage_info,
+        "ml_triaje": triaje,
     }
 
 
@@ -1349,6 +1511,7 @@ def reset():
     if session_id:
         chat_histories.pop(session_id, None)
         session_memory.pop(session_id, None)
+        triaje_sesiones.pop(session_id, None)
 
     return jsonify({"status": "ok", "session_id": session_id})
 
