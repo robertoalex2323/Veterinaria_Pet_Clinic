@@ -31,6 +31,7 @@
                     <tr>
                         <th>ID</th>
                         <th>Cliente</th>
+                        <th>Documento</th>
                         <th>Teléfono</th>
                         <th>Email</th>
                         <th>Dirección</th>
@@ -45,13 +46,18 @@
                                   th:text="${cliente.nombre != null and !#strings.isEmpty(cliente.nombre) ? #strings.toUpperCase(#strings.substring(cliente.nombre, 0, 1)) : '?'}">C</span>
                             <span th:text="${cliente.nombre}">Cliente</span>
                         </td>
+                        <td class="text-nowrap">
+                            <span th:if="${cliente.tieneDocumento}" class="badge bg-light text-dark border font-monospace"
+                                  th:text="${cliente.documentoTexto}">DNI 12345678</span>
+                            <span th:unless="${cliente.tieneDocumento}" class="badge bg-warning-subtle text-warning-emphasis">Sin documento</span>
+                        </td>
                         <td><i class="fas fa-phone text-secondary me-1"></i> <span th:text="${cliente.telefono != null ? cliente.telefono : '-'}">999999999</span></td>
                         <td th:text="${cliente.email != null ? cliente.email : '-'}">-</td>
                         <td th:text="${cliente.direccion != null ? cliente.direccion : '-'}">-</td>
                         <td th:text="${cliente.fechaRegistro != null ? #temporals.format(cliente.fechaRegistro, 'dd/MM/yyyy') : '-'}">-</td>
                     </tr>
                     <tr class="cell-empty" th:if="${#lists.isEmpty(clientes)}">
-                        <td colspan="6"><i class="fas fa-users-slash"></i> No hay clientes registrados.</td>
+                        <td colspan="7"><i class="fas fa-users-slash"></i> No hay clientes registrados.</td>
                     </tr>
                 </tbody>
             </table>

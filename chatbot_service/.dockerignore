@@ -1,0 +1,9 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+*.tmp
+casos_reales.csv
+run_chatbot.bat
+run_chatbot.ps1
+reentrenar.ps1

@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,7 @@ import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Cliente;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.model.DocumentoIdentidad;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.DetalleVenta;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Medicamento;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Producto;
@@ -77,11 +79,13 @@ public class VentaService {
         venta.setCliente(cliente);
         procesarDetalles(venta);
         venta.setFecha(LocalDateTime.now());
+        venta.setDescuentoAplicado(BigDecimal.ZERO);
         venta.recalcularTotales();
 
+        // El descuento se resta del precio final (con IGV) y luego se desglosa base/IGV del total
         BigDecimal descuento = aplicarPromociones(venta);
         venta.setDescuentoAplicado(descuento);
-        venta.setTotal(venta.getTotal().subtract(descuento));
+        venta.recalcularTotales();
 
         return ventaRepository.save(venta);
     }
@@ -94,6 +98,20 @@ public class VentaService {
         String nombre = cliente.getNombre().trim();
         String telefono = cliente.getTelefono() != null ? cliente.getTelefono() : "999999999";
 
+        // Documento (opcional en la venta): si viene, es la forma más segura de identificar al cliente
+        String docTipo = DocumentoIdentidad.normalizarTipo(cliente.getDocumentoTipo());
+        String docNumero = DocumentoIdentidad.normalizarNumero(cliente.getDocumentoNumero());
+        if (docNumero != null) {
+            String error = DocumentoIdentidad.validar(docTipo, docNumero);
+            if (error != null) {
+                throw new RuntimeException(error);
+            }
+            Optional<Cliente> porDocumento = clienteRepository.findByDocumentoNumero(docNumero);
+            if (porDocumento.isPresent()) {
+                return porDocumento.get();
+            }
+        }
+
         Cliente existente = clienteRepository.findByNombre(nombre);
         if (existente == null) {
             existente = clienteRepository.findByTelefono(telefono).orElse(null);
@@ -105,7 +123,23 @@ public class VentaService {
             nuevo.setTelefono(telefono);
             nuevo.setEmail(cliente.getEmail() != null ? cliente.getEmail() : "cliente@petclinic.com");
             nuevo.setDireccion(cliente.getDireccion() != null ? cliente.getDireccion() : "No registrada");
+            if (docNumero != null) {
+                nuevo.setDocumentoTipo(docTipo);
+                nuevo.setDocumentoNumero(docNumero);
+            }
             return clienteRepository.save(nuevo);
+        }
+
+        if (docNumero != null) {
+            if (existente.isTieneDocumento()) {
+                // Mismo nombre o teléfono pero otro documento: no se mezclan personas distintas
+                throw new RuntimeException("El cliente " + existente.getNombre() + " ya tiene registrado el "
+                        + existente.getDocumentoTexto() + ". Verifique el documento ingresado.");
+            }
+            // Cliente antiguo sin documento: se completa una sola vez
+            existente.setDocumentoTipo(docTipo);
+            existente.setDocumentoNumero(docNumero);
+            existente = clienteRepository.save(existente);
         }
 
         return existente;
@@ -117,13 +151,16 @@ public class VentaService {
         }
 
         List<DetalleVenta> nuevosDetalles = new ArrayList<>();
+        // Unidades a descontar por producto (si un producto aparece en dos líneas, se suman)
+        java.util.TreeMap<Long, Integer> unidadesPorProducto = new java.util.TreeMap<>();
 
         for (DetalleVenta detalle : venta.getDetalles()) {
+            validarCantidad(detalle.getCantidad());
             if (detalle.getProducto() != null && detalle.getProducto().getId() != null) {
                 Producto producto = productoRepository.findById(detalle.getProducto().getId())
                         .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
 
-                validarStock(producto, detalle.getCantidad());
+                unidadesPorProducto.merge(producto.getId(), detalle.getCantidad(), Integer::sum);
 
                 DetalleVenta nuevo = new DetalleVenta();
                 nuevo.setProducto(producto);
@@ -131,8 +168,6 @@ public class VentaService {
                 nuevo.setPrecioUnitario(detalle.getPrecioUnitario() != null ? detalle.getPrecioUnitario() : producto.getPrecio());
                 nuevo.calcularSubtotal();
                 nuevo.setVenta(venta);
-
-                descuentarStock(producto, detalle.getCantidad());
 
                 nuevosDetalles.add(nuevo);
             } else if (detalle.getMedicamento() != null && detalle.getMedicamento().getId() != null) {
@@ -150,21 +185,35 @@ public class VentaService {
             }
         }
 
+        if (nuevosDetalles.isEmpty()) {
+            throw new RuntimeException("La venta debe tener al menos un producto");
+        }
+
+        // Descuento atómico en la base, en orden de id (evita bloqueos cruzados entre dos ventas).
+        // Si un producto no alcanza, la excepción revierte la transacción completa: también se
+        // devuelven las unidades ya descontadas de los productos anteriores.
+        unidadesPorProducto.forEach((productoId, unidades) -> {
+            if (productoRepository.descontarStockSiAlcanza(productoId, unidades) == 0) {
+                Producto producto = productoRepository.findById(productoId).orElseThrow();
+                Integer disponible = productoRepository.stockActual(productoId);
+                throw new RuntimeException("Stock insuficiente para: " + producto.getNombre()
+                        + ". Disponible: " + (disponible != null ? disponible : 0) + ", solicitado: " + unidades);
+            }
+        });
+
         venta.getDetalles().clear();
         nuevosDetalles.forEach(venta::addDetalle);
     }
 
-    private void validarStock(Producto producto, int cantidad) {
-        if (producto.getStock() < cantidad && producto.getStock() < 999) {
-            throw new RuntimeException("Stock insuficiente para: " + producto.getNombre() +
-                    ". Disponible: " + producto.getStock());
-        }
-    }
+    /** Máximo de unidades por línea: evita errores de tipeo (ej. 1000 en vez de 10). */
+    public static final int MAX_UNIDADES_POR_LINEA = 1000;
 
-    private void descuentarStock(Producto producto, int cantidad) {
-        if (producto.getStock() < 999) {
-            producto.setStock(producto.getStock() - cantidad);
-            productoRepository.save(producto);
+    static void validarCantidad(Integer cantidad) {
+        if (cantidad == null || cantidad <= 0) {
+            throw new RuntimeException("La cantidad de cada producto debe ser mayor a cero.");
+        }
+        if (cantidad > MAX_UNIDADES_POR_LINEA) {
+            throw new RuntimeException("La cantidad por producto no puede superar " + MAX_UNIDADES_POR_LINEA + " unidades.");
         }
     }
 
@@ -204,8 +253,8 @@ public class VentaService {
         .add(mejorDescuentoMonto)
         .add(descuentoProducto);
     
-    if (descuentoTotal.compareTo(venta.getSubtotal()) > 0) {
-        descuentoTotal = venta.getSubtotal();
+    if (descuentoTotal.compareTo(venta.getImporteBruto()) > 0) {
+        descuentoTotal = venta.getImporteBruto();
     }
     
     System.out.println(" Descuento total aplicado: S/ " + descuentoTotal);
@@ -347,10 +396,8 @@ public List<String> obtenerPromocionesAplicables(Venta venta) {
                 .orElseThrow(() -> new RuntimeException("Venta no encontrada"));
         
         for (DetalleVenta detalle : venta.getDetalles()) {
-            if (detalle.getProducto() != null) {
-                Producto producto = detalle.getProducto();
-                producto.setStock(producto.getStock() + detalle.getCantidad());
-                productoRepository.save(producto);
+            if (detalle.getProducto() != null && detalle.getCantidad() != null && detalle.getCantidad() > 0) {
+                productoRepository.devolverStock(detalle.getProducto().getId(), detalle.getCantidad());
             }
         }
         ventaRepository.delete(venta);
@@ -503,8 +550,12 @@ public List<String> obtenerPromocionesAplicables(Venta venta) {
             Font descuentoFont = FontFactory.getFont(FontFactory.HELVETICA, 10, Font.BOLD, new Color(220, 38, 38));
 
             try {
-                String imagePath = "src/main/resources/static/Imagen/Iconos/logo.png";
-                Image logo = Image.getInstance(imagePath);
+                // Se lee del classpath: funciona igual en el IDE y dentro del .jar.
+                byte[] logoBytes;
+                try (java.io.InputStream in = new org.springframework.core.io.ClassPathResource("static/Imagen/Iconos/logo.png").getInputStream()) {
+                    logoBytes = in.readAllBytes();
+                }
+                Image logo = Image.getInstance(logoBytes);
                 logo.setAlignment(Element.ALIGN_CENTER);
                 logo.scaleToFit(120, 120);
                 document.add(logo);
@@ -576,11 +627,12 @@ public List<String> obtenerPromocionesAplicables(Venta venta) {
             document.add(separator2);
             document.add(new Paragraph(" "));
 
-            addTotal(document, "Subtotal: S/ " + venta.getSubtotal(), normalFont);
-            addTotal(document, "IGV (18%): S/ " + venta.getIgv(), normalFont);
-            if (venta.getDescuentoAplicado().compareTo(BigDecimal.ZERO) > 0) {
+            if (venta.getDescuentoAplicado() != null && venta.getDescuentoAplicado().compareTo(BigDecimal.ZERO) > 0) {
+                addTotal(document, "Importe: S/ " + venta.getImporteBruto(), normalFont);
                 addTotal(document, "Descuento: -S/ " + venta.getDescuentoAplicado(), descuentoFont);
             }
+            addTotal(document, "Op. gravada: S/ " + venta.getSubtotal(), normalFont);
+            addTotal(document, "IGV (18%): S/ " + venta.getIgv(), normalFont);
             addTotal(document, "TOTAL: S/ " + venta.getTotal(), boldFontVerde);
 
             document.add(new Paragraph(" "));

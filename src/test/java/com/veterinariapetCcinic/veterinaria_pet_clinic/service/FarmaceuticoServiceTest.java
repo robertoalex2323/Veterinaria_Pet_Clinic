@@ -10,6 +10,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -143,6 +145,47 @@ class FarmaceuticoServiceTest {
         FarmaceuticoService.ValidacionReceta validacion = farmaceuticoService.validarYMarcarReceta(99L);
 
         assertThat(validacion.valida()).isTrue();
+        assertThat(receta.getEstado()).isEqualTo(RecetaEstado.VALIDADA);
+    }
+
+    @Test
+    void dispensarDevuelveLoDescontadoSiOtroMedicamentoYaNoAlcanza() {
+        // La validación ve stock suficiente, pero entre la validación y el descuento otra venta
+        // se llevó el segundo medicamento: el UPDATE atómico devuelve 0 filas.
+        Medicamento amoxicilina = new Medicamento();
+        amoxicilina.setId(1L);
+        amoxicilina.setNombre("Amoxicilina");
+        amoxicilina.setStock(5);
+        Medicamento meloxicam = new Medicamento();
+        meloxicam.setId(2L);
+        meloxicam.setNombre("Meloxicam");
+        meloxicam.setStock(5);
+
+        RecetaMedica receta = new RecetaMedica();
+        receta.setId(77L);
+        receta.setPaciente(new Paciente());
+        receta.setVeterinario(new Veterinario());
+        receta.setEstado(RecetaEstado.VALIDADA);
+        for (Medicamento m : List.of(meloxicam, amoxicilina)) {
+            RecetaItem item = new RecetaItem();
+            item.setReceta(receta);
+            item.setMedicamento(m);
+            item.setCantidad(2);
+            item.setDosis("1 tableta cada 12 h");
+            receta.getItems().add(item);
+        }
+
+        when(recetaRepository.findById(77L)).thenReturn(Optional.of(receta));
+        when(medicamentoRepository.descontarStockSiAlcanza(1L, 2)).thenReturn(1);
+        when(medicamentoRepository.descontarStockSiAlcanza(2L, 2)).thenReturn(0);
+        when(medicamentoRepository.stockActual(2L)).thenReturn(1);
+
+        FarmaceuticoService.DispensaResult resultado = farmaceuticoService.dispensarReceta(77L);
+
+        assertThat(resultado.dispensado()).isFalse();
+        assertThat(resultado.errores()).singleElement().asString().contains("Meloxicam").contains("disponible: 1");
+        verify(medicamentoRepository).devolverStock(1L, 2);
+        verify(recetaRepository, never()).save(any(RecetaMedica.class));
         assertThat(receta.getEstado()).isEqualTo(RecetaEstado.VALIDADA);
     }
 }

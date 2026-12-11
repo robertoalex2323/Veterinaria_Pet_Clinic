@@ -5,110 +5,233 @@
     <title th:text="${proveedor.id != null ? 'Editar Proveedor' : 'Nuevo Proveedor'}">Proveedor</title>
 </head>
 <body>
-<div id="content" th:with="editando=${proveedor.id != null}">
+<div id="content" th:with="editando=${proveedor.id != null},
+                           tieneUbicacion=${proveedor.latitud != null and proveedor.longitud != null}">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
     <!-- ============ ENCABEZADO ============ -->
-    <header class="fx-head">
-        <div>
-            <a th:href="@{/farmaceutico/proveedores}" class="fp-back"><i class="fas fa-arrow-left"></i> Volver a proveedores</a>
+    <nav class="fp-crumbs" aria-label="Ruta">
+        <a th:href="@{/farmaceutico/proveedores}"><i class="fas fa-truck"></i> Proveedores</a>
+        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        <span th:text="${editando ? 'Editar' : 'Nuevo'}">Nuevo</span>
+    </nav>
+    <header class="fx-head fp-form-head">
+        <span class="fp-head-ico" aria-hidden="true"><i th:class="${editando ? 'fas fa-pen-to-square' : 'fas fa-truck-medical'}" class="fas fa-truck-medical"></i></span>
+        <div class="fp-head-text">
             <h1 th:text="${editando ? 'Editar proveedor' : 'Nuevo proveedor'}">Nuevo proveedor</h1>
-            <p th:text="${editando ? 'Actualiza los datos de la empresa proveedora.' : 'Registra una empresa que abastece a la farmacia.'}">Registra una empresa que abastece a la farmacia.</p>
+            <p th:text="${editando ? 'Actualiza los datos de la empresa proveedora.' : 'Registra una empresa que abastece de medicamentos e insumos a la farmacia.'}">Registra una empresa que abastece a la farmacia.</p>
         </div>
+        <span class="fp-head-status" th:classappend="${editando} ? ' is-edit' : ''">
+            <i class="fas fa-circle"></i> <span th:text="${editando ? 'Editando ficha' : 'Nuevo registro'}">Nuevo registro</span>
+        </span>
     </header>
 
-    <div class="fp-form-layout">
-        <!-- ============ FORMULARIO ============ -->
-        <section class="fx-card">
-            <form id="formProveedor" th:action="@{/farmaceutico/proveedores/guardar}" method="post" th:object="${proveedor}">
-                <input type="hidden" name="id" th:value="${proveedor.id}">
+    <form id="formProveedor" class="fp-form-layout" th:action="@{/farmaceutico/proveedores/guardar}" method="post" novalidate>
+        <input type="hidden" name="id" th:value="${proveedor.id}">
+        <input type="hidden" id="latitudInput" name="latitud" th:value="${proveedor.latitud}">
+        <input type="hidden" id="longitudInput" name="longitud" th:value="${proveedor.longitud}">
 
-                <div class="fx-card-body">
-                    <section class="fx-form-section">
-                        <h3><i class="fas fa-building"></i> Datos de la empresa</h3>
-                        <div class="fx-grid c2">
-                            <div class="fx-field span-all">
-                                <label for="nombreInput">Razón social o nombre comercial <span class="req">*</span></label>
-                                <div class="fx-input">
-                                    <i class="fas fa-building"></i>
-                                    <input type="text" id="nombreInput" name="nombre" th:value="${proveedor.nombre}" maxlength="120" placeholder="Ej.: Distribuidora Farma SAC" required>
-                                </div>
-                            </div>
-                            <div class="fx-field">
-                                <label for="rucInput">RUC <span class="req">*</span></label>
-                                <div class="fx-input">
-                                    <i class="far fa-id-card"></i>
-                                    <input type="text" id="rucInput" name="ruc" th:value="${proveedor.ruc}"
-                                           placeholder="20123456789" inputmode="numeric" maxlength="11" required>
-                                </div>
-                                <span class="fx-help">Debe tener exactamente 11 dígitos.</span>
-                            </div>
-                        </div>
-                    </section>
-
-                    <section class="fx-form-section">
-                        <h3><i class="fas fa-address-book"></i> Contacto</h3>
-                        <div class="fx-grid c2">
-                            <div class="fx-field">
-                                <label for="contactoInput">Persona de contacto</label>
-                                <div class="fx-input">
-                                    <i class="fas fa-user-tie"></i>
-                                    <input type="text" id="contactoInput" name="contacto" th:value="${proveedor.contacto}" placeholder="Nombre y apellido">
-                                </div>
-                            </div>
-                            <div class="fx-field">
-                                <label for="telefonoInput">Teléfono</label>
-                                <div class="fx-input">
-                                    <i class="fas fa-phone"></i>
-                                    <input type="tel" id="telefonoInput" name="telefono" th:value="${proveedor.telefono}" placeholder="+51 999 888 777">
-                                </div>
-                            </div>
-                            <div class="fx-field span-all">
-                                <label for="emailInput">Email</label>
-                                <div class="fx-input">
-                                    <i class="fas fa-envelope"></i>
-                                    <input type="email" id="emailInput" name="email" th:value="${proveedor.email}" placeholder="ventas@proveedor.com">
-                                </div>
-                            </div>
-                            <div class="fx-field span-all">
-                                <label for="direccionInput">Dirección</label>
-                                <textarea id="direccionInput" name="direccion" rows="2" placeholder="Av. Principal 123, Lima" th:text="${proveedor.direccion}"></textarea>
-                            </div>
-                        </div>
-                    </section>
+        <div class="fx-card fp-sheet">
+            <!-- ============ EMPRESA ============ -->
+            <section class="fp-sec">
+                <div class="fp-sec-info">
+                    <span class="fp-sec-ico"><i class="fas fa-building"></i></span>
+                    <h2>Empresa</h2>
+                    <p>Datos tributarios con los que el proveedor emite sus facturas.</p>
                 </div>
-
-                <footer class="fp-form-foot">
-                    <span class="fx-footer-note"><span class="req">*</span> Campos obligatorios</span>
-                    <a th:href="@{/farmaceutico/proveedores}" class="fx-btn">Cancelar</a>
-                    <button type="submit" class="fx-btn primary">
-                        <i class="fas fa-check"></i> <span th:text="${editando ? 'Guardar cambios' : 'Guardar proveedor'}">Guardar proveedor</span>
-                    </button>
-                </footer>
-            </form>
-        </section>
-
-        <!-- ============ VISTA PREVIA ============ -->
-        <aside class="fp-preview">
-            <p class="fp-preview-label"><i class="far fa-eye"></i> Vista previa de la tarjeta</p>
-            <article class="fp-card">
-                <header class="fp-card-head">
-                    <span class="fp-avatar"><i class="fas fa-building"></i></span>
-                    <div class="fp-title">
-                        <h3 id="previewNombre" th:text="${proveedor.nombre != null and !#strings.isEmpty(proveedor.nombre) ? proveedor.nombre : 'Nombre del proveedor'}">Nombre del proveedor</h3>
-                        <span class="fp-ruc"><i class="far fa-id-card"></i> <b id="previewRuc" th:text="${'RUC: ' + (proveedor.ruc != null and !#strings.isEmpty(proveedor.ruc) ? proveedor.ruc : '—')}">RUC: —</b></span>
+                <div class="fp-sec-fields fx-grid c2">
+                    <div class="fx-field span-all">
+                        <label for="nombreInput">Razón social o nombre comercial <span class="req">*</span></label>
+                        <div class="fx-input">
+                            <i class="fas fa-building"></i>
+                            <input type="text" id="nombreInput" name="nombre" th:value="${proveedor.nombre}" maxlength="120"
+                                   placeholder="Ej.: Distribuidora Farma SAC" autocomplete="organization" required>
+                        </div>
                     </div>
-                </header>
-                <ul class="fp-details">
-                    <li><i class="fas fa-user-tie"></i> <span id="previewContacto" th:text="${proveedor.contacto != null and !#strings.isEmpty(proveedor.contacto) ? proveedor.contacto : 'Sin contacto registrado'}">Sin contacto registrado</span></li>
-                    <li><i class="fas fa-phone"></i> <span id="previewTelefono" th:text="${proveedor.telefono != null and !#strings.isEmpty(proveedor.telefono) ? proveedor.telefono : 'Sin teléfono registrado'}">Sin teléfono registrado</span></li>
-                    <li><i class="fas fa-envelope"></i> <span id="previewEmail" th:text="${proveedor.email != null and !#strings.isEmpty(proveedor.email) ? proveedor.email : 'Sin email registrado'}">Sin email registrado</span></li>
-                    <li><i class="fas fa-location-dot"></i> <span id="previewDireccion" th:text="${proveedor.direccion != null and !#strings.isEmpty(proveedor.direccion) ? proveedor.direccion : 'Sin dirección registrada'}">Sin dirección registrada</span></li>
-                </ul>
-            </article>
-            <p class="fx-help"><i class="fas fa-circle-info"></i> Así se verá el proveedor en el directorio.</p>
+                    <div class="fx-field">
+                        <label for="rucInput">RUC <span class="req">*</span></label>
+                        <div class="fx-input">
+                            <i class="far fa-id-card"></i>
+                            <input type="text" id="rucInput" name="ruc" th:value="${proveedor.ruc}"
+                                   placeholder="20123456789" inputmode="numeric" maxlength="11" required
+                                   aria-describedby="rucAyuda">
+                            <span class="fp-ruc-count" id="rucContador" aria-hidden="true">0/11</span>
+                        </div>
+                        <span class="fx-help" id="rucAyuda">11 dígitos. Las empresas empiezan con 20.</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============ CONTACTO ============ -->
+            <section class="fp-sec">
+                <div class="fp-sec-info">
+                    <span class="fp-sec-ico"><i class="fas fa-address-book"></i></span>
+                    <h2>Contacto</h2>
+                    <p>Persona a la que se llama para pedidos y reposiciones.</p>
+                </div>
+                <div class="fp-sec-fields fx-grid c2">
+                    <div class="fx-field span-all">
+                        <label for="contactoInput">Persona de contacto <em>opcional</em></label>
+                        <div class="fx-input">
+                            <i class="fas fa-user-tie"></i>
+                            <input type="text" id="contactoInput" name="contacto" th:value="${proveedor.contacto}"
+                                   maxlength="100" placeholder="Nombre y apellido" autocomplete="name">
+                        </div>
+                    </div>
+                    <div class="fx-field">
+                        <label for="telefonoInput">Teléfono <em>opcional</em></label>
+                        <div class="fx-input">
+                            <i class="fas fa-phone"></i>
+                            <input type="tel" id="telefonoInput" name="telefono" th:value="${proveedor.telefono}"
+                                   maxlength="20" placeholder="+51 999 888 777" autocomplete="tel">
+                        </div>
+                    </div>
+                    <div class="fx-field">
+                        <label for="emailInput">Email <em>opcional</em></label>
+                        <div class="fx-input">
+                            <i class="fas fa-envelope"></i>
+                            <input type="email" id="emailInput" name="email" th:value="${proveedor.email}"
+                                   maxlength="120" placeholder="ventas@proveedor.com" autocomplete="email">
+                        </div>
+                        <span class="fx-help fp-email-error" id="emailError" hidden>Revisa el formato del email.</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============ UBICACIÓN ============ -->
+            <section class="fp-sec">
+                <div class="fp-sec-info">
+                    <span class="fp-sec-ico"><i class="fas fa-map-location-dot"></i></span>
+                    <h2>Ubicación</h2>
+                    <p>Marca el local en el mapa y la dirección se completa automáticamente.</p>
+                </div>
+                <div class="fp-sec-fields">
+                    <span class="fp-label" id="direccionLabel">Dirección <em>opcional</em></span>
+                    <button type="button" class="fp-address" id="abrirMapaBtn"
+                            th:classappend="${proveedor.direccion != null and !#strings.isEmpty(proveedor.direccion)} ? ' has-value' : ''"
+                            data-bs-toggle="modal" data-bs-target="#mapaModal" aria-labelledby="direccionLabel direccionTexto">
+                        <span class="fp-address-ico"><i class="fas fa-location-dot"></i></span>
+                        <span class="fp-address-text">
+                            <b id="direccionTexto" th:text="${proveedor.direccion != null and !#strings.isEmpty(proveedor.direccion) ? proveedor.direccion : 'Elegir ubicación en el mapa'}">Elegir ubicación en el mapa</b>
+                            <small id="direccionEstado" th:text="${tieneUbicacion ? 'Ubicación marcada en el mapa · toca para cambiarla' : (proveedor.direccion != null and !#strings.isEmpty(proveedor.direccion) ? 'Sin punto en el mapa · toca para marcarlo' : 'Se abrirá el mapa de Piura')}">Se abrirá el mapa de Piura</small>
+                        </span>
+                        <span class="fp-address-cta"><span>Abrir mapa</span> <i class="fas fa-arrow-right"></i></span>
+                    </button>
+                    <input type="hidden" id="direccionInput" name="direccion" th:value="${proveedor.direccion}">
+
+                    <div class="fp-minimap-wrap" id="miniMapaWrap" th:hidden="${!tieneUbicacion}">
+                        <div id="miniMapa" class="fp-minimap" aria-label="Vista previa de la ubicación"></div>
+                        <button type="button" class="fx-btn sm ghost fp-minimap-clear" id="quitarUbicacionBtn">
+                            <i class="fas fa-xmark"></i> Quitar punto
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============ ACCIONES ============ -->
+            <footer class="fp-sheet-foot">
+                <span class="fx-footer-note"><span class="req">*</span> Campos obligatorios</span>
+                <a th:href="@{/farmaceutico/proveedores}" class="fx-btn">Cancelar</a>
+                <button type="submit" class="fx-btn primary" id="guardarProveedorBtn">
+                    <i class="fas fa-check"></i> <span th:text="${editando ? 'Guardar cambios' : 'Guardar proveedor'}">Guardar proveedor</span>
+                </button>
+            </footer>
+        </div>
+
+        <!-- ============ RESUMEN ============ -->
+        <aside class="fp-preview">
+            <div class="fx-card fp-summary">
+                <div class="fp-summary-head">
+                    <span>Vista previa</span>
+                    <small>Así aparecerá en el directorio</small>
+                </div>
+                <article class="fp-card fp-card-preview">
+                    <header class="fp-card-head">
+                        <span class="fp-avatar" id="previewAvatar"><i class="fas fa-building"></i></span>
+                        <div class="fp-title">
+                            <h3 id="previewNombre" th:text="${proveedor.nombre != null and !#strings.isEmpty(proveedor.nombre) ? proveedor.nombre : 'Nombre del proveedor'}">Nombre del proveedor</h3>
+                            <span class="fp-ruc"><i class="far fa-id-card"></i> <b id="previewRuc" th:text="${'RUC: ' + (proveedor.ruc != null and !#strings.isEmpty(proveedor.ruc) ? proveedor.ruc : '—')}">RUC: —</b></span>
+                        </div>
+                    </header>
+                    <ul class="fp-details">
+                        <li><i class="fas fa-user-tie"></i> <span id="previewContacto" th:text="${proveedor.contacto != null and !#strings.isEmpty(proveedor.contacto) ? proveedor.contacto : 'Sin contacto registrado'}">Sin contacto registrado</span></li>
+                        <li><i class="fas fa-phone"></i> <span id="previewTelefono" th:text="${proveedor.telefono != null and !#strings.isEmpty(proveedor.telefono) ? proveedor.telefono : 'Sin teléfono registrado'}">Sin teléfono registrado</span></li>
+                        <li><i class="fas fa-envelope"></i> <span id="previewEmail" th:text="${proveedor.email != null and !#strings.isEmpty(proveedor.email) ? proveedor.email : 'Sin email registrado'}">Sin email registrado</span></li>
+                        <li><i class="fas fa-location-dot"></i> <span id="previewDireccion" th:text="${proveedor.direccion != null and !#strings.isEmpty(proveedor.direccion) ? proveedor.direccion : 'Sin dirección registrada'}">Sin dirección registrada</span></li>
+                    </ul>
+                </article>
+
+                <div class="fp-progress">
+                    <div class="fp-progress-top">
+                        <span>Ficha completa</span>
+                        <b id="progresoTexto">0%</b>
+                    </div>
+                    <div class="fp-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progresoBarra">
+                        <span id="progresoRelleno"></span>
+                    </div>
+                    <ul class="fp-checks">
+                        <li id="chkNombre"><i class="fas fa-circle-check"></i> Nombre de la empresa</li>
+                        <li id="chkRuc"><i class="fas fa-circle-check"></i> RUC válido</li>
+                        <li id="chkContacto"><i class="fas fa-circle-check"></i> Teléfono o email</li>
+                        <li id="chkUbicacion"><i class="fas fa-circle-check"></i> Punto en el mapa</li>
+                    </ul>
+                </div>
+            </div>
         </aside>
+    </form>
+
+    <!-- ============ MODAL: MAPA ============ -->
+    <div class="modal fade" id="mapaModal" tabindex="-1" aria-labelledby="mapaModalTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-fullscreen-md-down">
+            <div class="modal-content fx-modal">
+                <div class="modal-header">
+                    <span class="fx-modal-icon"><i class="fas fa-map-location-dot"></i></span>
+                    <div>
+                        <h5 class="modal-title" id="mapaModalTitulo">Ubicación del proveedor</h5>
+                        <p class="fx-modal-sub">Haz clic en el mapa o arrastra el marcador: la dirección se escribe sola.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body fp-map-body">
+                    <div class="fp-map-tools">
+                        <div class="fp-map-search">
+                            <div class="fx-input">
+                                <i class="fas fa-magnifying-glass"></i>
+                                <input type="search" id="mapaBuscar" placeholder="Buscar calle, avenida o lugar…" autocomplete="off"
+                                       aria-label="Buscar dirección" aria-controls="mapaSugerencias">
+                            </div>
+                            <ul class="fp-suggestions" id="mapaSugerencias" role="listbox" hidden></ul>
+                        </div>
+                        <button type="button" class="fx-btn" id="miUbicacionBtn"><i class="fas fa-location-crosshairs"></i> <span>Mi ubicación</span></button>
+                    </div>
+
+                    <div class="fp-map-wrap">
+                        <div id="mapaProveedor" class="fp-map" role="application" aria-label="Mapa para elegir la ubicación"></div>
+                        <span class="fp-map-hint" id="mapaHint"><i class="fas fa-hand-pointer"></i> Toca el lugar del local</span>
+                        <span class="fp-map-loading" id="mapaCargando" hidden><i class="fas fa-spinner fa-spin"></i> Buscando dirección…</span>
+                    </div>
+
+                    <div class="fp-map-result">
+                        <label for="mapaDireccion"><i class="fas fa-location-dot"></i> Dirección detectada</label>
+                        <input type="text" id="mapaDireccion" maxlength="200" placeholder="Marca un punto en el mapa…"
+                               th:value="${proveedor.direccion}">
+                        <small id="mapaCoords" class="fp-coords"></small>
+                    </div>
+                </div>
+                <div class="modal-footer fp-map-foot">
+                    <button type="button" class="fx-btn ghost" id="limpiarMapaBtn"><i class="fas fa-eraser"></i> Limpiar</button>
+                    <button type="button" class="fx-btn primary" id="usarDireccionBtn" data-bs-dismiss="modal">
+                        <i class="fas fa-check"></i> Listo
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script th:src="@{/Js/proveedor-farmaceutico.js}"></script>
 </div>
 </body>

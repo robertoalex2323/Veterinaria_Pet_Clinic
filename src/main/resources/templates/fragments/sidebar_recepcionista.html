@@ -119,7 +119,7 @@
                         <i class="fas fa-clinic-medical"></i> <span class="brand-text">Veterinaria Pet Clinic</span>
                     </h4>
                     <div class="d-flex align-items-center">
-                        <link rel="stylesheet" th:href="@{/css/busqueda-universal.css}" th:if="${currentPage == 'agenda' || currentPage == 'citas'}">
+                        <link rel="stylesheet" th:href="@{/Css/busqueda-universal.css}" th:if="${currentPage == 'agenda' || currentPage == 'citas'}">
                         <div class="universal-search-wrap me-3" th:if="${currentPage == 'agenda' || currentPage == 'citas'}">
                             <input id="universalSearchInput" type="text" class="universal-search-input" placeholder="Buscar: cliente o mascota (nombre/telefono)..." autocomplete="off" />
                             <div id="universalSearchDropdown" class="universal-search-dropdown d-none dropdown-menu"></div>

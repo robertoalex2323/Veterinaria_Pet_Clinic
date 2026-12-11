@@ -33,11 +33,14 @@ class CitaServiceTest {
     @Mock
     private AppProperties appProperties;
 
+    @Mock
+    private AuditLogService auditLogService;
+
     private CitaService citaService;
 
     @BeforeEach
     void setUp() {
-        citaService = new CitaService(citaRepository, notificacionService, agendaService, appProperties);
+        citaService = new CitaService(citaRepository, notificacionService, agendaService, appProperties, auditLogService);
     }
 
     @Test

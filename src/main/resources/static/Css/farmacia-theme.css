@@ -33,7 +33,9 @@ body.fx .main-content { background: var(--fx-bg); }
 
 body.fx .content-wrapper {
     padding: 28px 32px 48px;
-    max-width: 1680px;
+    max-width: 1640px;
+    margin-left: auto;
+    margin-right: auto;
 }
 
 body.fx [hidden] { display: none !important; }
@@ -200,8 +202,8 @@ a.fx-kpi:hover {
 .fx-kpi-foot .up { color: var(--fx-ok); }
 .fx-kpi-foot .down { color: var(--fx-bad); }
 
-.fx-kpi.alert { border-color: var(--fx-bad-line); }
-.fx-kpi.alert::before {
+.fx-kpi.is-critical { border-color: var(--fx-bad-line); }
+.fx-kpi.is-critical::before {
     content: "";
     position: absolute;
     left: -1px;

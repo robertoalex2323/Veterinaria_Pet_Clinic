@@ -46,6 +46,19 @@ for especie, edad, temp, peso, fc, fr, sintomas, esperado in casos:
     if especie in ("Conejo", "Ave"):
         comprobar(app.NIVELES_TRIAJE[r["nivel_triaje"]]["orden"] <= 2, f"[{especie}] cuadro grave queda como urgencia o emergencia")
 
+print("\n--- DIAGNOSTICO ESPECIFICO POR ESPECIE ---")
+for especie, sintomas in [("Gato", "control de vacunas"), ("Perro", "control de vacunas"),
+                          ("Gato", "vomitos y no come"), ("Conejo", "control y vacunas")]:
+    r = app.predict_triaje_ml(especie, 2, None, sintomas)
+    sugeridos = [d for g in r["diferencial"] for d in g["diagnosticos"]]
+    print(f"         {especie} / {sintomas}: probable={r['diagnostico_probable']}")
+    comprobar(not any(app._es_de_otra_especie(d, especie) for d in sugeridos),
+              f"[{especie}] no sugiere diagnosticos propios de otra especie")
+grave = app.predict_triaje_ml("Perro", 3, 40.5, "vomitos con sangre y diarrea, decaido, no come", 12, 160, 45)
+print(f"         perro grave: nivel={grave['nivel_triaje']} probable={grave['diagnostico_probable']}")
+comprobar("leve" not in grave["diagnostico_probable"].lower(),
+          "un cuadro urgente no se resume con un diagnostico 'leve'")
+
 print("\n--- SIGNOS VITALES ---")
 base = "control de rutina, come bien y esta activo"
 normal = app.predict_triaje_ml("Gato", 3, 38.6, base, 4.2, 180, 24)
@@ -71,6 +84,11 @@ with app.app.test_client() as client:
 
     res = client.post("/triaje/predecir", json={"especie": "Gato", "temperatura": "38.5", "sintomas": "estornuda y tiene legañas"})
     comprobar(res.status_code == 200 and res.get_json().get("nivel_triaje"), "/triaje/predecir responde")
+
+    res = client.post("/triaje/predecir", json={"especie": "Perro", "sintomas": "asdfasdf qwerty"})
+    d = res.get_json()
+    comprobar(d.get("error") and not d.get("nivel_triaje") and d.get("provider") == "validation",
+              "/triaje/predecir rechaza texto sin sentido (no devuelve nivel ni confianza)")
 
     m = client.get("/triaje/metricas").get_json()
     comprobar(m.get("diferencial", {}).get("accuracy_top3") is not None, "/triaje/metricas incluye el diferencial")

@@ -76,13 +76,27 @@ public class Venta {
         recalcularTotales();
     }
 
-    public void recalcularTotales() {
-        this.subtotal = detalles.stream()
+    /** Suma de precio x cantidad. Los precios del catálogo YA incluyen IGV (precio final al consumidor). */
+    public BigDecimal getImporteBruto() {
+        return detalles.stream()
                 .map(d -> d.getPrecioUnitario().multiply(BigDecimal.valueOf(d.getCantidad())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
-        this.igv = this.subtotal.multiply(IGV_TASA).setScale(2, RoundingMode.HALF_UP);
-        this.total = this.subtotal.add(this.igv).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Precio con IGV incluido (igual que los cobros de recepción):
+     *   total    = importe bruto - descuento
+     *   subtotal = total / 1.18   (operación gravada)
+     *   igv      = total - subtotal
+     * Así subtotal + igv cuadra exacto con el total cobrado.
+     */
+    public void recalcularTotales() {
+        BigDecimal bruto = getImporteBruto();
+        BigDecimal descuento = descuentoAplicado != null ? descuentoAplicado.max(BigDecimal.ZERO).min(bruto) : BigDecimal.ZERO;
+        this.total = bruto.subtract(descuento).setScale(2, RoundingMode.HALF_UP);
+        this.subtotal = this.total.divide(BigDecimal.ONE.add(IGV_TASA), 2, RoundingMode.HALF_UP);
+        this.igv = this.total.subtract(this.subtotal);
     }
 
     public String getFechaFormateada() {

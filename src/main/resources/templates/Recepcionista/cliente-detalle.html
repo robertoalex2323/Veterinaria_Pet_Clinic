@@ -4,124 +4,195 @@
 
 <head>
     <title>Detalle del Cliente</title>
-    <link rel="stylesheet" th:href="@{/css/clientes.css}">
 </head>
 
 <body>
-    <div th:fragment="content">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <h2 class="mb-0"><i class="fas fa-user text-primary"></i> Detalle del Cliente</h2>
-                <p class="text-muted mb-0">Información completa y mascotas del cliente</p>
+    <div th:fragment="content" class="cliente-form-page">
+        <!-- Encabezado -->
+        <div class="cf-hero mb-4">
+            <div class="d-flex align-items-center gap-3">
+                <span class="cf-avatar"
+                    th:text="${cliente.nombre != null and !#strings.isEmpty(cliente.nombre) ? #strings.toUpperCase(#strings.substring(cliente.nombre, 0, 1)) : '?'}">C</span>
+                <div>
+                    <h2 class="mb-1" th:text="${cliente.nombre}">Nombre</h2>
+                    <div class="d-flex flex-wrap align-items-center gap-2 text-muted">
+                        <span th:if="${cliente.tieneDocumento}" class="cf-doc-chip">
+                            <i class="fas fa-id-card"></i> <span th:text="${cliente.documentoTexto}">DNI 12345678</span>
+                        </span>
+                        <a th:unless="${cliente.tieneDocumento}" class="cl-doc-missing"
+                            th:href="@{/recepcionista/clientes/editar/{id}(id=${cliente.id})}">
+                            <i class="fas fa-exclamation-circle"></i> Sin DNI/CE · completar
+                        </a>
+                        <span th:text="|Cliente desde ${cliente.fechaRegistro != null ? #temporals.format(cliente.fechaRegistro, 'dd/MM/yyyy') : '-'}|">Cliente desde</span>
+                    </div>
+                </div>
             </div>
-            <div>
-                <a href="/recepcionista/clientes" class="btn btn-secondary shadow-sm me-2">
-                    <i class="fas fa-arrow-left fa-sm text-white-50"></i> Volver
+            <div class="d-flex gap-2">
+                <a href="/recepcionista/clientes" class="btn btn-light border shadow-sm">
+                    <i class="fas fa-arrow-left me-1"></i> Volver
                 </a>
-                <a th:href="@{/recepcionista/clientes/editar/{id}(id=${cliente.id})}"
-                    class="btn btn-warning shadow-sm text-white">
-                    <i class="fas fa-edit fa-sm text-white-50"></i> Editar
+                <a th:href="@{/recepcionista/clientes/editar/{id}(id=${cliente.id})}" class="btn btn-primary shadow-sm">
+                    <i class="fas fa-pen me-1"></i> Editar
                 </a>
             </div>
         </div>
 
-        <div class="row">
-            <!-- Información del Cliente -->
-            <div class="col-lg-4 mb-4">
-                <div class="card h-100 shadow-sm border-0">
-                    <div class="card-header py-3 bg-primary text-white border-0">
-                        <h6 class="m-0 font-weight-bold"><i class="fas fa-address-card me-2"></i> Perfil</h6>
+        <div class="row g-4">
+            <!-- Perfil -->
+            <div class="col-lg-4">
+                <section class="cf-card h-100">
+                    <div class="cf-card-header">
+                        <span class="cf-step"><i class="fas fa-address-card" style="display:inline"></i></span>
+                        <div>
+                            <h6 class="mb-0 fw-bold">Perfil del cliente</h6>
+                            <small class="text-muted">Identificación y contacto</small>
+                        </div>
                     </div>
-                    <div class="card-body">
-                        <div class="text-center mb-4">
-                            <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center p-3 mb-3"
-                                style="width: 100px; height: 100px;">
-                                <i class="fas fa-user fa-3x text-primary opacity-50"></i>
+                    <div class="p-4">
+                        <div th:if="${cliente.tieneDocumento}" class="cf-id-card mb-4">
+                            <div class="cf-id-card-icon"><i class="fas fa-id-card"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="cf-id-card-label"
+                                    th:text="${cliente.documentoTipo == 'CE' ? 'Carné de extranjería' : 'Documento Nacional de Identidad'}">DNI</div>
+                                <div class="cf-id-card-number" th:text="${cliente.documentoNumero}">12345678</div>
                             </div>
-                            <h4 class="mb-0 fw-bold text-dark" th:text="${cliente.nombre}">Nombre</h4>
-                            <span class="badge bg-success mt-2">Cliente Activo</span>
+                            <i class="fas fa-shield-alt cf-id-card-seal"></i>
                         </div>
 
-                        <ul class="list-group list-group-flush">
-                            <li class="list-group-item px-0 border-0 d-flex justify-content-between align-items-center">
-                                <span><i class="fas fa-phone text-muted me-2"></i> Teléfono</span>
-                                <strong th:text="${cliente.telefono}">-</strong>
+                        <ul class="cd-list">
+                            <li>
+                                <span class="cd-ico"><i class="fab fa-whatsapp"></i></span>
+                                <div>
+                                    <small>Teléfono</small>
+                                    <a th:href="|https://wa.me/51${cliente.telefono}|" target="_blank" rel="noopener"
+                                        th:text="${cliente.telefono}">987654321</a>
+                                </div>
                             </li>
-                            <li class="list-group-item px-0 border-0 d-flex justify-content-between align-items-center">
-                                <span><i class="fas fa-envelope text-muted me-2"></i> Email</span>
-                                <strong
-                                    th:text="${cliente.email != null and !cliente.email.empty ? cliente.email : 'No registrado'}">-</strong>
+                            <li>
+                                <span class="cd-ico"><i class="fas fa-envelope"></i></span>
+                                <div>
+                                    <small>Correo</small>
+                                    <a th:if="${cliente.email != null and !cliente.email.empty}" th:href="|mailto:${cliente.email}|"
+                                        th:text="${cliente.email}">correo</a>
+                                    <span th:unless="${cliente.email != null and !cliente.email.empty}" class="cl-missing">No registrado</span>
+                                </div>
                             </li>
-                            <li class="list-group-item px-0 border-0 d-flex justify-content-between align-items-center">
-                                <span><i class="fas fa-map-marker-alt text-muted me-2"></i> Dirección</span>
-                                <strong
-                                    th:text="${cliente.direccion != null and !cliente.direccion.empty ? cliente.direccion : 'No registrada'}">-</strong>
-                            </li>
-                            <li class="list-group-item px-0 border-0 d-flex justify-content-between align-items-center">
-                                <span><i class="fas fa-calendar-alt text-muted me-2"></i> Registrado el</span>
-                                <strong th:text="${#temporals.format(cliente.fechaRegistro, 'dd/MM/yyyy')}">-</strong>
+                            <li>
+                                <span class="cd-ico"><i class="fas fa-map-marker-alt"></i></span>
+                                <div>
+                                    <small>Dirección</small>
+                                    <a th:if="${cliente.direccion != null and cliente.latitud != null}"
+                                        th:href="|https://www.google.com/maps?q=${cliente.latitud},${cliente.longitud}|"
+                                        target="_blank" rel="noopener" th:text="${cliente.direccion}">Av. Grau</a>
+                                    <span th:if="${cliente.direccion != null and cliente.latitud == null}" th:text="${cliente.direccion}">Av. Grau</span>
+                                    <span th:if="${cliente.direccion == null}" class="cl-missing">No registrada</span>
+                                </div>
                             </li>
                         </ul>
                     </div>
-                </div>
+                </section>
             </div>
 
-            <!-- Mascotas del Cliente -->
-            <div class="col-lg-8 mb-4">
-                <div class="card h-100 shadow-sm border-0">
-                    <div
-                        class="card-header py-3 bg-white d-flex justify-content-between align-items-center border-bottom">
-                        <h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-paw me-2"></i> Mascotas
-                            Registradas</h6>
-                        <a th:href="@{/recepcionista/mascotas/nuevo(clienteId=${cliente.id})}"
-                            class="btn btn-sm btn-outline-primary">
-                            <i class="fas fa-plus"></i> Agregar Mascota
+            <div class="col-lg-8 d-flex flex-column gap-4">
+                <!-- Mascotas -->
+                <section class="cf-card">
+                    <div class="cf-card-header">
+                        <span class="cf-step"><i class="fas fa-paw" style="display:inline"></i></span>
+                        <div class="flex-grow-1">
+                            <h6 class="mb-0 fw-bold">Mascotas</h6>
+                            <small class="text-muted" th:text="|${#lists.size(cliente.mascotas)} registrada(s)|">0 registradas</small>
+                        </div>
+                        <a th:href="@{/recepcionista/mascotas/nuevo(clienteId=${cliente.id})}" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-plus me-1"></i> Agregar mascota
                         </a>
                     </div>
-                    <div class="card-body p-0">
-                        <div th:if="${cliente.mascotas.empty}" class="text-center py-5 text-muted">
-                            <i class="fas fa-cat fa-3x mb-3 d-block opacity-25"></i>
-                            Este cliente no tiene mascotas registradas.
-                        </div>
-
-                        <div th:if="${!cliente.mascotas.empty}" class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Nombre</th>
-                                        <th>Especie / Raza</th>
-                                        <th>Sexo</th>
-                                        <th>Fecha Nacimiento</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr th:each="mascota : ${cliente.mascotas}">
-                                        <td class="fw-bold d-flex align-items-center gap-2">
-                                            <img th:if="${mascota.fotoUrl != null and !mascota.fotoUrl.empty}"
-                                                th:src="${mascota.fotoUrl}"
-                                                class="rounded-circle object-fit-cover shadow-sm border border-white"
-                                                style="width: 35px; height: 35px;" alt="Foto">
-                                            <div th:unless="${mascota.fotoUrl != null and !mascota.fotoUrl.empty}"
-                                                class="rounded-circle bg-light d-flex align-items-center justify-content-center text-primary"
-                                                style="width: 35px; height: 35px; border: 1px dashed #bac8f3;">
-                                                <i class="fas fa-paw fa-sm"></i>
-                                            </div>
-                                            <span th:text="${mascota.nombre}">-</span>
-                                        </td>
-                                        <td>
-                                            <span th:text="${mascota.especie}">-</span> /
-                                            <small class="text-muted" th:text="${mascota.raza}">-</small>
-                                        </td>
-                                        <td th:text="${mascota.sexo}">-</td>
-                                        <td
-                                            th:text="${mascota.fechaNacimiento != null ? #temporals.format(mascota.fechaNacimiento, 'dd/MM/yyyy') : 'N/A'}">
-                                            -</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                    <div th:if="${cliente.mascotas.empty}" class="text-center py-5 text-muted">
+                        <div class="cl-empty-icon mb-2"><i class="fas fa-cat"></i></div>
+                        <div>Este cliente no tiene mascotas registradas.</div>
                     </div>
-                </div>
+                    <div th:unless="${cliente.mascotas.empty}" class="table-responsive">
+                        <table class="table cl-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Mascota</th>
+                                    <th>Especie / raza</th>
+                                    <th>Sexo</th>
+                                    <th>Nacimiento</th>
+                                    <th class="text-end"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="mascota : ${cliente.mascotas}">
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2 fw-semibold">
+                                            <img th:if="${mascota.fotoUrl != null and !mascota.fotoUrl.empty}" th:src="${mascota.fotoUrl}"
+                                                class="cd-pet-photo" alt="Foto">
+                                            <span th:unless="${mascota.fotoUrl != null and !mascota.fotoUrl.empty}" class="cd-pet-photo cd-pet-empty">
+                                                <i class="fas fa-paw"></i></span>
+                                            <span th:text="${mascota.nombre}">Firulais</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span th:text="${mascota.especie}">Perro</span>
+                                        <small class="text-muted d-block" th:text="${mascota.raza}">Mestizo</small>
+                                    </td>
+                                    <td th:text="${mascota.sexo}">Macho</td>
+                                    <td th:text="${mascota.fechaNacimiento != null ? #temporals.format(mascota.fechaNacimiento, 'dd/MM/yyyy') : '—'}">-</td>
+                                    <td class="text-end">
+                                        <a th:href="@{/recepcionista/mascotas/editar/{id}(id=${mascota.id})}" class="cl-action act-edit" title="Editar mascota">
+                                            <i class="fas fa-pen"></i></a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Pagos -->
+                <section class="cf-card">
+                    <div class="cf-card-header">
+                        <span class="cf-step"><i class="fas fa-receipt" style="display:inline"></i></span>
+                        <div class="flex-grow-1">
+                            <h6 class="mb-0 fw-bold">Pagos</h6>
+                            <small class="text-muted">Últimos comprobantes emitidos</small>
+                        </div>
+                        <a th:href="@{/recepcionista/pagos(nuevo=true, clienteId=${cliente.id})}" class="btn btn-sm btn-outline-success">
+                            <i class="fas fa-cash-register me-1"></i> Registrar pago
+                        </a>
+                    </div>
+                    <div th:if="${cliente.pagos.empty}" class="text-center py-4 text-muted small">
+                        <i class="fas fa-receipt me-1"></i> Aún no hay pagos registrados.
+                    </div>
+                    <div th:unless="${cliente.pagos.empty}" class="table-responsive">
+                        <table class="table cl-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Comprobante</th>
+                                    <th>Concepto</th>
+                                    <th>Fecha</th>
+                                    <th class="text-end">Monto</th>
+                                    <th class="text-end"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="pago, it : ${cliente.pagos}" th:if="${it.count <= 5}">
+                                    <td>
+                                        <div class="fw-semibold" th:text="${pago.comprobante != null ? pago.comprobante : '#' + pago.id}">B001-1</div>
+                                        <span class="badge" th:classappend="${pago.estado == 'ANULADO'} ? 'bg-danger-subtle text-danger-emphasis' : 'bg-success-subtle text-success-emphasis'"
+                                            th:text="${pago.estado}">PAGADO</span>
+                                    </td>
+                                    <td th:text="${pago.concepto != null ? pago.concepto : '—'}">Consulta</td>
+                                    <td th:text="${pago.fechaPago != null ? #temporals.format(pago.fechaPago, 'dd/MM/yyyy HH:mm') : '—'}">-</td>
+                                    <td class="text-end fw-bold" th:text="|S/ ${#numbers.formatDecimal(pago.monto, 1, 'COMMA', 2, 'POINT')}|">S/ 0.00</td>
+                                    <td class="text-end">
+                                        <a th:href="@{/recepcionista/pagos/ver/{id}(id=${pago.id})}" class="cl-action act-view" title="Ver pago">
+                                            <i class="fas fa-eye"></i></a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
             </div>
         </div>
     </div>

@@ -66,7 +66,7 @@
                             <div th:each="m : ${grupo.value}"
                                  class="mascota-item"
                                  th:classappend="${mascotaSeleccionada != null and mascotaSeleccionada.id == m.id ? ' mascota-item-active' : ''}"
-                                 th:attr="data-nombre=${m.nombre}, data-dueno=${m.cliente != null ? m.cliente.nombre : ''}, data-id=${m.id}"
+                                 th:attr="data-nombre=${m.nombre}, data-dueno=${m.cliente != null ? m.cliente.nombre + (m.cliente.tieneDocumento ? ' ' + m.cliente.documentoNumero : '') : ''}, data-id=${m.id}"
                                  th:onclick="'cargarHistorial(' + ${m.id} + ')'">
                                 <div class="vx-avatar">
                                     <img th:if="${m.fotoUrl != null and !#strings.isEmpty(m.fotoUrl)}" th:src="${m.fotoUrl}" alt="" loading="lazy" onerror="this.remove()">
@@ -120,6 +120,7 @@
                             <p>
                                 <span th:text="${m.especie}">Especie</span><span th:if="${m.raza != null}"><span class="sep">·</span><span th:text="${m.raza}">Raza</span></span><span th:if="${m.edad != null}"><span class="sep">·</span><span th:text="${m.edad + ' años'}">Edad</span></span>
                                 <span th:if="${m.cliente != null}"><span class="sep">|</span><i class="fas fa-user"></i><span th:text="${m.cliente.nombre}">Dueño</span></span>
+                                <span th:if="${m.cliente != null and m.cliente.tieneDocumento}"><span class="sep">·</span><i class="fas fa-id-card"></i><span th:text="${m.cliente.documentoTexto}">DNI</span></span>
                             </p>
                         </div>
                         <div class="vx-actions">
@@ -164,6 +165,7 @@
                                 <div><dt>Edad</dt><dd th:text="${m.edad != null ? m.edad + ' años' : '-'}">-</dd></div>
                                 <div><dt>Color</dt><dd th:text="${m.color != null ? m.color : '-'}">-</dd></div>
                                 <div><dt>Dueño</dt><dd th:text="${m.cliente != null ? m.cliente.nombre : '-'}">-</dd></div>
+                                <div><dt>DNI / CE del dueño</dt><dd th:text="${m.cliente != null and m.cliente.tieneDocumento ? m.cliente.documentoTexto : 'No registrado'}">-</dd></div>
                                 <div><dt>Alergias</dt><dd th:text="${!#strings.isEmpty(alergia) ? alergia : 'Ninguna'}">-</dd></div>
                                 <div><dt>Estado</dt><dd th:text="${m.estaActivo() ? 'Activo' : 'Dado de baja'}">Activo</dd></div>
                                 <div th:if="${!m.estaActivo()}"><dt>Fecha de baja</dt><dd th:text="${m.fechaBaja != null ? #temporals.format(m.fechaBaja, 'dd/MM/yyyy') : 'Sin fecha'}">Sin fecha</dd></div>

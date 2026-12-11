@@ -67,6 +67,17 @@ public class MlTriajeService {
         return post("/recomendaciones", cuerpo);
     }
 
+    /**
+     * Mensaje del widget de chat (POST /chat del servicio Python). Solo se reenvían el texto y el
+     * identificador de sesión; la respuesta (response, intent, session_id...) vuelve tal cual.
+     */
+    public Map<String, Object> chat(String mensaje, String sessionId) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("message", mensaje);
+        body.put("session_id", sessionId != null ? sessionId : "");
+        return post("/chat", body);
+    }
+
     /** Métricas de evaluación del modelo (accuracy, matriz de confusión, reporte por clase). */
     public Map<String, Object> metricas() {
         return get("/triaje/metricas");

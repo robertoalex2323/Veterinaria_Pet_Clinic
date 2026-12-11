@@ -17,15 +17,22 @@ public class MascotaService {
 
     private final MascotaRepository mascotaRepository;
     private final ClienteRepository clienteRepository;
+    private final AuditLogService auditLogService;
 
-    public MascotaService(MascotaRepository mascotaRepository, ClienteRepository clienteRepository) {
+    public MascotaService(MascotaRepository mascotaRepository, ClienteRepository clienteRepository,
+                          AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
         this.mascotaRepository = mascotaRepository;
         this.clienteRepository = clienteRepository;
     }
 
     @Transactional
     public Mascota guardar(Mascota mascota) {
-        return mascotaRepository.save(mascota);
+        boolean nueva = mascota.getId() == null;
+        Mascota guardada = mascotaRepository.save(mascota);
+        auditLogService.registrarActual(nueva ? "CREAR" : "EDITAR", "Mascota", guardada.getId(),
+                (nueva ? "Registró a la mascota " : "Actualizó a la mascota ") + guardada.getNombre());
+        return guardada;
     }
 
     @Transactional
@@ -34,7 +41,10 @@ public class MascotaService {
         if (optional.isPresent()) {
             Cliente cliente = (Cliente) optional.get();
             mascota.setCliente(cliente);
-            return mascotaRepository.save(mascota);
+            Mascota guardada = mascotaRepository.save(mascota);
+            auditLogService.registrarActual("CREAR", "Mascota", guardada.getId(),
+                    "Registró a la mascota " + guardada.getNombre() + " del cliente " + cliente.getNombre());
+            return guardada;
         }
         throw new RuntimeException("Cliente no encontrado");
     }
@@ -53,7 +63,9 @@ public class MascotaService {
         existente.setColor(mascota.getColor());
         existente.setPeso(mascota.getPeso());
         existente.setFotoUrl(mascota.getFotoUrl());
-        return mascotaRepository.save(existente);
+        Mascota guardada = mascotaRepository.save(existente);
+        auditLogService.registrarActual("EDITAR", "Mascota", guardada.getId(), "Actualizó a la mascota " + guardada.getNombre());
+        return guardada;
     }
 
     public Mascota buscarPorId(Long id) {
@@ -101,7 +113,9 @@ public class MascotaService {
         Mascota mascota = buscarPorId(id);
         mascota.setActivo(false);
         mascota.setFechaBaja(LocalDate.now());
-        return mascotaRepository.save(mascota);
+        Mascota guardada = mascotaRepository.save(mascota);
+        auditLogService.registrarActual("DAR_DE_BAJA", "Mascota", id, "Dio de baja a la mascota " + guardada.getNombre());
+        return guardada;
     }
 
     @Transactional
@@ -109,11 +123,14 @@ public class MascotaService {
         Mascota mascota = buscarPorId(id);
         mascota.setActivo(true);
         mascota.setFechaBaja(null);
-        return mascotaRepository.save(mascota);
+        Mascota guardada = mascotaRepository.save(mascota);
+        auditLogService.registrarActual("READMITIR", "Mascota", id, "Readmitió a la mascota " + guardada.getNombre());
+        return guardada;
     }
 
     @Transactional
     public void eliminar(Long id) {
         mascotaRepository.deleteById(id);
+        auditLogService.registrarActual("ELIMINAR", "Mascota", id, "Eliminó la mascota");
     }
 }

@@ -12,6 +12,9 @@ import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Cliente;
 
 @Repository
 public interface ClienteRepository extends JpaRepository<Cliente, Long> {
+
+    @Query("SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END FROM Pago p WHERE p.cliente.id = :clienteId")
+    boolean tienePagos(@Param("clienteId") Long clienteId);
     
     // ===== BÚSQUEDAS POR CAMPOS =====
     Optional<Cliente> findByTelefono(String telefono);
@@ -22,6 +25,19 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
     Cliente findByNombre(String nombre);
     
     List<Cliente> findByNombreContainingIgnoreCase(String nombre);
+
+    // ===== DOCUMENTO DE IDENTIDAD (DNI / CE) =====
+    Optional<Cliente> findByDocumentoNumero(String documentoNumero);
+
+    boolean existsByDocumentoNumero(String documentoNumero);
+
+    /** Búsqueda general: nombre, teléfono, correo o número de documento. */
+    @Query("SELECT c FROM Cliente c WHERE LOWER(c.nombre) LIKE LOWER(CONCAT('%', :q, '%'))"
+            + " OR c.telefono LIKE CONCAT('%', :q, '%')"
+            + " OR LOWER(c.email) LIKE LOWER(CONCAT('%', :q, '%'))"
+            + " OR UPPER(c.documentoNumero) LIKE UPPER(CONCAT('%', :q, '%'))"
+            + " ORDER BY c.nombre")
+    List<Cliente> buscarGeneral(@Param("q") String q);
     
     // ===== CONSULTAS CON FETCH =====
     @Query("SELECT c FROM Cliente c LEFT JOIN FETCH c.mascotas WHERE c.id = :id")

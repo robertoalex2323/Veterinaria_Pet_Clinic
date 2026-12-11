@@ -2,6 +2,7 @@ package com.veterinariapetCcinic.veterinaria_pet_clinic.service;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 
 import org.springframework.stereotype.Service;
@@ -44,7 +45,9 @@ public class ComprobantePagoPdfService {
         addLogo(documento, 70, 70);
 
         // Título
-        Paragraph titulo = new Paragraph("COMPROBANTE DE PAGO", FONT_TITLE);
+        String tituloTexto = Pago.FACTURA.equals(pago.getTipoComprobante()) ? "FACTURA"
+                : Pago.BOLETA.equals(pago.getTipoComprobante()) ? "BOLETA DE VENTA" : "COMPROBANTE DE PAGO";
+        Paragraph titulo = new Paragraph(tituloTexto, FONT_TITLE);
         titulo.setAlignment(Element.ALIGN_CENTER);
         documento.add(titulo);
 
@@ -67,6 +70,9 @@ public class ComprobantePagoPdfService {
         addField(info, "Fecha:", fechaHora);
         addField(info, "Método de Pago:", safe(pago.getMetodoPago()));
         addField(info, "Estado:", safe(pago.getEstado()));
+        if (Pago.ANULADO.equals(pago.getEstado()) && pago.getMotivoAnulacion() != null) {
+            addField(info, "Motivo anulación:", pago.getMotivoAnulacion());
+        }
 
         documento.add(info);
 
@@ -76,8 +82,17 @@ public class ComprobantePagoPdfService {
         cliente.setWidths(new float[] { 35, 65 });
         cliente.setSpacingAfter(10f);
 
-        addField(cliente, "Cliente:", pago.getCliente() != null ? safe(pago.getCliente().getNombre()) : "---");
-        addField(cliente, "DNI/Teléfono:", pago.getCliente() != null ? safe(pago.getCliente().getTelefono()) : "---");
+        if (Pago.FACTURA.equals(pago.getTipoComprobante())) {
+            addField(cliente, "Razón social:", safe(pago.getRazonSocial()));
+            addField(cliente, "RUC:", safe(pago.getDocumentoNumero()));
+            addField(cliente, "Contacto:", pago.getCliente() != null ? safe(pago.getCliente().getNombre()) : "---");
+        } else {
+            addField(cliente, "Cliente:", pago.getCliente() != null ? safe(pago.getCliente().getNombre()) : "---");
+            if (pago.getDocumentoTexto() != null) {
+                addField(cliente, "Documento:", pago.getDocumentoTexto());
+            }
+        }
+        addField(cliente, "Teléfono:", pago.getCliente() != null ? safe(pago.getCliente().getTelefono()) : "---");
         addField(cliente, "Email:", pago.getCliente() != null ? safe(pago.getCliente().getEmail()) : "---");
         addField(cliente, "Atendido por:", responsable != null && !responsable.isBlank() ? responsable : "---");
 
@@ -93,13 +108,10 @@ public class ComprobantePagoPdfService {
         addHeaderCell(detalle, "CANT.");
         addHeaderCell(detalle, "IMPORTE");
 
-        String desc;
+        String desc = pago.getConcepto() != null ? pago.getConcepto() : "Servicios veterinarios";
         if (pago.getCita() != null && pago.getCita().getMascota() != null) {
-            String mascota = safe(pago.getCita().getMascota().getNombre());
-            String motivo = safe(pago.getCita().getMotivo());
-            desc = "Atención: " + mascota + "\n" + "Motivo: " + motivo;
-        } else {
-            desc = "Cobro general en recepción";
+            desc += "\nPaciente: " + safe(pago.getCita().getMascota().getNombre())
+                    + " · Cita #" + pago.getCita().getId();
         }
 
         detalle.addCell(new PdfPCell(new com.lowagie.text.Phrase(desc, FONT_NORMAL)));
@@ -107,25 +119,24 @@ public class ComprobantePagoPdfService {
         cantCell.setHorizontalAlignment(Element.ALIGN_CENTER);
         detalle.addCell(cantCell);
 
-        String monto = pago.getMonto() != null
-                ? String.format(java.util.Locale.US, "%.2f", pago.getMonto())
-                : "0.00";
+        String monto = pago.getMonto() != null ? round2(pago.getMonto()) : "0.00";
         detalle.addCell(new PdfPCell(new com.lowagie.text.Phrase("S/ " + monto, FONT_BOLD)));
 
 
         documento.add(detalle);
 
         // Totales
-        double total = pago.getMonto() != null ? pago.getMonto() : 0d;
-        double subtotal = total / 1.18;
-        double igv = total - subtotal;
+        // Precio con IGV incluido: base = total / 1.18 e IGV = total - base (cuadra exacto)
+        BigDecimal total = pago.getMonto() != null ? pago.getMonto() : BigDecimal.ZERO;
+        BigDecimal subtotal = pago.getBaseImponible();
+        BigDecimal igv = pago.getIgv();
 
         PdfPTable totales = new PdfPTable(2);
         totales.setWidthPercentage(60);
         totales.setHorizontalAlignment(Element.ALIGN_RIGHT);
         totales.setWidths(new float[] { 50, 50 });
 
-        addResumenRow(totales, "Subtotal:", "S/ " + round2(subtotal), FONT_NORMAL);
+        addResumenRow(totales, "Op. gravada:", "S/ " + round2(subtotal), FONT_NORMAL);
         addResumenRow(totales, "IGV (18%):", "S/ " + round2(igv), FONT_NORMAL);
         addResumenRow(totales, "TOTAL:", "S/ " + round2(total), FONT_TOTAL);
 
@@ -133,7 +144,7 @@ public class ComprobantePagoPdfService {
         documento.add(Chunk.NEWLINE);
 
         Paragraph footer = new Paragraph(
-                "Comprobante válido como respaldo de pago.\nVeterinaria Pet Clinic - Urb. Ignacio Merino, Mz. J, Lt. 38, II Etapa, Piura",
+                "Representación impresa del comprobante. Pendiente de envío electrónico a SUNAT.\nVeterinaria Pet Clinic - Urb. Ignacio Merino, Mz. J, Lt. 38, II Etapa, Piura",
                 FONT_SMALL);
         footer.setAlignment(Element.ALIGN_CENTER);
         documento.add(footer);
@@ -197,8 +208,8 @@ public class ComprobantePagoPdfService {
         table.addCell(valueCell);
     }
 
-    private String round2(double v) {
-        return String.format(java.util.Locale.US, "%.2f", v);
+    private String round2(BigDecimal v) {
+        return v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
     }
 }
 

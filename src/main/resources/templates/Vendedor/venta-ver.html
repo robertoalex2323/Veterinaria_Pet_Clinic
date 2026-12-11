@@ -191,6 +191,9 @@
                     <div style="min-width:0">
                         <div class="dv-k">Cliente</div>
                         <div class="dv-v" th:text="${venta.cliente != null ? venta.cliente.nombre : 'Cliente general'}">Cliente</div>
+                        <div class="dv-s" th:if="${venta.cliente != null and venta.cliente.tieneDocumento}">
+                            <i class="fas fa-id-card me-1"></i><span th:text="${venta.cliente.documentoTexto}"></span>
+                        </div>
                         <div class="dv-s" th:if="${venta.cliente != null and venta.cliente.telefono != null}">
                             <i class="fas fa-phone-alt me-1"></i><span th:text="${venta.cliente.telefono}"></span>
                         </div>
@@ -288,13 +291,19 @@
                         <h6><i class="fas fa-calculator text-success me-2"></i>Resumen</h6>
                     </div>
                     <div class="dv-resumen">
+                        <th:block th:if="${venta.descuentoAplicado != null and venta.descuentoAplicado.signum() > 0}">
+                            <div class="dv-row">
+                                <span>Importe</span>
+                                <span th:text="|S/ ${#numbers.formatDecimal(venta.importeBruto, 1, 'COMMA', 2, 'POINT')}|">S/ 0.00</span>
+                            </div>
+                            <div class="dv-row descuento">
+                                <span><i class="fas fa-tag me-1"></i>Descuento</span>
+                                <span th:text="|- S/ ${#numbers.formatDecimal(venta.descuentoAplicado, 1, 'COMMA', 2, 'POINT')}|">- S/ 0.00</span>
+                            </div>
+                        </th:block>
                         <div class="dv-row">
-                            <span>Subtotal</span>
+                            <span>Op. gravada</span>
                             <span th:text="|S/ ${venta.subtotal != null ? #numbers.formatDecimal(venta.subtotal, 1, 'COMMA', 2, 'POINT') : '0.00'}|">S/ 0.00</span>
-                        </div>
-                        <div class="dv-row descuento" th:if="${venta.descuentoAplicado != null and venta.descuentoAplicado.signum() > 0}">
-                            <span><i class="fas fa-tag me-1"></i>Descuento</span>
-                            <span th:text="|- S/ ${#numbers.formatDecimal(venta.descuentoAplicado, 1, 'COMMA', 2, 'POINT')}|">- S/ 0.00</span>
                         </div>
                         <div class="dv-row">
                             <span>IGV (18%)</span>

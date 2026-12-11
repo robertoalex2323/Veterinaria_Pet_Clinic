@@ -13,15 +13,21 @@
             integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
         <!-- Encabezado -->
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div class="cf-hero mb-4">
             <div class="d-flex align-items-center gap-3">
                 <span class="cf-avatar" id="avatarPreview"
                     th:text="${cliente.nombre != null and !#strings.isEmpty(cliente.nombre) ? #strings.toUpperCase(#strings.substring(cliente.nombre, 0, 1)) : '+'}">+</span>
                 <div>
-                    <h2 class="mb-0" th:text="${cliente.id == null ? 'Nuevo cliente' : 'Editar cliente'}">Nuevo cliente</h2>
-                    <p class="text-muted mb-0"
-                        th:text="${cliente.id == null ? 'Registre los datos de contacto y la dirección del cliente' : 'Actualice los datos de ' + cliente.nombre}">
-                        Complete la información del cliente</p>
+                    <h2 class="mb-1" th:text="${cliente.id == null ? 'Nuevo cliente' : 'Editar cliente'}">Nuevo cliente</h2>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="text-muted"
+                            th:text="${cliente.id == null ? 'Registre la identificación, el contacto y la dirección del cliente' : 'Actualice los datos de ' + cliente.nombre}">
+                            Complete la información del cliente</span>
+                        <span th:if="${documentoBloqueado}" class="cf-doc-chip">
+                            <i class="fas fa-id-card"></i>
+                            <span th:text="${cliente.documentoTexto}">DNI 12345678</span>
+                        </span>
+                    </div>
                 </div>
             </div>
             <a href="/recepcionista/clientes" class="btn btn-light border shadow-sm">
@@ -29,20 +35,108 @@
             </a>
         </div>
 
+        <!-- Error del servidor -->
+        <div th:if="${error}" class="alert alert-danger d-flex align-items-center gap-2 cf-alert" role="alert">
+            <i class="fas fa-exclamation-circle"></i>
+            <span th:text="${error}">Error</span>
+        </div>
+
+        <!-- Progreso -->
+        <ol class="cf-progress" aria-label="Progreso del formulario">
+            <li data-paso="identificacion">
+                <span class="cf-progress-dot"><i class="fas fa-id-card"></i></span>
+                <span class="cf-progress-text"><b>Identificación</b><small>DNI o carné</small></span>
+            </li>
+            <li data-paso="contacto">
+                <span class="cf-progress-dot"><i class="fas fa-address-book"></i></span>
+                <span class="cf-progress-text"><b>Contacto</b><small>Nombre y teléfono</small></span>
+            </li>
+            <li data-paso="direccion">
+                <span class="cf-progress-dot"><i class="fas fa-map-marker-alt"></i></span>
+                <span class="cf-progress-text"><b>Dirección</b><small>Opcional</small></span>
+            </li>
+        </ol>
+
         <form id="clienteForm" novalidate
             th:action="@{${cliente.id == null ? '/recepcionista/clientes/guardar' : '/recepcionista/clientes/actualizar/' + cliente.id}}"
-            th:object="${cliente}" method="post">
+            th:object="${cliente}" method="post" th:attr="data-cliente-id=${cliente.id}">
 
             <input type="hidden" th:field="*{id}" th:if="${cliente.id != null}" />
             <input type="hidden" th:field="*{latitud}" id="latitud" />
             <input type="hidden" th:field="*{longitud}" id="longitud" />
 
             <div class="row g-4">
-                <!-- ============ DATOS DE CONTACTO ============ -->
-                <div class="col-lg-5">
-                    <div class="cf-card h-100">
+                <div class="col-lg-5 d-flex flex-column gap-4">
+
+                    <!-- ============ 1. IDENTIFICACIÓN ============ -->
+                    <section class="cf-card" data-seccion="identificacion">
                         <div class="cf-card-header">
-                            <span class="cf-step">1</span>
+                            <span class="cf-step"><span class="cf-step-num">1</span><i class="fas fa-check"></i></span>
+                            <div class="flex-grow-1">
+                                <h6 class="mb-0 fw-bold">Identificación</h6>
+                                <small class="text-muted" th:text="${documentoBloqueado ? 'Documento registrado' : 'Obligatorio · no se podrá modificar después'}">Obligatorio</small>
+                            </div>
+                            <span th:if="${documentoBloqueado}" class="cf-lock-badge"><i class="fas fa-lock"></i> No editable</span>
+                        </div>
+
+                        <!-- Documento ya registrado: solo lectura -->
+                        <div class="p-4" th:if="${documentoBloqueado}">
+                            <input type="hidden" name="documentoTipo" th:value="${cliente.documentoTipo}">
+                            <input type="hidden" name="documentoNumero" id="documentoNumero" th:value="${cliente.documentoNumero}">
+                            <div class="cf-id-card">
+                                <div class="cf-id-card-icon"><i class="fas fa-id-card"></i></div>
+                                <div class="flex-grow-1">
+                                    <div class="cf-id-card-label"
+                                        th:text="${cliente.documentoTipo == 'CE' ? 'Carné de extranjería' : 'Documento Nacional de Identidad'}">DNI</div>
+                                    <div class="cf-id-card-number" th:text="${cliente.documentoNumero}">12345678</div>
+                                </div>
+                                <i class="fas fa-shield-alt cf-id-card-seal" title="Documento verificado"></i>
+                            </div>
+                            <p class="cf-help mt-3 mb-0">
+                                <i class="fas fa-info-circle"></i>
+                                El documento queda fijo una vez registrado porque identifica al cliente en pagos y boletas.
+                                Si es incorrecto, comuníquese con el administrador del sistema.
+                            </p>
+                        </div>
+
+                        <!-- Documento por registrar -->
+                        <div class="p-4" th:unless="${documentoBloqueado}">
+                            <div class="cf-segmented mb-3" role="radiogroup" aria-label="Tipo de documento">
+                                <input type="radio" class="btn-check" name="documentoTipo" id="docDni" value="DNI"
+                                    th:checked="${cliente.documentoTipo == null or cliente.documentoTipo != 'CE'}">
+                                <label for="docDni"><i class="fas fa-id-card"></i> DNI</label>
+                                <input type="radio" class="btn-check" name="documentoTipo" id="docCe" value="CE"
+                                    th:checked="${cliente.documentoTipo == 'CE'}">
+                                <label for="docCe"><i class="fas fa-passport"></i> Carné de extranjería</label>
+                            </div>
+
+                            <label for="documentoNumero" class="form-label fw-semibold">
+                                Número de documento <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group has-validation">
+                                <span class="input-group-text"><i class="fas fa-fingerprint"></i></span>
+                                <input type="text" id="documentoNumero" name="documentoNumero" class="form-control cf-doc-input"
+                                    th:value="${cliente.documentoNumero}" required maxlength="12"
+                                    inputmode="numeric" autocomplete="off" placeholder="8 dígitos">
+                                <span class="input-group-text cf-doc-counter" id="docContador">0/8</span>
+                                <div class="invalid-feedback" id="docError">El DNI debe tener exactamente 8 dígitos.</div>
+                            </div>
+                            <div class="cf-doc-dup d-none" id="docDuplicado" role="alert">
+                                <i class="fas fa-user-check"></i>
+                                <span>Este documento ya pertenece a <b id="docDuplicadoNombre"></b>.</span>
+                                <a href="#" id="docDuplicadoLink">Ver cliente</a>
+                            </div>
+                            <p class="cf-help mt-2 mb-0">
+                                <i class="fas fa-lock"></i>
+                                Verifíquelo con el documento físico: una vez guardado <b>no se podrá modificar</b>.
+                            </p>
+                        </div>
+                    </section>
+
+                    <!-- ============ 2. DATOS DE CONTACTO ============ -->
+                    <section class="cf-card flex-grow-1" data-seccion="contacto">
+                        <div class="cf-card-header">
+                            <span class="cf-step"><span class="cf-step-num">2</span><i class="fas fa-check"></i></span>
                             <div>
                                 <h6 class="mb-0 fw-bold">Datos de contacto</h6>
                                 <small class="text-muted">Los campos con * son obligatorios</small>
@@ -79,17 +173,17 @@
                                         placeholder="correo@ejemplo.com" autocomplete="email">
                                     <div class="invalid-feedback">Ingrese un correo válido (ej. usuario@dominio.com).</div>
                                 </div>
-                                <div class="form-text"><i class="fas fa-info-circle"></i> Se usa para enviar confirmaciones de citas y comprobantes de pago.</div>
+                                <p class="cf-help mt-2 mb-0"><i class="fas fa-paper-plane"></i> Se usa para enviar confirmaciones de citas y comprobantes de pago.</p>
                             </div>
                         </div>
-                    </div>
+                    </section>
                 </div>
 
-                <!-- ============ DIRECCIÓN CON MAPA ============ -->
+                <!-- ============ 3. DIRECCIÓN CON MAPA ============ -->
                 <div class="col-lg-7">
-                    <div class="cf-card h-100">
+                    <section class="cf-card h-100" data-seccion="direccion">
                         <div class="cf-card-header">
-                            <span class="cf-step">2</span>
+                            <span class="cf-step"><span class="cf-step-num">3</span><i class="fas fa-check"></i></span>
                             <div>
                                 <h6 class="mb-0 fw-bold">Dirección</h6>
                                 <small class="text-muted">Busque la dirección o marque el punto en el mapa: se completa sola</small>
@@ -127,19 +221,24 @@
                                     <i class="fas fa-times"></i>
                                 </button>
                             </div>
-                            <div class="form-text">Puede corregir o agregar referencias (Mz., Lt., Int.) manualmente.</div>
+                            <p class="cf-help mt-2 mb-0">Puede corregir o agregar referencias (Mz., Lt., Int.) manualmente.</p>
                         </div>
-                    </div>
+                    </section>
                 </div>
             </div>
 
             <!-- Acciones -->
             <div class="cf-actions">
-                <a href="/recepcionista/clientes" class="btn btn-light border px-4">Cancelar</a>
-                <button type="submit" class="btn btn-success px-4 fw-semibold" id="btnGuardarCliente">
-                    <i class="fas fa-save me-1"></i>
-                    <span th:text="${cliente.id == null ? 'Registrar cliente' : 'Guardar cambios'}">Guardar cliente</span>
-                </button>
+                <div class="cf-actions-status" id="cfEstado">
+                    <i class="fas fa-circle-notch"></i> <span>Complete los datos obligatorios</span>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="/recepcionista/clientes" class="btn btn-light border px-4">Cancelar</a>
+                    <button type="submit" class="btn btn-success px-4 fw-semibold" id="btnGuardarCliente">
+                        <i class="fas fa-save me-1"></i>
+                        <span th:text="${cliente.id == null ? 'Registrar cliente' : 'Guardar cambios'}">Guardar cliente</span>
+                    </button>
+                </div>
             </div>
         </form>
 

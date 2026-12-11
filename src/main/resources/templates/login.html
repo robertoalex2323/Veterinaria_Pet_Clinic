@@ -71,6 +71,12 @@
                 <i class="fa-solid fa-circle-check"></i>
                 <span>Has cerrado sesión correctamente.</span>
             </div>
+
+            <!-- Alerta: contraseña restablecida con el enlace del correo -->
+            <div th:if="${param.reset}" class="alert alert-success" role="alert">
+                <i class="fa-solid fa-circle-check"></i>
+                <span>Tu contraseña se actualizó. Ya puedes iniciar sesión.</span>
+            </div>
  
             <form th:action="@{/login}" method="POST" id="loginForm" novalidate>
  
@@ -120,7 +126,7 @@
                         <input type="checkbox" name="remember-me" id="rememberMe">
                         <span>Recordarme</span>
                     </label>
-                    <a href="/recuperar-contrasena" class="forgot-link">¿Olvidaste tu contraseña?</a>
+                    <a th:href="@{/recuperar-contrasena}" class="forgot-link">¿Olvidaste tu contraseña?</a>
                 </div>
  
                 <button type="submit" class="btn-login" id="btnLogin">

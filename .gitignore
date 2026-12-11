@@ -5,3 +5,6 @@ logs/
 
 # Vouchers de pago subidos por recepción
 uploads/
+
+# Variables locales (tokens, claves)
+.env

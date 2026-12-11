@@ -11,7 +11,7 @@
             <span class="admin-page-icon icon-rose"><i class="fas fa-calendar-day"></i></span>
             <div>
                 <h2>Agenda</h2>
-                <p>Horarios de atención de los veterinarios</p>
+                <p>Horarios de atención de los veterinarios, del más reciente al más antiguo</p>
             </div>
         </div>
         <span class="admin-count-chip"><i class="fas fa-clock"></i> <strong th:text="${#lists.size(agendas)}">0</strong> horarios</span>
@@ -33,7 +33,7 @@
             <h3><i class="fas fa-list text-primary"></i> Lista de horarios</h3>
             <label class="admin-search">
                 <i class="fas fa-search"></i>
-                <input type="search" data-admin-search="tablaAgenda" placeholder="Buscar fecha, veterinario...">
+                <input type="search" data-admin-search="tablaAgenda" placeholder="Buscar fecha, veterinario, motivo...">
             </label>
         </div>
         <div class="table-responsive">
@@ -46,6 +46,7 @@
                         <th>Duración</th>
                         <th>Veterinario</th>
                         <th>Disponibilidad</th>
+                        <th>Motivo</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -64,9 +65,13 @@
                             <span class="admin-pill" th:classappend="${agenda.disponible == true} ? 'pill-success' : 'pill-danger'"
                                   th:text="${agenda.disponible == true} ? 'Disponible' : 'Ocupado'">Disponible</span>
                         </td>
+                        <td>
+                            <span th:if="${agenda.motivo != null and !#strings.isEmpty(agenda.motivo)}" th:text="${agenda.motivo}">Vacaciones</span>
+                            <span th:unless="${agenda.motivo != null and !#strings.isEmpty(agenda.motivo)}" class="text-muted">—</span>
+                        </td>
                     </tr>
                     <tr class="cell-empty" th:if="${#lists.isEmpty(agendas)}">
-                        <td colspan="6"><i class="fas fa-calendar-xmark"></i> No hay horarios registrados.</td>
+                        <td colspan="7"><i class="fas fa-calendar-xmark"></i> No hay horarios registrados.</td>
                     </tr>
                 </tbody>
             </table>

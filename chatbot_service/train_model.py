@@ -22,10 +22,17 @@ de entrenamiento se generan de forma sintetica (semilla fija) a partir del nivel
 del rango normal de cada especie. Las metricas miden la coherencia del modelo con ese dataset;
 no sustituyen una validacion con historias clinicas reales.
 
+DATOS REALES: si existe casos_reales.csv (lo genera exportar_casos_reales.py a partir de las
+consultas finalizadas en PostgreSQL), esos casos se suman al entrenamiento con sus signos vitales
+medidos (sin aumento sintetico) y una parte se reserva para medir la exactitud sobre casos reales,
+que es la metrica que de verdad importa. Ver reentrenar.ps1 para el flujo completo.
+
 Genera modelo_triaje_clinico.pkl y metricas_modelo.json.
-Uso:  py -3 train_model.py
+Uso:  py -3 train_model.py [--sin-datos-reales] [--casos-reales ruta.csv]
 """
 
+import argparse
+import csv
 import json
 import os
 import random
@@ -54,9 +61,16 @@ from ml_features import (
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "modelo_triaje_clinico.pkl")
 METRICS_PATH = os.path.join(BASE_DIR, "metricas_modelo.json")
+CASOS_REALES_PATH = os.path.join(BASE_DIR, "casos_reales.csv")
 
 SEMILLA = 42
 AUMENTOS_POR_CASO = 6
+# Cada caso real se repite este numero de veces en el entrenamiento: los redactados a mano se
+# multiplican por AUMENTOS_POR_CASO, y sin esta repeticion los reales pesarian poco.
+REPETICIONES_CASO_REAL = 3
+# Por debajo de este numero de casos reales no se reserva evaluacion (todos van a entrenamiento).
+MIN_CASOS_REALES_EVALUACION = 20
+NIVELES_VALIDOS = ("EMERGENCIA_CRITICA", "URGENCIA_ALTA", "PRIORIDAD_MEDIA", "CONSULTA_GENERAL")
 
 # Dataset de entrenamiento clinico veterinario para triaje en Piura
 # Incluye variedad de sintomas en espanol, coloquiales y tecnicos, con sus categorias y patologias
@@ -246,12 +260,62 @@ GRUPOS_DIFERENCIALES = [
 PESO_TIPICO_KG = {"Perro": (3.0, 35.0), "Gato": (2.5, 6.5), "Ave": (0.03, 0.9), "Conejo": (1.0, 4.5), "Exotico": (0.05, 3.0)}
 
 
-def grupo_diferencial(diagnostico):
+def grupo_diferencial(diagnostico, estricto=True):
     texto = diagnostico.lower()
     for grupo, claves in GRUPOS_DIFERENCIALES:
         if any(c in texto for c in claves):
             return grupo
+    if not estricto:
+        return None
     raise ValueError(f"Diagnostico sin grupo diferencial asignado: {diagnostico!r}")
+
+
+def cargar_casos_reales(ruta):
+    """
+    Lee casos_reales.csv. Cada caso: {"registro", "nivel", "diagnostico", "grupo"}.
+    "grupo" es None si el diagnostico escrito por el veterinario no encaja en GRUPOS_DIFERENCIALES:
+    ese caso se usa para el triaje pero no para el diferencial.
+    """
+    if not ruta or not os.path.exists(ruta):
+        return []
+    casos = []
+    with open(ruta, encoding="utf-8", newline="") as f:
+        for fila in csv.DictReader(f):
+            nivel = (fila.get("nivel") or "").strip()
+            sintomas = (fila.get("sintomas") or "").strip()
+            if nivel not in NIVELES_VALIDOS or len(sintomas) < 5:
+                continue
+            diagnostico = (fila.get("diagnostico") or "").strip()
+            casos.append({
+                "registro": construir_registro(
+                    fila.get("especie"), fila.get("edad"), fila.get("peso"), fila.get("temperatura"),
+                    fila.get("frecuencia_cardiaca"), fila.get("frecuencia_respiratoria"), sintomas),
+                "nivel": nivel,
+                "diagnostico": diagnostico,
+                "grupo": grupo_diferencial(diagnostico, estricto=False) if diagnostico else None,
+            })
+    return casos
+
+
+def dividir_casos_reales(reales):
+    """80/20 estratificado por nivel cuando hay suficientes casos; si no, todos a entrenamiento."""
+    if len(reales) < MIN_CASOS_REALES_EVALUACION:
+        return reales, []
+    niveles = [c["nivel"] for c in reales]
+    estratos = niveles if min(Counter(niveles).values()) >= 2 else None
+    idx_train, idx_test = train_test_split(list(range(len(reales))), test_size=0.20,
+                                           random_state=SEMILLA, stratify=estratos)
+    return [reales[i] for i in idx_train], [reales[i] for i in idx_test]
+
+
+def agregar_reales(reales, X_triaje, y_nivel, X_dif, y_grupo, repeticiones):
+    for caso in reales:
+        for _ in range(repeticiones):
+            X_triaje.append(caso["registro"])
+            y_nivel.append(caso["nivel"])
+            if caso["grupo"]:
+                X_dif.append(caso["registro"])
+                y_grupo.append(caso["grupo"])
 
 
 def casos_base():
@@ -410,9 +474,11 @@ def aporte_signos_vitales(pipeline, X, y):
             "aporte_puntos": round((con - sin) * 100, 1)}
 
 
-def entrenar_y_evaluar():
+def entrenar_y_evaluar(ruta_casos_reales=CASOS_REALES_PATH):
     rng = random.Random(SEMILLA)
     casos = casos_base()
+    reales = cargar_casos_reales(ruta_casos_reales)
+    reales_train, reales_test = dividir_casos_reales(reales)
     niveles = [c[4] for c in casos]
 
     # El split se hace por CASO original (antes de aumentar) para que las variantes sinteticas
@@ -422,16 +488,25 @@ def entrenar_y_evaluar():
 
     X_train, yn_train, yg_train = expandir(casos, idx_train, rng)
     X_test, yn_test, yg_test = expandir(casos, idx_test, rng)
+    # El diferencial usa listas propias: los casos reales sin grupo solo entran al triaje.
+    Xd_train, Xd_test = list(X_train), list(X_test)
+    agregar_reales(reales_train, X_train, yn_train, Xd_train, yg_train, REPETICIONES_CASO_REAL)
+    agregar_reales(reales_test, X_test, yn_test, Xd_test, yg_test, 1)
 
     print(f"Casos base: {len(casos)} ({len(idx_train)} entrenamiento / {len(idx_test)} evaluacion)")
+    print(f"Casos reales ({ruta_casos_reales or 'desactivados'}): {len(reales)} "
+          f"({len(reales_train)} entrenamiento / {len(reales_test)} evaluacion)")
     print(f"Registros tras aumento: {len(X_train)} / {len(X_test)}")
+    # Composicion del dataset de entrenamiento/evaluacion (lo muestra el panel del administrador)
+    casos_redactados = len(casos)
+    registros_reales = len(reales_train) * REPETICIONES_CASO_REAL + len(reales_test)
     print("Especies:", dict(Counter(c[0] for c in casos)))
 
     # ---------------- Triaje ----------------
     triaje = crear_pipeline("triaje")
     triaje.fit(X_train, yn_train)
     pred = triaje.predict(X_test)
-    clases = sorted(set(niveles))
+    clases = sorted(set(niveles) | {c["nivel"] for c in reales})
     accuracy = accuracy_score(yn_test, pred)
     cm = confusion_matrix(yn_test, pred, labels=clases)
     reporte = classification_report(yn_test, pred, labels=clases, output_dict=True, zero_division=0)
@@ -445,9 +520,19 @@ def entrenar_y_evaluar():
 
     # ---------------- Diferencial ----------------
     diferencial = crear_pipeline("diferencial")
-    diferencial.fit(X_train, yg_train)
-    dif_top1 = accuracy_score(yg_test, diferencial.predict(X_test))
-    dif_top3 = exactitud_top_k(diferencial, X_test, yg_test, k=3)
+    diferencial.fit(Xd_train, yg_train)
+    dif_top1 = accuracy_score(yg_test, diferencial.predict(Xd_test))
+    dif_top3 = exactitud_top_k(diferencial, Xd_test, yg_test, k=3)
+
+    # ---------------- Evaluacion solo con casos reales ----------------
+    metricas_reales = {"total": len(reales), "entrenamiento": len(reales_train), "evaluacion": len(reales_test),
+                       "por_nivel": dict(Counter(c["nivel"] for c in reales)),
+                       "por_especie": dict(Counter(c["registro"]["especie"] or "Desconocida" for c in reales))}
+    if reales_test:
+        y_real = [c["nivel"] for c in reales_test]
+        pred_real = triaje.predict([c["registro"] for c in reales_test])
+        metricas_reales["accuracy"] = round(accuracy_score(y_real, pred_real), 4)
+        metricas_reales["matriz_confusion"] = confusion_matrix(y_real, pred_real, labels=clases).tolist()
 
     print("\n==========================================")
     print("RESULTADOS DE EVALUACION (casos no vistos)")
@@ -458,14 +543,26 @@ def entrenar_y_evaluar():
     print(cm)
     print("Exactitud por especie:", por_especie)
     print(f"Diferencial - top-1: {dif_top1 * 100:.2f}%  top-3: {dif_top3 * 100:.2f}%")
+    if "accuracy" in metricas_reales:
+        print(f"Triaje - exactitud SOLO en casos reales no vistos: {metricas_reales['accuracy'] * 100:.2f}% "
+              f"({len(reales_test)} casos)")
+    elif reales:
+        print(f"Casos reales insuficientes para evaluar (minimo {MIN_CASOS_REALES_EVALUACION}): "
+              "todos se usan para entrenar.")
 
     aporte = aporte_signos_vitales(triaje, X_test, yn_test)
     print("Aporte de los signos vitales al triaje:", aporte)
 
     # ---------------- Modelo final con todos los casos ----------------
     X_all, yn_all, yg_all = expandir(casos, range(len(casos)), random.Random(SEMILLA + 1))
+    Xd_all = list(X_all)
+    agregar_reales(reales, X_all, yn_all, Xd_all, yg_all, REPETICIONES_CASO_REAL)
     triaje_final = crear_pipeline("triaje").fit(X_all, yn_all)
-    diferencial_final = crear_pipeline("diferencial").fit(X_all, yg_all)
+    diferencial_final = crear_pipeline("diferencial").fit(Xd_all, yg_all)
+
+    # Los casos reales con diagnostico reconocido tambien se suman a la base de casos parecidos
+    casos = casos + [(c["registro"]["especie"], None, None, c["registro"]["sintomas"], c["nivel"],
+                      c["diagnostico"], c["grupo"]) for c in reales if c["grupo"]]
 
     # Base de casos para sugerir el diagnostico especifico mas parecido
     registros_casos = [construir_registro(c[0], sintomas=c[3]) for c in casos]
@@ -479,6 +576,7 @@ def entrenar_y_evaluar():
         "especies": list(ESPECIES),
         "casos_base": len(casos),
         "registros_entrenamiento": len(X_all),
+        "casos_reales": len(reales),
         "accuracy": accuracy,
         "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
@@ -495,7 +593,9 @@ def entrenar_y_evaluar():
         "casos_vectorizador": vectorizador_casos,
         "casos_matriz": matriz_casos,
         "metadata": metadata,
-    }, MODEL_PATH, compress=3)
+    }, MODEL_PATH + ".tmp", compress=3)
+    # Escritura atomica: app.py recarga el .pkl al detectar el cambio y no debe leerlo a medias.
+    os.replace(MODEL_PATH + ".tmp", MODEL_PATH)
     print(f"\nModelo guardado en: {MODEL_PATH}")
 
     metricas = {
@@ -515,13 +615,24 @@ def entrenar_y_evaluar():
             "grupos": sorted(set(yg_all)),
         },
         "aporte_signos_vitales": aporte,
+        "casos_reales": metricas_reales,
+        "composicion_datos": {
+            "casos_redactados": casos_redactados,
+            "casos_reales": len(reales),
+            "registros_sinteticos": len(X_train) + len(X_test) - registros_reales,
+            "registros_reales": registros_reales,
+            "repeticiones_caso_real": REPETICIONES_CASO_REAL,
+        },
         "algoritmos": {"triaje": "Regresion Logistica", "diferencial": "Random Forest",
                        "diagnostico_especifico": "Similitud coseno TF-IDF sobre la base de casos"},
         "variables": ["sintomas (TF-IDF)", "especie", "edad", "peso", "temperatura",
                       "frecuencia_cardiaca", "frecuencia_respiratoria"],
         "nota_datos": ("Casos clinicos redactados a mano; signos vitales de entrenamiento generados de forma "
                        "sintetica segun el nivel de triaje y el rango normal de cada especie. La evaluacion usa "
-                       "casos no vistos durante el entrenamiento."),
+                       "casos no vistos durante el entrenamiento."
+                       + (f" Incluye {len(reales)} consultas reales finalizadas (urgencia y diagnostico "
+                          "confirmados por el veterinario, signos vitales medidos); ver casos_reales.accuracy."
+                          if reales else " Aun no incluye historias clinicas reales (casos_reales.csv).")),
         "timestamp": metadata["timestamp"],
     }
     with open(METRICS_PATH, "w", encoding="utf-8") as f:
@@ -530,4 +641,10 @@ def entrenar_y_evaluar():
 
 
 if __name__ == "__main__":
-    entrenar_y_evaluar()
+    parser = argparse.ArgumentParser(description="Entrena el modelo de triaje y diagnostico diferencial.")
+    parser.add_argument("--casos-reales", default=CASOS_REALES_PATH,
+                        help="CSV generado por exportar_casos_reales.py (por defecto casos_reales.csv)")
+    parser.add_argument("--sin-datos-reales", action="store_true",
+                        help="Entrenar solo con los casos redactados a mano")
+    args = parser.parse_args()
+    entrenar_y_evaluar(None if args.sin_datos_reales else args.casos_reales)

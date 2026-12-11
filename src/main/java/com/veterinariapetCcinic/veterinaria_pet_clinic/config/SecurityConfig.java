@@ -52,8 +52,13 @@ public class SecurityConfig {
 
                         // Recursos públicos
                         .requestMatchers("/Css/**", "/Js/**", "/css/**", "/js/**", "/images/**", "/Imagen/**", "/audio/**").permitAll()
+                        // Widget de chat: público
+                        .requestMatchers("/api/chatbot/chat").permitAll()
+                        // Endpoints internos del chatbot: sin sesión, pero exigen el token de servicio
+                        // (ver ChatbotServiceTokenFilter). Solo los llama el microservicio Python.
                         .requestMatchers("/api/chatbot/**").permitAll()
                         .requestMatchers("/login").permitAll()
+                        .requestMatchers("/recuperar-contrasena", "/recuperar-contrasena/**").permitAll()
                         .requestMatchers("/vendedor/**", "/api/v1/vendedor/**").hasAnyRole("VENDEDOR", "ADMIN", "ADMINISTRADOR")
                         .requestMatchers("/veterinaria/**").hasAnyRole("VETERINARIO", "ADMIN", "ADMINISTRADOR")
                         

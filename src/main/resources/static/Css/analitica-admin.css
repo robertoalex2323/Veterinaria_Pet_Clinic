@@ -1,0 +1,277 @@
+/* =========================================================
+   Pet Clinic - Administrador: Analítica e IA
+   Colores de datos (validados para daltonismo):
+   serie = azul #257de0, estado crítico = #dc3c3d, advertencia = #fbb315, bien = #0aac23.
+   ========================================================= */
+
+.viz-root {
+    --viz-series: #257de0;
+    --viz-series-soft: rgba(37, 125, 224, .14);
+    --viz-critical: #dc3c3d;
+    --viz-warning: #fbb315;
+    --viz-good: #0aac23;
+    --viz-text: #1F2937;
+    --viz-text-2: #6B7280;
+    --viz-grid: #EEF2F7;
+}
+
+.ana-section {
+    margin-bottom: 24px;
+}
+
+.ana-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.ana-range {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 10px;
+    background: #F1F5F9;
+    border: 1px solid var(--adm-border);
+}
+
+.ana-range button {
+    border: 0;
+    background: transparent;
+    padding: 6px 14px;
+    border-radius: 8px;
+    color: var(--adm-muted);
+    font-size: .85rem;
+    font-weight: 700;
+}
+
+.ana-range button.active {
+    background: #fff;
+    color: var(--adm-text);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .12);
+}
+
+.ana-range button:focus-visible,
+.ana-refresh:focus-visible {
+    outline: 2px solid var(--viz-series);
+    outline-offset: 2px;
+}
+
+/* ---------- Indicadores ---------- */
+.ana-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.ana-kpi {
+    padding: 16px 18px;
+    border-radius: 12px;
+    border: 1px solid var(--adm-border);
+    background: #FBFCFE;
+}
+
+.ana-kpi-label {
+    display: block;
+    color: var(--viz-text-2);
+    font-size: .75rem;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.ana-kpi-value {
+    display: block;
+    margin-top: 4px;
+    color: var(--viz-text);
+    font-size: 1.7rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+}
+
+.ana-kpi-sub {
+    display: block;
+    margin-top: 4px;
+    color: var(--viz-text-2);
+    font-size: .8rem;
+}
+
+/* ---------- Estado / pastillas (icono + texto, nunca solo color) ---------- */
+.ana-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--viz-text);
+    background: #F1F5F9;
+}
+
+.ana-status i { font-size: .85rem; }
+.ana-status.is-good i { color: var(--viz-good); }
+.ana-status.is-warning i { color: #B7791F; }
+.ana-status.is-critical i { color: var(--viz-critical); }
+
+/* ---------- Rejilla de gráficos ---------- */
+.ana-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 20px;
+}
+
+.ana-card {
+    min-width: 0;
+    padding: 16px 18px;
+    border-radius: 12px;
+    border: 1px solid var(--adm-border);
+    background: #fff;
+}
+
+.ana-card h4 {
+    margin: 0 0 2px;
+    color: var(--viz-text);
+    font-size: .95rem;
+    font-weight: 800;
+}
+
+.ana-card .ana-card-sub {
+    margin: 0 0 12px;
+    color: var(--viz-text-2);
+    font-size: .8rem;
+}
+
+.ana-chart {
+    position: relative;
+    height: 260px;
+}
+
+.ana-chart.tall { height: 300px; }
+
+.ana-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 10px;
+    color: var(--viz-text-2);
+    font-size: .8rem;
+}
+
+.ana-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ana-swatch { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--viz-series); }
+.ana-swatch.dashed { border-top-style: dashed; }
+.ana-swatch.band { height: 10px; border: 0; border-radius: 2px; background: var(--viz-series-soft); }
+.ana-swatch.dot { width: 9px; height: 9px; border: 2px solid #fff; border-radius: 2px; background: var(--viz-critical); transform: rotate(45deg); box-shadow: 0 0 0 1px var(--viz-critical); }
+
+/* ---------- Matriz de confusión ---------- */
+.ana-matrix {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 2px;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.ana-matrix th {
+    color: var(--viz-text-2);
+    font-weight: 700;
+    text-align: center;
+    padding: 4px;
+}
+
+.ana-matrix th[scope="row"] { text-align: right; white-space: nowrap; }
+
+.ana-matrix td {
+    text-align: center;
+    padding: 10px 4px;
+    border-radius: 4px;
+    color: var(--viz-text);
+    background: #F8FAFC;
+}
+
+.ana-matrix td small { display: block; opacity: .85; font-size: .7rem; }
+.ana-matrix td.on-dark { color: #fff; }
+.ana-matrix td.diag { box-shadow: inset 0 0 0 2px var(--viz-text); }
+
+.ana-axis-note {
+    margin-top: 6px;
+    color: var(--viz-text-2);
+    font-size: .75rem;
+    text-align: center;
+}
+
+/* ---------- Tablas ---------- */
+.ana-table {
+    width: 100%;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.ana-table th {
+    color: var(--viz-text-2);
+    font-size: .75rem;
+    font-weight: 800;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--adm-border);
+}
+
+.ana-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #F1F5F9;
+    color: var(--viz-text);
+}
+
+.ana-table .num { text-align: right; }
+
+.ana-note {
+    margin: 14px 0 0;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #F8FAFC;
+    border: 1px dashed var(--adm-border);
+    color: var(--viz-text-2);
+    font-size: .8rem;
+}
+
+.ana-note i { margin-right: 6px; }
+
+.ana-placeholder {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--viz-text-2);
+    font-size: .9rem;
+}
+
+.ana-placeholder i { display: block; margin-bottom: 8px; font-size: 1.5rem; opacity: .6; }
+
+.ana-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ana-chips span {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #F1F5F9;
+    color: var(--viz-text);
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.ana-table-toggle {
+    margin-top: 8px;
+    font-size: .8rem;
+}
+
+.ana-table-toggle summary {
+    cursor: pointer;
+    color: var(--viz-text-2);
+    font-weight: 700;
+}
+
+@media (max-width: 576px) {
+    .ana-grid { grid-template-columns: 1fr; }
+    .ana-kpi-value { font-size: 1.4rem; }
+}

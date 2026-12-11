@@ -3,16 +3,31 @@ package com.veterinariapetCcinic.veterinaria_pet_clinic.repository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Cita;
 
+import jakarta.persistence.LockModeType;
+
 @Repository
 public interface CitaRepository extends JpaRepository<Cita, Long> {
+
+    /**
+     * Lee la cita con bloqueo de fila (SELECT ... FOR UPDATE). Al cobrar, dos recepcionistas que
+     * cobran la misma cita a la vez quedan en fila: el segundo ya ve el pago del primero.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Cita c WHERE c.id = :id")
+    Optional<Cita> bloquearPorId(@Param("id") Long id);
+
+    @Query("SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END FROM Pago p WHERE p.cita.id = :citaId")
+    boolean tienePagos(@Param("citaId") Long citaId);
 
     List<Cita> findByFechaHoraBetween(LocalDateTime inicio, LocalDateTime fin);
 

@@ -16,12 +16,45 @@ services:
       timeout: 5s
       retries: 5
 
+  chatbot:
+    build: ./chatbot_service
+    container_name: petclinic-chatbot
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 5000
+      SPRING_BASE_URL: http://app:8080
+      # La clave de Gemini se toma del .env de la raiz o del entorno; sin ella usa el modelo local.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # El navegador nunca llama directo a este servicio (pasa por Spring: /api/chatbot/chat).
+      CHATBOT_ALLOWED_ORIGINS: "http://localhost:8080"
+      # Token compartido con Spring para /api/chatbot/resumen, /mensajes e /historial (definir en .env).
+      CHATBOT_API_TOKEN: ${CHATBOT_API_TOKEN:?Define CHATBOT_API_TOKEN en el archivo .env de la raiz}
+      # Para exportar_casos_reales.py (reentrenamiento con historias clinicas reales)
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: veterinaria_pet_clinic
+      DB_USER: postgres
+      DB_PASSWORD: 12345
+    # Sin "ports": el puerto 5000 solo es accesible dentro de la red de Docker (Spring lo llama en http://chatbot:5000).
+    expose:
+      - "5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
   app:
     build: .
     container_name: petclinic-app
     depends_on:
       db:
         condition: service_healthy
+      chatbot:
+        condition: service_started
     environment:
       DB_HOST: db
       DB_PORT: 5432
@@ -31,9 +64,15 @@ services:
       SERVER_PORT: 8080
       MAIL_USERNAME: betodokij15@gmail.com
       MAIL_PASSWORD: "cmrb vmlh wcqk lkkq"
-      ML_SERVICE_URL: http://host.docker.internal:5000
+      ML_SERVICE_URL: http://chatbot:5000
+      CHATBOT_API_TOKEN: ${CHATBOT_API_TOKEN:?Define CHATBOT_API_TOKEN en el archivo .env de la raiz}
+      # Fotos de perfil, vouchers e imagenes de productos/medicamentos subidas por los usuarios.
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      - petclinic-uploads:/app/uploads
     ports:
       - "8080:8080"
 
 volumes:
   petclinic-db-data:
+  petclinic-uploads:

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/sildebar_admin::layout(~{::content}, 'tarifas')}">
+<head>
+    <title>Tarifario - Administrador</title>
+</head>
+<body>
+<div th:fragment="content">
+    <div class="admin-page-header">
+        <div class="admin-page-title">
+            <span class="admin-page-icon icon-green"><i class="fas fa-tags"></i></span>
+            <div>
+                <h2>Tarifario de servicios</h2>
+                <p>Precios finales con IGV incluido. Recepción cobra con esta lista; si cobra un monto distinto debe indicar el motivo.</p>
+            </div>
+        </div>
+        <span class="admin-count-chip"><i class="fas fa-list"></i> <strong th:text="${#lists.size(tarifas)}">0</strong> servicios</span>
+    </div>
+
+    <div class="admin-table-card mb-4">
+        <div class="admin-table-toolbar">
+            <h3><i class="fas fa-plus text-success"></i> Nuevo servicio</h3>
+        </div>
+        <form method="post" th:action="@{/admin/tarifas/guardar}" class="row g-2 align-items-end p-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Servicio</label>
+                <input type="text" name="nombre" class="form-control" maxlength="100" minlength="3" required placeholder="Ej. Consulta general">
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
+                <input type="text" name="descripcion" class="form-control" maxlength="255">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Precio (S/)</label>
+                <input type="number" name="precio" class="form-control" step="0.01" min="0.01" max="50000" required>
+            </div>
+            <div class="col-md-1 d-grid">
+                <button type="submit" class="btn btn-success"><i class="fas fa-save"></i></button>
+            </div>
+        </form>
+    </div>
+
+    <div class="admin-table-card">
+        <div class="admin-table-toolbar">
+            <h3><i class="fas fa-list text-primary"></i> Servicios</h3>
+        </div>
+        <div class="table-responsive">
+            <table class="table admin-table">
+                <thead>
+                    <tr>
+                        <th>Servicio</th>
+                        <th>Descripción</th>
+                        <th style="width:140px">Precio (S/)</th>
+                        <th>Estado</th>
+                        <th>Actualizado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="t : ${tarifas}" th:classappend="${!t.activo} ? 'text-muted' : ''">
+                        <td colspan="3" class="p-0">
+                            <form method="post" th:action="@{/admin/tarifas/guardar}" class="d-flex gap-2 p-2" th:id="${'formTarifa' + t.id}">
+                                <input type="hidden" name="id" th:value="${t.id}">
+                                <input type="text" name="nombre" class="form-control form-control-sm" style="flex:2" maxlength="100" required th:value="${t.nombre}">
+                                <input type="text" name="descripcion" class="form-control form-control-sm" style="flex:3" maxlength="255" th:value="${t.descripcion}">
+                                <input type="number" name="precio" class="form-control form-control-sm" style="width:110px" step="0.01" min="0.01" max="50000" required th:value="${t.precio}">
+                            </form>
+                        </td>
+                        <td>
+                            <span class="admin-pill" th:classappend="${t.activo} ? 'estado-pagado' : 'estado-anulado'"
+                                  th:text="${t.activo} ? 'Vigente' : 'Inactivo'">Vigente</span>
+                        </td>
+                        <td th:text="${t.fechaActualizacion != null ? #temporals.format(t.fechaActualizacion, 'dd/MM/yyyy') : '-'}">-</td>
+                        <td class="text-end text-nowrap">
+                            <button type="submit" class="admin-icon-btn" th:attr="form=${'formTarifa' + t.id}" title="Guardar cambios">
+                                <i class="fas fa-save"></i> Guardar
+                            </button>
+                            <form method="post" class="d-inline" th:action="@{/admin/tarifas/{id}/activo(id=${t.id})}">
+                                <input type="hidden" name="activo" th:value="${!t.activo}">
+                                <button type="submit" class="admin-icon-btn" th:title="${t.activo} ? 'Desactivar' : 'Activar'">
+                                    <i class="fas" th:classappend="${t.activo} ? 'fa-toggle-on text-success' : 'fa-toggle-off'"></i>
+                                    <span th:text="${t.activo} ? 'Desactivar' : 'Activar'">Desactivar</span>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr class="cell-empty" th:if="${#lists.isEmpty(tarifas)}">
+                        <td colspan="6"><i class="fas fa-tags"></i> No hay servicios en el tarifario.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>

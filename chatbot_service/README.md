@@ -51,6 +51,20 @@ cd C:\Users\Administrador\Documents\GitHub\Veterinaria_Pet_Clinic\chatbot_servic
 .\run_chatbot.bat
 ```
 
+Con Docker no hace falta: `docker compose up --build` en la raiz levanta tambien este servicio
+(contenedor `petclinic-chatbot`) y Spring lo llama en `http://chatbot:5000`. El puerto 5000 **no** se
+publica fuera de Docker: el widget de chat pasa por Spring (`POST /api/chatbot/chat`).
+
+### Token de servicio (`CHATBOT_API_TOKEN`)
+
+Los endpoints internos de Spring que usa este servicio (`/api/chatbot/resumen`, `/mensajes`, `/historial`, etc.)
+exigen la cabecera `X-Chatbot-Token`. Define el mismo valor en:
+
+- `.env` de la raiz del proyecto (lo leen Spring y `docker compose`).
+- `chatbot_service/.env` (lo lee `app.py` al ejecutarlo fuera de Docker).
+
+Sin el token, el chat sigue respondiendo, pero no guarda historial ni puede consultar el resumen de Spring.
+
 ## Ejecutar manualmente en Visual Studio Code
 
 Abre una terminal en VS Code y ejecuta:
@@ -126,4 +140,22 @@ py -3 test_predict.py    # pruebas del triaje y del recomendador
 
 Los signos vitales de entrenamiento son sinteticos (ver la nota en `train_model.py`); las metricas
 miden coherencia con ese dataset, no sustituyen una validacion con historias clinicas reales.
+
+### Reentrenar con historias clinicas reales
+
+```powershell
+.\reentrenar.ps1        # exportar_casos_reales.py + train_model.py
+```
+
+1. `exportar_casos_reales.py` lee de PostgreSQL las consultas FINALIZADAS (`DB_HOST`, `DB_PORT`, `DB_NAME`,
+   `DB_USER`, `DB_PASSWORD`) y escribe `casos_reales.csv`. Las etiquetas son la urgencia y el diagnostico que
+   confirma el veterinario al finalizar el triaje; los signos vitales son los medidos en la consulta.
+   No se usa `diagnosticos_ia` (son predicciones del propio modelo). El CSV no se versiona.
+2. `train_model.py` suma esos casos al entrenamiento (sin aumento sintetico) y, desde 20 casos, reserva
+   un 20 % para medir `casos_reales.accuracy` en `metricas_modelo.json`. `--sin-datos-reales` lo desactiva.
+3. `app.py` detecta el `.pkl` nuevo y lo carga sin reiniciar.
+
+En Docker: `docker compose exec chatbot sh -c "python exportar_casos_reales.py && python train_model.py"`
+(el modelo reentrenado vive en el contenedor; para conservarlo al reconstruir, reentrena en local y vuelve
+a construir la imagen).
 El recomendador no necesita entrenamiento: se ajusta en cada llamada con las ventas que envia Spring.

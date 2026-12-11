@@ -10,6 +10,8 @@
     <link rel="stylesheet" th:href="@{/Css/global.css}">
     <link rel="stylesheet" th:href="@{/Css/sidebar.css}">
     <link rel="stylesheet" th:href="@{/Css/dashboard.css}">
+    <!-- Componentes comunes del vendedor; va antes de los estilos de cada página para que estos puedan ajustarlos -->
+    <link rel="stylesheet" th:if="${currentPage == 'dashboard' or currentPage == 'productos' or currentPage == 'emitir_boleta'}" th:href="@{/Css/vendedor-ui.css}">
     <link rel="stylesheet" th:if="${currentPage == 'dashboard'}" th:href="@{/Css/dashboard-vendedor.css}">
     <link rel="stylesheet" th:if="${currentPage == 'registrar_venta' or currentPage == 'productos' or currentPage == 'producto'}" th:href="@{/Css/producto-vendedor.css}">
     <link rel="stylesheet" th:if="${currentPage == 'registrar_venta'}" th:href="@{/Css/registrar_venta-vendedor.css}">

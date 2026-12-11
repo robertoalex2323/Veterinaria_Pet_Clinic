@@ -41,6 +41,7 @@ import com.veterinariapetCcinic.veterinaria_pet_clinic.service.CitaService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.ClienteService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.MascotaService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.PagoService;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.service.TarifaService;
 
 @Controller
 @RequestMapping("/admin")
@@ -59,6 +60,7 @@ public class AdminController {
     private final MedicamentoRepository medicamentoRepository;
     private final AuditLogService auditLogService;
     private final BCryptPasswordEncoder passwordEncoder;
+    private final TarifaService tarifaService;
 
     public AdminController(AgendaRepository agendaRepository,
             CitaService citaService,
@@ -69,7 +71,9 @@ public class AdminController {
             VentaRepository ventaRepository,
             MedicamentoRepository medicamentoRepository,
             AuditLogService auditLogService,
-            BCryptPasswordEncoder passwordEncoder) {
+            BCryptPasswordEncoder passwordEncoder,
+            TarifaService tarifaService) {
+        this.tarifaService = tarifaService;
         this.agendaRepository = agendaRepository;
         this.citaService = citaService;
         this.clienteService = clienteService;
@@ -105,7 +109,7 @@ public class AdminController {
         model.addAttribute("totalClientes", clienteService.contarClientes());
         model.addAttribute("totalMascotas", mascotaService.contarMascotas());
         model.addAttribute("totalCitas", citaService.listarTodas().size());
-        model.addAttribute("totalPagos", pagoService.listarTodos().size());
+        model.addAttribute("totalPagos", pagoService.contarPagos());
         model.addAttribute("totalAgendas", agendaRepository.count());
         model.addAttribute("ventasDia", valorSeguro(ventaRepository.sumVentasEntreFechas(inicioDia, finDia)));
         model.addAttribute("medicamentosProximosVencer", proximosVencer.size());
@@ -116,7 +120,7 @@ public class AdminController {
                 .sorted(Comparator.comparing(Usuario::getFechaCreacion, Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(5)
                 .toList());
-        model.addAttribute("ultimasMascotas", mascotaService.listarTodos().stream()
+        model.addAttribute("ultimasMascotas", mascotaService.listarTodosConCliente().stream()
                 .sorted(Comparator.comparing(Mascota::getId, Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(5)
                 .toList());
@@ -168,26 +172,36 @@ public class AdminController {
                                @RequestParam String password,
                                RedirectAttributes redirectAttributes) {
         String actor = getNombreUsuario();
-        if (usuarioRepository.existsByUsername(username)) {
-            redirectAttributes.addFlashAttribute("error", "El usuario ya existe.");
-            return "redirect:/admin/usuarios";
+        try {
+            String user = username != null ? username.trim() : "";
+            if (!USERNAME_PATTERN.matcher(user).matches()) {
+                throw new IllegalArgumentException("El usuario debe tener entre 3 y 50 caracteres (letras, números, punto, guion o guion bajo).");
+            }
+            if (usuarioRepository.existsByUsername(user)) {
+                throw new IllegalArgumentException("El usuario '" + user + "' ya existe.");
+            }
+            String nombreLimpio = validarNombre(nombre);
+            String correo = validarEmail(email, null);
+            validarPassword(password);
+
+            Usuario usuario = new Usuario();
+            usuario.setUsername(user);
+            usuario.setNombre(nombreLimpio);
+            usuario.setEmail(correo);
+            usuario.setRol(normalizarRol(rol));
+            usuario.setPassword(passwordEncoder.encode(password));
+            usuario.setActivo(true);
+            usuario.setBloqueado(false);
+            usuario.setFechaCreacion(LocalDateTime.now());
+            usuario.setCreadoPor(actor);
+            usuarioRepository.save(usuario);
+
+            auditLogService.registrar("CREAR", "Usuario", usuario.getId(), actor,
+                    "Creó usuario " + usuario.getUsername() + " con rol " + usuario.getRol());
+            redirectAttributes.addFlashAttribute("success", "Usuario creado correctamente.");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
-
-        Usuario usuario = new Usuario();
-        usuario.setUsername(username.trim());
-        usuario.setNombre(nombre.trim());
-        usuario.setEmail(email != null && !email.isBlank() ? email.trim() : null);
-        usuario.setRol(normalizarRol(rol));
-        usuario.setPassword(passwordEncoder.encode(password));
-        usuario.setActivo(true);
-        usuario.setBloqueado(false);
-        usuario.setFechaCreacion(LocalDateTime.now());
-        usuario.setCreadoPor(actor);
-        usuarioRepository.save(usuario);
-
-        auditLogService.registrar("CREAR", "Usuario", usuario.getId(), actor,
-                "Creó usuario " + usuario.getUsername() + " con rol " + usuario.getRol());
-        redirectAttributes.addFlashAttribute("success", "Usuario creado correctamente.");
         return "redirect:/admin/usuarios";
     }
 
@@ -195,20 +209,35 @@ public class AdminController {
     public String actualizarUsuario(@PathVariable Long id,
                                     @RequestParam String nombre,
                                     @RequestParam(required = false) String email,
-                                    @RequestParam String rol,
+                                    @RequestParam(required = false) String rol,
                                     RedirectAttributes redirectAttributes) {
         String actor = getNombreUsuario();
-        usuarioRepository.findById(id).ifPresentOrElse(usuario -> {
-            usuario.setNombre(nombre.trim());
-            usuario.setEmail(email != null && !email.isBlank() ? email.trim() : null);
-            usuario.setRol(normalizarRol(rol));
+        try {
+            Usuario usuario = usuarioRepository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+            String nombreLimpio = validarNombre(nombre);
+            String correo = validarEmail(email, usuario.getId());
+
+            String rolAnterior = normalizarRol(usuario.getRol());
+            String rolNuevo = rol != null && !rol.isBlank() ? normalizarRol(rol) : rolAnterior;
+            boolean esUnoMismo = usuario.getUsername().equals(actor);
+            if (esUnoMismo && !rolNuevo.equals(rolAnterior)) {
+                throw new IllegalArgumentException("No puedes cambiar tu propio rol de administrador.");
+            }
+
+            usuario.setNombre(nombreLimpio);
+            usuario.setEmail(correo);
+            usuario.setRol(rolNuevo);
             usuario.setFechaActualizacion(LocalDateTime.now());
             usuario.setEditadoPor(actor);
             usuarioRepository.save(usuario);
             auditLogService.registrar("EDITAR", "Usuario", usuario.getId(), actor,
-                    "Actualizó datos y rol de " + usuario.getUsername());
+                    "Actualizó datos de " + usuario.getUsername()
+                    + (rolNuevo.equals(rolAnterior) ? "" : " (rol " + rolAnterior + " → " + rolNuevo + ")"));
             redirectAttributes.addFlashAttribute("success", "Usuario actualizado.");
-        }, () -> redirectAttributes.addFlashAttribute("error", "Usuario no encontrado."));
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
         return "redirect:/admin/usuarios";
     }
 
@@ -217,7 +246,10 @@ public class AdminController {
                                       @RequestParam String nuevaPassword,
                                       RedirectAttributes redirectAttributes) {
         String actor = getNombreUsuario();
-        usuarioRepository.findById(id).ifPresentOrElse(usuario -> {
+        try {
+            validarPassword(nuevaPassword);
+            Usuario usuario = usuarioRepository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
             usuario.setPassword(passwordEncoder.encode(nuevaPassword));
             usuario.setPasswordResetAt(LocalDateTime.now());
             usuario.setFechaActualizacion(LocalDateTime.now());
@@ -226,8 +258,56 @@ public class AdminController {
             auditLogService.registrar("RESTABLECER_PASSWORD", "Usuario", usuario.getId(), actor,
                     "Restableció contraseña de " + usuario.getUsername());
             redirectAttributes.addFlashAttribute("success", "Contraseña restablecida.");
-        }, () -> redirectAttributes.addFlashAttribute("error", "Usuario no encontrado."));
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
         return "redirect:/admin/usuarios";
+    }
+
+    // ============ Validaciones de usuarios ============
+    private static final int PASSWORD_MIN = 6;
+    private static final int PASSWORD_MAX = 72; // límite de BCrypt
+    private static final java.util.regex.Pattern USERNAME_PATTERN =
+            java.util.regex.Pattern.compile("^[a-zA-Z0-9._-]{3,50}$");
+
+    private String validarNombre(String nombre) {
+        String limpio = nombre != null ? nombre.trim() : "";
+        if (limpio.isEmpty()) {
+            throw new IllegalArgumentException("El nombre no puede estar vacío.");
+        }
+        if (limpio.length() > 100) {
+            throw new IllegalArgumentException("El nombre no puede superar los 100 caracteres.");
+        }
+        return limpio;
+    }
+
+    /** Correo opcional: si viene, debe tener formato válido y no pertenecer a otro usuario. */
+    private String validarEmail(String email, Long idPropio) {
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        String correo = email.trim();
+        if (correo.length() > 100 || !EMAIL_PATTERN.matcher(correo).matches()) {
+            throw new IllegalArgumentException("Ingrese un correo electrónico válido (ejemplo: usuario@dominio.com).");
+        }
+        usuarioRepository.findByEmail(correo).ifPresent(otro -> {
+            if (idPropio == null || !otro.getId().equals(idPropio)) {
+                throw new IllegalArgumentException("El correo '" + correo + "' ya está registrado por otro usuario.");
+            }
+        });
+        return correo;
+    }
+
+    private void validarPassword(String password) {
+        if (password == null || password.length() < PASSWORD_MIN) {
+            throw new IllegalArgumentException("La contraseña debe tener al menos " + PASSWORD_MIN + " caracteres.");
+        }
+        if (password.length() > PASSWORD_MAX) {
+            throw new IllegalArgumentException("La contraseña no puede superar los " + PASSWORD_MAX + " caracteres.");
+        }
+        if (password.isBlank()) {
+            throw new IllegalArgumentException("La contraseña no puede estar formada solo por espacios.");
+        }
     }
 
     @PostMapping("/usuarios/{id}/bloqueo")
@@ -336,9 +416,7 @@ public class AdminController {
 
             boolean cambioPassword = newPassword != null && !newPassword.isBlank();
             if (cambioPassword) {
-                if (newPassword.length() < 6) {
-                    throw new IllegalArgumentException("La nueva contraseña debe tener al menos 6 caracteres.");
-                }
+                validarPassword(newPassword);
                 if (currentPassword == null || !passwordEncoder.matches(currentPassword, usuario.getPassword())) {
                     throw new IllegalArgumentException("La contraseña actual es incorrecta.");
                 }
@@ -358,48 +436,106 @@ public class AdminController {
         return "redirect:/admin/perfil";
     }
 
+    /** Normaliza el rol: "ADMINISTRADOR" y "ROLE_ADMIN" pasan a "ADMIN"; un rol desconocido queda como RECEPCIONISTA. */
     private String normalizarRol(String rol) {
-        String normalizado = rol != null ? rol.trim().toUpperCase() : "RECEPCIONISTA";
+        String normalizado = rol != null ? rol.trim().toUpperCase(java.util.Locale.ROOT) : "";
+        if (normalizado.startsWith("ROLE_")) {
+            normalizado = normalizado.substring(5);
+        }
+        if ("ADMINISTRADOR".equals(normalizado)) {
+            normalizado = "ADMIN";
+        }
         return ROLES.contains(normalizado) ? normalizado : "RECEPCIONISTA";
     }
 
     @GetMapping({"/clientes", "/clientes-admin"})
     public String listarClientes(Model model) {
         model.addAttribute("nombreUsuario", getNombreUsuario());
-        List<Cliente> clientes = clienteService.listarTodos();
-        model.addAttribute("clientes", clientes != null ? clientes : new ArrayList<>());
+        List<Cliente> clientes = new ArrayList<>(nulo(clienteService.listarTodos()));
+        clientes.sort(Comparator.comparing((Cliente c) -> c.getNombre() != null ? c.getNombre().toLowerCase() : "",
+                Comparator.naturalOrder()));
+        model.addAttribute("clientes", clientes);
         return "admin/cliente-admin";
     }
 
     @GetMapping({"/mascotas", "/mascotas-admin"})
     public String listarMascotas(Model model) {
         model.addAttribute("nombreUsuario", getNombreUsuario());
-        List<Mascota> mascotas = mascotaService.listarTodos();
-        model.addAttribute("mascotas", mascotas != null ? mascotas : new ArrayList<>());
+        List<Mascota> mascotas = new ArrayList<>(nulo(mascotaService.listarTodosConCliente()));
+        // Activas primero; dentro de cada grupo, por nombre
+        mascotas.sort(Comparator.comparing((Mascota m) -> !m.estaActivo())
+                .thenComparing(m -> m.getNombre() != null ? m.getNombre().toLowerCase() : ""));
+        model.addAttribute("mascotas", mascotas);
         return "admin/mascota-admin";
     }
 
     @GetMapping({"/citas", "/citas-admin"})
     public String listarCitas(Model model) {
         model.addAttribute("nombreUsuario", getNombreUsuario());
-        List<Cita> citas = citaService.listarTodas();
-        model.addAttribute("citas", citas != null ? citas : new ArrayList<>());
+        List<Cita> citas = new ArrayList<>(nulo(citaService.listarTodas()));
+        // Más recientes primero
+        citas.sort(Comparator.comparing((Cita c) -> c.getFechaHora(), Comparator.nullsLast(Comparator.reverseOrder())));
+        model.addAttribute("citas", citas);
         return "admin/cita-admin";
     }
 
     @GetMapping({"/agenda", "/agenda-admin"})
     public String listarAgenda(Model model) {
         model.addAttribute("nombreUsuario", getNombreUsuario());
-        List<Agenda> agendas = agendaRepository.findAll();
-        model.addAttribute("agendas", agendas != null ? agendas : new ArrayList<>());
+        List<Agenda> agendas = new ArrayList<>(nulo(agendaRepository.findAll()));
+        // Por fecha y hora de inicio (más recientes primero)
+        agendas.sort(Comparator.comparing((Agenda a) -> a.getFecha(), Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(a -> a.getHoraInicio(), Comparator.nullsLast(Comparator.naturalOrder())));
+        model.addAttribute("agendas", agendas);
         return "admin/agenda-admin";
     }
 
     @GetMapping({"/pagos", "/pagos-admin"})
     public String listarPagos(Model model) {
         model.addAttribute("nombreUsuario", getNombreUsuario());
-        List<Pago> pagos = pagoService.listarTodos();
-        model.addAttribute("pagos", pagos != null ? pagos : new ArrayList<>());
+        List<Pago> pagos = new ArrayList<>(nulo(pagoService.listarTodos()));
+        // Más recientes primero
+        pagos.sort(Comparator.comparing((Pago p) -> p.getFechaPago(), Comparator.nullsLast(Comparator.reverseOrder())));
+        model.addAttribute("pagos", pagos);
         return "admin/pagos-admin";
+    }
+
+    // ============ TARIFARIO ============
+    @GetMapping("/tarifas")
+    public String tarifas(Model model) {
+        model.addAttribute("nombreUsuario", getNombreUsuario());
+        model.addAttribute("tarifas", tarifaService.listarTodas());
+        return "admin/tarifas";
+    }
+
+    @PostMapping("/tarifas/guardar")
+    public String guardarTarifa(@RequestParam(required = false) Long id,
+            @RequestParam String nombre,
+            @RequestParam(required = false) String descripcion,
+            @RequestParam BigDecimal precio,
+            RedirectAttributes redirectAttributes) {
+        try {
+            tarifaService.guardar(id, nombre, descripcion, precio);
+            redirectAttributes.addFlashAttribute("success", "Tarifa \"" + nombre.trim() + "\" guardada.");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/tarifas";
+    }
+
+    @PostMapping("/tarifas/{id}/activo")
+    public String cambiarActivoTarifa(@PathVariable Long id, @RequestParam boolean activo,
+            RedirectAttributes redirectAttributes) {
+        try {
+            tarifaService.cambiarActivo(id, activo);
+            redirectAttributes.addFlashAttribute("success", activo ? "Tarifa activada." : "Tarifa desactivada.");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/tarifas";
+    }
+
+    private static <T> List<T> nulo(List<T> lista) {
+        return lista != null ? lista : List.of();
     }
 }

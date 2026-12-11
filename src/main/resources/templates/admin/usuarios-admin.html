@@ -140,7 +140,7 @@
                                 <ul class="dropdown-menu dropdown-menu-end admin-actions-menu">
                                     <li>
                                         <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalEditarUsuario"
-                                                th:attr="data-id=${usuario.id},data-username=${usuario.username},data-nombre=${usuario.nombre},data-email=${usuario.email},data-rol=${usuario.rol}">
+                                                th:attr="data-id=${usuario.id},data-username=${usuario.username},data-nombre=${usuario.nombre},data-email=${usuario.email},data-rol=${usuario.rol},data-self=${esYo}">
                                             <i class="fas fa-pen"></i> Editar datos y rol
                                         </button>
                                     </li>
@@ -320,6 +320,7 @@
                             <select name="rol" required>
                                 <option th:each="rol : ${roles}" th:value="${rol}" th:text="${rol}">ROL</option>
                             </select>
+                            <small class="text-muted d-none" data-aviso-rol><i class="fas fa-lock"></i> No puedes cambiar tu propio rol.</small>
                         </label>
                     </div>
                 </div>
@@ -369,7 +370,11 @@
                 form.action = '/admin/usuarios/' + b.dataset.id + '/actualizar';
                 form.nombre.value = b.dataset.nombre || '';
                 form.email.value = b.dataset.email || '';
-                form.rol.value = b.dataset.rol || '';
+                var rolActual = (b.dataset.rol || '').toUpperCase().replace(/^ROLE_/, '');
+                form.rol.value = rolActual === 'ADMINISTRADOR' ? 'ADMIN' : rolActual;
+                var esYo = b.dataset.self === 'true';
+                form.rol.disabled = esYo;   // un select deshabilitado no se envía: el servidor conserva el rol
+                this.querySelector('[data-aviso-rol]').classList.toggle('d-none', !esYo);
                 this.querySelector('[data-campo="username"]').textContent = b.dataset.username;
             });
             document.getElementById('modalPassword').addEventListener('show.bs.modal', function (e) {

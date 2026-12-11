@@ -1,0 +1,173 @@
+/* ===== Recuperar contraseña (complementa login.css) ===== */
+
+/* Indicador de pasos */
+.rc-steps {
+    display: flex;
+    justify-content: space-between;
+    list-style: none;
+    margin: 0 0 1.5rem;
+    padding: 0;
+    position: relative;
+}
+.rc-steps::before {
+    content: "";
+    position: absolute;
+    top: 15px;
+    left: 16%;
+    right: 16%;
+    height: 2px;
+    background: var(--border-default);
+}
+.rc-steps li {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    z-index: 1;
+}
+.rc-step-dot {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    background: #fff;
+    color: var(--text-muted);
+    border: 2px solid var(--border-default);
+    transition: all .2s ease;
+}
+.rc-step-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+.rc-steps li.active .rc-step-dot {
+    border-color: var(--green-main);
+    color: var(--green-main);
+    box-shadow: 0 0 0 4px var(--green-glow);
+}
+.rc-steps li.active .rc-step-label { color: var(--text-primary); }
+.rc-steps li.done .rc-step-dot {
+    background: var(--green-main);
+    border-color: var(--green-main);
+    color: #fff;
+}
+.rc-steps li.done .rc-step-label { color: var(--green-dark); }
+
+/* Código de 6 dígitos */
+.rc-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 8px;
+}
+.rc-otp {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.rc-otp-input {
+    width: 100%;
+    height: 56px;
+    text-align: center;
+    font-size: 24px;
+    font-weight: 700;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    color: var(--text-primary);
+    background: var(--bg-input);
+    border: 1.5px solid var(--border-default);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.rc-otp-input:focus {
+    border-color: var(--green-main);
+    background: #fff;
+    box-shadow: 0 0 0 3px var(--green-glow);
+}
+.rc-otp-input.filled {
+    border-color: var(--green-main);
+    background: var(--green-light);
+}
+.rc-otp.error .rc-otp-input {
+    border-color: var(--red-border);
+    animation: rc-shake .35s ease;
+}
+@keyframes rc-shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+}
+
+.rc-hint {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    margin: 0 0 1.1rem;
+}
+
+/* Reenviar */
+.rc-resend {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+.rc-link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--green-main);
+    cursor: pointer;
+}
+.rc-link-btn:hover:not(:disabled) { text-decoration: underline; }
+.rc-link-btn:disabled {
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+/* Fuerza de contraseña */
+.rc-strength {
+    height: 4px;
+    background: var(--border-default);
+    border-radius: 999px;
+    margin-top: 8px;
+    overflow: hidden;
+}
+.rc-strength span {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    transition: width .2s ease, background .2s ease;
+}
+.rc-strength-text {
+    display: block;
+    font-size: 12px;
+    margin-top: 4px;
+    color: var(--text-secondary);
+    min-height: 16px;
+}
+
+.rc-back-row {
+    display: flex;
+    justify-content: center;
+    margin-top: 18px;
+}
+.rc-back-row + .rc-back-row { margin-top: 10px; }
+
+@media (max-width: 420px) {
+    .rc-otp { gap: 6px; }
+    .rc-otp-input { height: 48px; font-size: 20px; }
+}

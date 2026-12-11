@@ -25,6 +25,7 @@
                 <form th:if="${pago.estado == 'PAGADO'}" method="post" class="d-inline form-anular"
                     th:action="@{/recepcionista/pagos/actualizar-estado/{id}(id=${pago.id})}">
                     <input type="hidden" name="estado" value="ANULADO">
+                    <input type="hidden" name="motivo" value="">
                     <button type="submit" class="btn btn-outline-danger">
                         <i class="fas fa-ban me-1"></i> Anular
                     </button>
@@ -51,7 +52,7 @@
                             </div>
                         </div>
                         <div class="receipt-number">
-                            <div class="label">Comprobante de pago</div>
+                            <div class="label" th:text="${pago.tipoComprobante == 'FACTURA' ? 'Factura' : (pago.tipoComprobante == 'BOLETA' ? 'Boleta de venta' : 'Comprobante de pago')}">Comprobante de pago</div>
                             <div class="value" th:text="${pago.comprobante != null ? pago.comprobante : '#' + #numbers.formatInteger(pago.id, 6)}">PET2026-00001</div>
                             <span class="badge-estado"
                                 th:classappend="${pago.estado == 'PAGADO' ? 'estado-pagado' : (pago.estado == 'PENDIENTE' ? 'estado-pendiente' : 'estado-anulado')}"
@@ -63,7 +64,11 @@
                     <div class="receipt-info">
                         <div>
                             <div class="info-label">Facturado a</div>
-                            <div class="info-title" th:text="${pago.cliente?.nombre}">Cliente</div>
+                            <div class="info-title" th:text="${pago.tipoComprobante == 'FACTURA' ? pago.razonSocial : pago.cliente?.nombre}">Cliente</div>
+                            <div class="info-line" th:if="${pago.documentoTexto != null}">
+                                <i class="fas fa-id-card"></i><span th:text="${pago.documentoTexto}">DNI 12345678</span></div>
+                            <div class="info-line" th:if="${pago.tipoComprobante == 'FACTURA'}">
+                                <i class="fas fa-user"></i><span th:text="|Contacto: ${pago.cliente?.nombre}|">Contacto</span></div>
                             <div class="info-line" th:if="${pago.cliente?.telefono != null}">
                                 <i class="fas fa-phone"></i><span th:text="${pago.cliente.telefono}">987654321</span></div>
                             <div class="info-line" th:if="${pago.cliente?.email != null}">
@@ -104,7 +109,9 @@
                         <tbody>
                             <tr>
                                 <td>
-                                    <div class="fw-semibold">Servicios veterinarios</div>
+                                    <div class="fw-semibold" th:text="${pago.concepto != null ? pago.concepto : 'Servicios veterinarios'}">Servicios veterinarios</div>
+                                    <small class="text-warning-emphasis d-block" th:if="${pago.ajusteManual}"
+                                        th:text="|Tarifa S/ ${#numbers.formatDecimal(pago.precioTarifa, 1, 'COMMA', 2, 'POINT')} · Ajuste: ${pago.observaciones}|">Ajuste</small>
                                     <small class="text-muted" th:if="${pago.cita != null}"
                                         th:text="|Paciente: ${pago.cita.mascota?.nombre} · ${pago.cita.motivo != null ? pago.cita.motivo : 'Consulta'}|">Atención</small>
                                     <small class="text-muted" th:unless="${pago.cita != null}">Cobro general en recepción</small>
@@ -119,11 +126,18 @@
                     <!-- Totales -->
                     <div class="receipt-totals">
                         <div class="row-t"><span>Op. gravada</span><span>S/ <span
-                                    th:text="${#numbers.formatDecimal(pago.monto / 1.18, 1, 'COMMA', 2, 'POINT')}">0.00</span></span></div>
+                                    th:text="${#numbers.formatDecimal(pago.baseImponible, 1, 'COMMA', 2, 'POINT')}">0.00</span></span></div>
                         <div class="row-t"><span>IGV (18%)</span><span>S/ <span
-                                    th:text="${#numbers.formatDecimal(pago.monto - (pago.monto / 1.18), 1, 'COMMA', 2, 'POINT')}">0.00</span></span></div>
+                                    th:text="${#numbers.formatDecimal(pago.igv, 1, 'COMMA', 2, 'POINT')}">0.00</span></span></div>
                         <div class="row-t total"><span>Total pagado</span><span>S/ <span
                                     th:text="${#numbers.formatDecimal(pago.monto, 1, 'COMMA', 2, 'POINT')}">0.00</span></span></div>
+                    </div>
+
+                    <div class="alert alert-danger mt-3 mb-0" th:if="${pago.estado == 'ANULADO' and pago.motivoAnulacion != null}">
+                        <i class="fas fa-ban me-1"></i> Anulado
+                        <span th:if="${pago.fechaAnulacion != null}" th:text="|el ${#temporals.format(pago.fechaAnulacion, 'dd/MM/yyyy HH:mm')}|"></span>
+                        <span th:if="${pago.anuladoPor != null}" th:text="|por ${pago.anuladoPor}|"></span>:
+                        <span th:text="${pago.motivoAnulacion}">motivo</span>
                     </div>
 
                     <div class="receipt-footer">
@@ -144,15 +158,22 @@
                 // Confirmación al anular
                 document.querySelectorAll('.form-anular').forEach(f => f.addEventListener('submit', function (e) {
                     e.preventDefault();
-                    const ok = () => f.submit();
+                    // La anulación es definitiva y exige motivo (queda en el comprobante y en la auditoría)
+                    const enviar = (motivo) => { f.querySelector('[name="motivo"]').value = motivo; f.submit(); };
                     if (window.Swal) {
                         Swal.fire({
                             icon: 'warning', title: '¿Anular este pago?',
-                            text: 'El comprobante quedará marcado como ANULADO.',
+                            text: 'El comprobante quedará ANULADO de forma definitiva. Indique el motivo:',
+                            input: 'text', inputPlaceholder: 'Ej. cobro duplicado, error en el monto...',
+                            inputAttributes: { maxlength: 300 },
+                            inputValidator: v => (!v || v.trim().length < 5) ? 'Escriba el motivo (mínimo 5 caracteres).' : undefined,
                             showCancelButton: true, confirmButtonText: 'Sí, anular', cancelButtonText: 'Cancelar',
                             confirmButtonColor: '#dc3545'
-                        }).then(r => r.isConfirmed && ok());
-                    } else if (confirm('¿Anular este pago?')) ok();
+                        }).then(r => r.isConfirmed && enviar(r.value.trim()));
+                    } else {
+                        const motivo = prompt('Motivo de la anulación (mínimo 5 caracteres):');
+                        if (motivo && motivo.trim().length >= 5) enviar(motivo.trim());
+                    }
                 }));
             });
         </script>

@@ -3,7 +3,6 @@ package com.veterinariapetCcinic.veterinaria_pet_clinic.controller;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
@@ -51,6 +50,8 @@ public class FarmaceuticoController {
 
     private static final String EMAIL_REGEX = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
     private static final java.util.regex.Pattern EMAIL_PATTERN = java.util.regex.Pattern.compile(EMAIL_REGEX);
+    /** Días de anticipación para avisar que un medicamento está por vencer (igual que el dashboard). */
+    private static final int DIAS_ALERTA_VENCIMIENTO = 60;
 
     private final ProveedorService proveedorService;
     private final MedicamentoService medicamentoService;
@@ -153,14 +154,11 @@ public class FarmaceuticoController {
 
         String nombreArchivo = UUID.randomUUID().toString() + "." + extension;
 
-        Path carpeta = Paths.get("src/main/resources/static/Imagen/Medicamento/").toAbsolutePath().normalize();
+        // Fuera del classpath: dentro del .jar no existe src/ (ver RutasUploads).
+        Path carpeta = com.veterinariapetCcinic.veterinaria_pet_clinic.config.RutasUploads.MEDICAMENTOS;
         Files.createDirectories(carpeta);
 
-        Path ruta = carpeta.resolve(nombreArchivo).normalize();
-        if (!ruta.startsWith(carpeta)) {
-            // Defensa extra: si por algún motivo la ruta resultante se sale de la carpeta esperada.
-            throw new IllegalArgumentException("Nombre de archivo inválido.");
-        }
+        Path ruta = com.veterinariapetCcinic.veterinaria_pet_clinic.config.RutasUploads.resolverDentroDe(carpeta, nombreArchivo);
 
         Files.write(ruta, archivo.getBytes());
         return "/Imagen/Medicamento/" + nombreArchivo;
@@ -274,9 +272,43 @@ public class FarmaceuticoController {
 
     @GetMapping("/inventario")
     public String gestionarInventario(Model model) {
-        model.addAttribute("medicamentos", medicamentoService.listarTodos());
+        List<Medicamento> medicamentos = medicamentoService.listarTodos();
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        java.time.LocalDate limiteVencimiento = hoy.plusDays(DIAS_ALERTA_VENCIMIENTO);
+
+        // Resumen para las tarjetas y los filtros (mismas reglas que la tabla)
+        java.math.BigDecimal valorInventario = java.math.BigDecimal.ZERO;
+        int unidades = 0, stockBajo = 0, porAgotarse = 0, vencidos = 0, porVencer = 0, sinProveedor = 0;
+        for (Medicamento m : medicamentos) {
+            int stock = m.getStock() != null ? m.getStock() : 0;
+            unidades += stock;
+            if (m.getPrecio() != null) {
+                valorInventario = valorInventario.add(m.getPrecio().multiply(java.math.BigDecimal.valueOf(stock)));
+            }
+            Integer minimo = m.getStockMinimo();
+            if (minimo != null && m.getStock() != null) {
+                if (stock <= minimo) stockBajo++;
+                else if (stock <= minimo * 1.5) porAgotarse++;
+            }
+            if (m.getFechaVencimiento() != null) {
+                if (m.getFechaVencimiento().isBefore(hoy)) vencidos++;
+                else if (!m.getFechaVencimiento().isAfter(limiteVencimiento)) porVencer++;
+            }
+            if (m.getProveedor() == null) sinProveedor++;
+        }
+
+        model.addAttribute("medicamentos", medicamentos);
         model.addAttribute("proveedores", proveedorService.listarTodos());
         model.addAttribute("medicamento", new Medicamento());
+        model.addAttribute("hoy", hoy);
+        model.addAttribute("diasAlertaVencimiento", DIAS_ALERTA_VENCIMIENTO);
+        model.addAttribute("valorInventario", valorInventario);
+        model.addAttribute("unidadesInventario", unidades);
+        model.addAttribute("invStockBajo", stockBajo);
+        model.addAttribute("invPorAgotarse", porAgotarse);
+        model.addAttribute("invVencidos", vencidos);
+        model.addAttribute("invPorVencer", porVencer);
+        model.addAttribute("invSinProveedor", sinProveedor);
         model.addAttribute("currentPage", "inventario");
         return "farmaceutico/inventario";
     }
@@ -293,10 +325,33 @@ public class FarmaceuticoController {
                                      @RequestParam(required = false) MultipartFile imagenArchivo,
                                      RedirectAttributes ra) {
         try {
+            // "Sin proveedor asignado" llega como proveedor.id vacío: Spring crea un Proveedor
+            // sin id y Hibernate lo rechaza (TransientPropertyValueException). Se resuelve
+            // siempre contra la base de datos.
+            Proveedor proveedor = null;
+            if (medicamento.getProveedor() != null && medicamento.getProveedor().getId() != null) {
+                proveedor = proveedorService.buscarPorId(medicamento.getProveedor().getId());
+            }
+            medicamento.setProveedor(proveedor);
+
             if (imagenArchivo != null && !imagenArchivo.isEmpty()) {
                 medicamento.setImagenUrl(guardarImagenMedicamento(imagenArchivo));
             }
             boolean isNew = (medicamento.getId() == null);
+            if (!isNew) {
+                // Al editar se actualizan solo los campos del modal, para no borrar
+                // descripción, contraindicaciones ni interacciones.
+                Medicamento existente = medicamentoService.buscarPorId(medicamento.getId());
+                existente.setNombre(medicamento.getNombre());
+                existente.setPresentacion(medicamento.getPresentacion());
+                existente.setPrecio(medicamento.getPrecio());
+                existente.setStock(medicamento.getStock());
+                existente.setStockMinimo(medicamento.getStockMinimo());
+                existente.setFechaVencimiento(medicamento.getFechaVencimiento());
+                existente.setImagenUrl(medicamento.getImagenUrl());
+                existente.setProveedor(proveedor);
+                medicamento = existente;
+            }
             medicamentoService.guardar(medicamento);
             if (isNew) {
                 sendNotification("success", "Nuevo medicamento agregado: " + medicamento.getNombre());
@@ -313,10 +368,9 @@ public class FarmaceuticoController {
     }
 
     @GetMapping("/inventario/editar/{id}")
-    public String editarMedicamento(@PathVariable Long id, Model model) {
-        model.addAttribute("medicamento", medicamentoService.buscarPorId(id));
-        model.addAttribute("currentPage", "inventario");
-        return "farmaceutico/form-medicamento";
+    public String editarMedicamento(@PathVariable Long id) {
+        // La edición se hace en el modal del inventario: inventario.js lo abre al ver ?editar={id}.
+        return "redirect:/farmaceutico/inventario?editar=" + id;
     }
 
     @PostMapping("/inventario/eliminar/{id}")
@@ -371,6 +425,17 @@ public class FarmaceuticoController {
         if (proveedor.getTelefono() != null) proveedor.setTelefono(proveedor.getTelefono().trim());
         if (proveedor.getEmail() != null) proveedor.setEmail(proveedor.getEmail().trim());
         if (proveedor.getDireccion() != null) proveedor.setDireccion(proveedor.getDireccion().trim());
+
+        // Coordenadas del mapa: solo se guardan si ambas son válidas y hay dirección
+        Double lat = proveedor.getLatitud();
+        Double lng = proveedor.getLongitud();
+        boolean coordenadasValidas = lat != null && lng != null
+                && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+                && proveedor.getDireccion() != null && !proveedor.getDireccion().isEmpty();
+        if (!coordenadasValidas) {
+            proveedor.setLatitud(null);
+            proveedor.setLongitud(null);
+        }
 
         if (proveedor.getNombre() == null || proveedor.getNombre().isEmpty()) {
             ra.addFlashAttribute("error", "El nombre del proveedor es obligatorio.");

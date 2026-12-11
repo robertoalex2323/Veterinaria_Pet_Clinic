@@ -35,29 +35,18 @@ public class UniversalSearchController {
         String qLower = q.toLowerCase();
         List<UniversalSuggestion> results = new ArrayList<>();
 
-        // --- Clientes ---
-        List<Cliente> clientes = clienteRepository.findByNombreContainingIgnoreCase(q);
-        for (Cliente c : clientes) {
+        // --- Clientes (nombre, teléfono, correo o DNI/CE) ---
+        for (Cliente c : clienteRepository.buscarGeneral(q)) {
+            String detalle = c.isTieneDocumento()
+                    ? c.getDocumentoTexto() + " · " + safe(c.getTelefono())
+                    : safe(c.getTelefono());
             results.add(new UniversalSuggestion(
                     "CLIENTE",
                     c.getId(),
                     safe(c.getNombre()),
-                    safe(c.getTelefono()),
+                    detalle,
                     "/recepcionista/clientes/ver/" + c.getId()));
         }
-
-        // Teléfono exacto (si query parece teléfono)
-        if (q.matches("[0-9+\\-\\s]+")) {
-            clienteRepository.findByTelefono(q).ifPresent(c -> {
-                results.add(new UniversalSuggestion(
-                        "CLIENTE",
-                        c.getId(),
-                        safe(c.getNombre()),
-                        safe(c.getTelefono()),
-                        "/recepcionista/clientes/ver/" + c.getId()));
-            });
-        }
-
 
         // --- Mascotas ---
         List<Mascota> mascotas = mascotaRepository.findByNombreContainingIgnoreCase(q);

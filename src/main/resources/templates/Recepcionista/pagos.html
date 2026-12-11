@@ -205,8 +205,8 @@
                                                 <option value="">Seleccione un cliente...</option>
                                                 <option th:each="cliente : ${clientes}" th:value="${cliente.id}"
                                                     th:selected="${citaPreCliente != null and citaPreCliente == cliente.id}"
-                                                    th:attr="data-email=${cliente.email}"
-                                                    th:text="${cliente.nombre + ' · ' + (cliente.telefono != null ? cliente.telefono : 'sin teléfono')}">
+                                                    th:attr="data-email=${cliente.email},data-doc-tipo=${cliente.documentoTipo},data-doc-numero=${cliente.documentoNumero}"
+                                                    th:text="${cliente.nombre + ' · ' + (cliente.tieneDocumento ? cliente.documentoTexto : 'sin DNI') + ' · ' + (cliente.telefono != null ? cliente.telefono : 'sin teléfono')}">
                                                 </option>
                                             </select>
                                         </div>
@@ -232,21 +232,81 @@
                                         <span id="citaEstadoBadge" class="badge bg-primary-subtle text-primary-emphasis">Cita</span>
                                     </div>
 
-                                    <div class="pago-step"><span>2</span> Importe</div>
+                                    <div class="pago-step"><span>2</span> Servicio e importe</div>
+                                    <div class="mb-2">
+                                        <label class="form-label fw-semibold">Servicio (tarifario) <span class="text-danger">*</span></label>
+                                        <select name="tarifaId" id="tarifaId" class="form-select" required>
+                                            <option value="">Seleccione el servicio...</option>
+                                            <option th:each="t : ${tarifas}" th:value="${t.id}"
+                                                th:attr="data-precio=${t.precio}"
+                                                th:text="${t.nombre + ' · S/ ' + #numbers.formatDecimal(t.precio, 1, 'COMMA', 2, 'POINT')}">Consulta</option>
+                                        </select>
+                                        <div class="form-text" th:if="${#lists.isEmpty(tarifas)}">
+                                            <i class="fas fa-exclamation-triangle text-warning"></i> No hay servicios vigentes: el administrador debe cargarlos en Admin &gt; Tarifario.
+                                        </div>
+                                    </div>
                                     <div class="monto-box mb-2">
                                         <span class="monto-currency">S/</span>
                                         <input type="number" name="monto" id="monto" class="monto-input" step="0.01"
-                                            min="0.10" placeholder="0.00" required>
+                                            min="0.01" max="50000" placeholder="0.00" required>
                                     </div>
-                                    <div class="d-flex flex-wrap gap-2 mb-4" id="montosRapidos">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-monto="30">S/ 30</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-monto="50">S/ 50</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-monto="80">S/ 80</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-monto="100">S/ 100</button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-monto="150">S/ 150</button>
+                                    <div class="mb-4 d-none" id="ajusteBox">
+                                        <label class="form-label small fw-semibold text-warning-emphasis">
+                                            <i class="fas fa-pen"></i> El monto difiere de la tarifa (S/ <span id="precioTarifa">0.00</span>): indique el motivo <span class="text-danger">*</span>
+                                        </label>
+                                        <input type="text" name="observaciones" id="observaciones" class="form-control" maxlength="255"
+                                            placeholder="Ej. descuento por campaña, servicio adicional, etc.">
                                     </div>
 
-                                    <div class="pago-step"><span>3</span> Método de pago</div>
+                                    <div class="pago-step"><span>3</span> Comprobante</div>
+                                    <div class="d-flex gap-3 mb-2">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="tipoComprobante" id="tipoBoleta" value="BOLETA" checked>
+                                            <label class="form-check-label" for="tipoBoleta">Boleta</label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="tipoComprobante" id="tipoFactura" value="FACTURA">
+                                            <label class="form-check-label" for="tipoFactura">Factura</label>
+                                        </div>
+                                    </div>
+                                    <div id="boletaFields" class="row g-2 mb-4">
+                                        <!-- Cliente con documento registrado: se usa ese y no se puede cambiar -->
+                                        <div class="col-12 d-none" id="docBloqueado">
+                                            <div class="pago-doc-locked">
+                                                <i class="fas fa-id-card"></i>
+                                                <div class="flex-grow-1">
+                                                    <small>Documento del cliente</small>
+                                                    <strong id="docBloqueadoTexto">DNI 12345678</strong>
+                                                </div>
+                                                <span class="pago-doc-lock"><i class="fas fa-lock"></i> No editable</span>
+                                            </div>
+                                        </div>
+                                        <div class="col-4" id="docTipoCol">
+                                            <select name="documentoTipo" id="documentoTipo" class="form-select">
+                                                <option value="DNI">DNI</option>
+                                                <option value="CE">CE</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-8" id="docNumeroCol">
+                                            <input type="text" name="documentoNumero" id="documentoNumero" class="form-control" maxlength="12"
+                                                placeholder="N° de documento (opcional)">
+                                        </div>
+                                        <div class="form-text" id="docAviso"
+                                            th:attr="data-umbral=${montoBoletaConDocumento}"
+                                            th:text="|Obligatorio desde S/ ${montoBoletaConDocumento} (SUNAT).|">Obligatorio desde S/ 700.00 (SUNAT).</div>
+                                    </div>
+                                    <div id="facturaFields" class="row g-2 mb-4 d-none">
+                                        <div class="col-5">
+                                            <input type="text" name="ruc" id="ruc" class="form-control" maxlength="11" inputmode="numeric"
+                                                placeholder="RUC (11 dígitos)">
+                                        </div>
+                                        <div class="col-7">
+                                            <input type="text" name="razonSocial" id="razonSocial" class="form-control" maxlength="150"
+                                                placeholder="Razón social">
+                                        </div>
+                                    </div>
+
+                                    <div class="pago-step"><span>4</span> Método de pago</div>
                                     <div class="metodo-grid mb-3">
                                         <label class="metodo-tile">
                                             <input type="radio" name="metodoPago" value="Efectivo" checked>
@@ -325,8 +385,11 @@
                                             <small class="text-muted" id="resumenFecha"></small>
                                         </div>
                                         <div class="resumen-row"><span>Cliente</span><b id="resCliente">—</b></div>
+                                        <div class="resumen-row"><span>Documento</span><b id="resDocumento">—</b></div>
                                         <div class="resumen-row"><span>Cita</span><b id="resCita">—</b></div>
+                                        <div class="resumen-row"><span>Servicio</span><b id="resServicio">—</b></div>
                                         <div class="resumen-row"><span>Método</span><b id="resMetodo">Efectivo</b></div>
+                                        <div class="resumen-row"><span>Comprobante</span><b id="resComprobante">Boleta</b></div>
                                         <hr class="resumen-hr">
                                         <div class="resumen-row text-muted"><span>Op. gravada</span><span id="resSubtotal">S/ 0.00</span></div>
                                         <div class="resumen-row text-muted"><span>IGV (18%)</span><span id="resIgv">S/ 0.00</span></div>

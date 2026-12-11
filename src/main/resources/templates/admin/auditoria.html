@@ -40,8 +40,8 @@
                 <tbody>
                     <tr th:each="log : ${logs}">
                         <td>
-                            <span class="cell-main" th:text="${#temporals.format(log.fechaHora, 'dd/MM/yyyy')}">-</span>
-                            <span class="cell-sub" th:text="${#temporals.format(log.fechaHora, 'HH:mm:ss')}">-</span>
+                            <span class="cell-main" th:text="${log.fechaHora != null ? #temporals.format(log.fechaHora, 'dd/MM/yyyy') : 'Sin fecha'}">-</span>
+                            <span class="cell-sub" th:if="${log.fechaHora != null}" th:text="${#temporals.format(log.fechaHora, 'HH:mm:ss')}">-</span>
                         </td>
                         <td class="cell-main"><i class="fas fa-user-circle text-secondary me-1"></i> <span th:text="${log.usuario}">admin</span></td>
                         <td><span class="admin-pill no-dot pill-dark" th:text="${log.accion}">CREAR</span></td>

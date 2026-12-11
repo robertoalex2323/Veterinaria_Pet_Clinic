@@ -1,7 +1,9 @@
 package com.veterinariapetCcinic.veterinaria_pet_clinic.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -27,19 +29,19 @@ public interface PagoRepository extends JpaRepository<Pago, Long> {
     @Query("SELECT p FROM Pago p WHERE p.fechaPago BETWEEN :inicio AND :fin")
     List<Pago> findPagosByFechaRange(@Param("inicio") LocalDateTime inicio, @Param("fin") LocalDateTime fin);
     
-    @Query("SELECT COALESCE(SUM(p.monto), 0.0) FROM Pago p WHERE p.estado = 'PAGADO'")
-    Double sumTotalPagos();
+    @Query("SELECT COALESCE(SUM(p.monto), 0) FROM Pago p WHERE p.estado = 'PAGADO'")
+    BigDecimal sumTotalPagos();
     
-    @Query("SELECT COALESCE(SUM(p.monto), 0.0) FROM Pago p WHERE p.estado = 'PAGADO' AND p.fechaPago BETWEEN :inicio AND :fin")
-    Double sumPagosByFechaRange(@Param("inicio") LocalDateTime inicio, @Param("fin") LocalDateTime fin);
+    @Query("SELECT COALESCE(SUM(p.monto), 0) FROM Pago p WHERE p.estado = 'PAGADO' AND p.fechaPago BETWEEN :inicio AND :fin")
+    BigDecimal sumPagosByFechaRange(@Param("inicio") LocalDateTime inicio, @Param("fin") LocalDateTime fin);
+
+    boolean existsByCitaId(Long citaId);
+
+    boolean existsByClienteId(Long clienteId);
+
+    /** Último comprobante emitido con el prefijo de serie (ej. "B001-"); el correlativo tiene ancho fijo. */
+    Optional<Pago> findTopByComprobanteStartingWithOrderByComprobanteDesc(String prefijo);
     
     long countByEstado(String estado);
-
-    /**
-     * Obtiene el máximo comprobante para un prefijo de año (ej: PET2027-00000).
-     * Debe pasarse el prefijo completo tipo: "PET{YYYY}-".
-     */
-    @Query("SELECT COALESCE(MAX(p.comprobante), :prefijo) FROM Pago p WHERE p.comprobante LIKE CONCAT(:prefijo, '%')")
-    String findMaxComprobantePorPrefijo(@Param("prefijo") String prefijo);
 }
 

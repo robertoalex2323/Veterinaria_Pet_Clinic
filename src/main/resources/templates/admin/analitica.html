@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/sildebar_admin::layout(~{::content}, 'analitica')}">
+<head>
+    <title>Analítica e IA - Administrador</title>
+</head>
+<body>
+<div th:fragment="content" class="viz-root">
+    <div class="admin-page-header">
+        <div class="admin-page-title">
+            <span class="admin-page-icon icon-slate"><i class="fas fa-brain"></i></span>
+            <div>
+                <h2>Analítica e IA</h2>
+                <p>Estado del modelo de triaje clínico y pronóstico de demanda e ingresos.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================== MONITOR DEL MODELO =================== -->
+    <section class="admin-panel ana-section" aria-labelledby="tituloModelo">
+        <div class="admin-panel-header">
+            <h3 id="tituloModelo"><i class="fas fa-microchip"></i> Modelo de triaje (Machine Learning)</h3>
+            <div class="d-flex align-items-center gap-2">
+                <span id="mlEstado" class="ana-status"><i class="fas fa-spinner fa-spin"></i> Cargando…</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary ana-refresh" id="mlRecargar" title="Volver a consultar">
+                    <i class="fas fa-rotate"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="mlContenido">
+            <div class="ana-placeholder"><i class="fas fa-spinner fa-spin"></i>Consultando métricas del modelo…</div>
+        </div>
+    </section>
+
+    <!-- =================== DEMANDA E INGRESOS =================== -->
+    <section class="admin-panel ana-section" aria-labelledby="tituloDemanda">
+        <div class="admin-panel-header">
+            <h3 id="tituloDemanda"><i class="fas fa-chart-line"></i> Demanda, ingresos y anomalías</h3>
+            <span id="demandaPeriodo">—</span>
+        </div>
+
+        <div class="ana-toolbar">
+            <div class="ana-range" role="group" aria-label="Periodo histórico">
+                <button type="button" data-dias="30">30 días</button>
+                <button type="button" data-dias="90" class="active">90 días</button>
+                <button type="button" data-dias="180">180 días</button>
+                <button type="button" data-dias="365">1 año</button>
+            </div>
+            <div class="ana-legend" aria-hidden="true">
+                <span><i class="ana-swatch"></i> Real</span>
+                <span><i class="ana-swatch dashed"></i> Pronóstico (14 días)</span>
+                <span><i class="ana-swatch band"></i> Rango probable 95 %</span>
+                <span><i class="ana-swatch dot"></i> Anomalía</span>
+            </div>
+        </div>
+
+        <div id="demandaKpis" class="ana-kpis"></div>
+
+        <div class="ana-grid">
+            <div class="ana-card">
+                <h4>Citas por día</h4>
+                <p class="ana-card-sub">Citas programadas (sin canceladas), por fecha de la cita.</p>
+                <div class="ana-chart tall"><canvas id="chartCitas" role="img" aria-label="Citas por día con pronóstico"></canvas></div>
+            </div>
+            <div class="ana-card">
+                <h4>Ingresos por día (S/)</h4>
+                <p class="ana-card-sub">Ventas de farmacia/tienda + pagos de consultas en estado PAGADO.</p>
+                <div class="ana-chart tall"><canvas id="chartIngresos" role="img" aria-label="Ingresos por día con pronóstico"></canvas></div>
+            </div>
+        </div>
+
+        <div class="ana-card mt-3">
+            <h4><i class="fas fa-triangle-exclamation" style="color: var(--viz-critical)"></i> Días con comportamiento inusual</h4>
+            <p class="ana-card-sub">Días cuyo valor real se aleja demasiado de lo esperado según la tendencia y el día de la semana.</p>
+            <div id="tablaAnomalias"><div class="ana-placeholder">Cargando…</div></div>
+        </div>
+
+        <p class="ana-note" id="demandaMetodo">
+            <i class="fas fa-circle-info"></i>
+            El pronóstico es estadístico (tendencia + patrón semanal) y orientativo: no considera feriados, campañas ni cambios de tarifas.
+        </p>
+    </section>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script th:src="@{/Js/analitica-admin.js}"></script>
+</div>
+</body>
+</html>

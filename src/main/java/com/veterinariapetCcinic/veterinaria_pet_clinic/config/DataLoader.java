@@ -55,9 +55,11 @@ public class DataLoader {
                           }
                       } else {
                           String relativePath = med.getImagenUrl();
-                          java.io.File fileInSrc = new java.io.File("src/main/resources/static" + relativePath);
-                          java.io.File fileInTarget = new java.io.File("target/classes/static" + relativePath);
-                          if (!fileInSrc.exists() && !fileInTarget.exists()) {
+                          // Existe si viene empaquetada en el classpath o si fue subida (RutasUploads).
+                          boolean enClasspath = new org.springframework.core.io.ClassPathResource("static" + relativePath).exists();
+                          boolean subida = relativePath.startsWith("/Imagen/")
+                                  && java.nio.file.Files.exists(RutasUploads.IMAGEN.resolve(relativePath.substring("/Imagen/".length())).normalize());
+                          if (!enClasspath && !subida) {
                               if (med.getNombre().equalsIgnoreCase("Amoxicilina")) {
                                   med.setImagenUrl("/Imagen/Medicamento/amoxicilina.png");
                                   changed = true;

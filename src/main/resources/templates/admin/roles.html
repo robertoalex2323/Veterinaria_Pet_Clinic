@@ -29,11 +29,12 @@
             </span>
             <h3 class="h5 fw-bold mb-2" th:text="${rol}">ROL</h3>
             <p class="text-muted mb-0" th:switch="${rol}">
-                <span th:case="'ADMIN'">Gestiona seguridad, usuarios, auditoría y supervisión global.</span>
-                <span th:case="'VETERINARIO'">Accede a dashboard veterinaria, pacientes, historial, agenda, alertas y solicitudes.</span>
-                <span th:case="'RECEPCIONISTA'">Gestiona clientes, mascotas, citas, pagos y agenda.</span>
-                <span th:case="'VENDEDOR'">Opera ventas y productos.</span>
-                <span th:case="'FARMACEUTICO'">Gestiona farmacia, recetas, inventario, medicamentos y ventas.</span>
+                <span th:case="'ADMIN'">Crea y administra usuarios y roles, revisa la auditoría y supervisa clientes, mascotas, citas, agenda y pagos de toda la clínica. También puede entrar al módulo de recepción.</span>
+                <span th:case="'VETERINARIO'">Atiende pacientes y triaje, lleva el historial clínico y las vacunas, usa el Diagnóstico IA, gestiona su agenda, alertas críticas, solicitudes de recetas y reportes clínicos.</span>
+                <span th:case="'RECEPCIONISTA'">Registra clientes y mascotas, agenda y reprograma citas, administra horarios y la cola de espera, y cobra pagos con comprobante.</span>
+                <span th:case="'VENDEDOR'">Gestiona productos y promociones, registra ventas y la caja, emite boletas, consulta el historial de ventas y usa las recomendaciones de productos.</span>
+                <span th:case="'FARMACEUTICO'">Controla inventario y medicamentos, atiende recetas, gestiona proveedores, registra ventas de farmacia y genera reportes.</span>
+                <span th:case="*">Rol sin descripción.</span>
             </p>
             <div class="role-count">
                 <strong th:text="${usuariosPorRol[rol] != null ? usuariosPorRol[rol] : 0}">0</strong> usuarios con este rol

@@ -7,188 +7,189 @@
     <link rel="stylesheet" th:href="@{/Css/historial_ventas-vendedor.css}" />
 </head>
 <body>
-<div id="content">
+<div id="content" class="vh-page">
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="mb-0"><i class="fas fa-history text-primary me-2"></i> Historial de Ventas</h2>
-            <p class="text-muted mb-0">Busca y navega el historial de ventas.</p>
+    <!-- Encabezado -->
+    <header class="vh-hero">
+        <div class="vh-hero-title">
+            <span class="vh-hero-icon"><i class="fas fa-clock-rotate-left"></i></span>
+            <div>
+                <h2>Historial de ventas</h2>
+                <p>Consulta, filtra y reimprime las ventas registradas.</p>
+            </div>
         </div>
-    </div>
+        <a class="btn vh-btn-primary" th:href="@{/vendedor/ventas/registrar}">
+            <i class="fas fa-cart-plus me-2"></i>Nueva venta
+        </a>
+    </header>
 
-    <!-- Alerts -->
-    <div th:if="${success}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+    <!-- Alertas -->
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
         <i class="fas fa-check-circle me-1"></i> <span th:text="${success}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
         <i class="fas fa-exclamation-circle me-1"></i> <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
 
-    <!-- Search -->
-   <!-- Search + Filtros -->
-    <div class="card shadow-sm">
-        <div class="card-header">
-            <strong>
-                <i class="fas fa-search me-2"></i>
-                Búsqueda y Filtros
-            </strong>
+    <!-- Filtros: una sola barra -->
+    <section class="vh-card vh-filters">
+        <form id="filtrosForm" th:action="@{/vendedor/ventas/historial}" method="get">
+            <div class="vh-filter-grid">
+                <div class="vh-field vh-field-search">
+                    <label class="form-label" for="busqueda">Cliente o teléfono</label>
+                    <div class="vh-input-icon">
+                        <i class="fas fa-magnifying-glass"></i>
+                        <input id="busqueda" name="q" class="form-control" type="search" autocomplete="off"
+                               placeholder="Ej: Juan, 999999999" th:value="${q}">
+                    </div>
+                    <div id="sugerencias" class="lista-sugerencias-wrapper" style="display:none;">
+                        <ul id="listaSugerencias" class="lista-sugerencias"></ul>
+                    </div>
+                </div>
+                <div class="vh-field">
+                    <label class="form-label" for="fechaInicio">Desde</label>
+                    <input id="fechaInicio" type="date" class="form-control" name="fechaInicio" th:value="${fechaInicio}">
+                </div>
+                <div class="vh-field">
+                    <label class="form-label" for="fechaFin">Hasta</label>
+                    <input id="fechaFin" type="date" class="form-control" name="fechaFin" th:value="${fechaFin}">
+                </div>
+                <div class="vh-field vh-actions">
+                    <button type="submit" class="btn vh-btn-primary">
+                        <i class="fas fa-filter me-2"></i>Filtrar
+                    </button>
+                    <a th:href="@{/vendedor/ventas/historial}" class="btn vh-btn-ghost" title="Quitar filtros" aria-label="Quitar filtros">
+                        <i class="fas fa-eraser"></i><span class="d-md-none ms-2">Limpiar</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="vh-quick" role="group" aria-label="Rangos rápidos">
+                <span class="vh-quick-label">Rápido:</span>
+                <button type="button" class="vh-chip" data-rango="hoy">Hoy</button>
+                <button type="button" class="vh-chip" data-rango="7">Últimos 7 días</button>
+                <button type="button" class="vh-chip" data-rango="mes">Este mes</button>
+                <button type="button" class="vh-chip" data-rango="todo">Todo</button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Resultados -->
+    <section class="vh-card vh-results">
+        <div class="vh-results-head">
+            <h3><i class="fas fa-receipt"></i> Ventas</h3>
+            <span class="vh-count" th:text="${pageInfoText ?: ''}">Mostrando 1 - 3 de 3</span>
         </div>
 
-        <div class="card-body">
-
-            <form th:action="@{/vendedor/ventas/historial}" method="get">
-
-                <div class="row g-3">
-
-                    <div class="col-md-4 position-relative">
-                        <label class="form-label">
-                            Cliente / Teléfono
-                        </label>
-
-                        <input id="busqueda"
-                            name="q"
-                            class="form-control"
-                            type="text"
-                            autocomplete="off"
-                            placeholder="Ej: Juan, 999999999"
-                            th:value="${q}">
-
-                        <div id="sugerencias" class="lista-sugerencias-wrapper" style="display:none;">
-                            <ul id="listaSugerencias" class="lista-sugerencias"></ul>
+        <div class="table-responsive">
+            <table class="table vh-table align-middle mb-0">
+                <thead>
+                <tr>
+                    <th scope="col">Venta</th>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Método</th>
+                    <th scope="col">Fecha</th>
+                    <th scope="col" class="text-end">Total</th>
+                    <th scope="col" class="text-end">Acciones</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${ventas == null or #lists.isEmpty(ventas)}">
+                    <td colspan="6">
+                        <div class="vh-empty">
+                            <i class="fas fa-receipt"></i>
+                            <strong>No hay ventas para mostrar</strong>
+                            <span th:if="${!#strings.isEmpty(q) or !#strings.isEmpty(fechaInicio) or !#strings.isEmpty(fechaFin)}">
+                                Prueba con otros filtros o <a th:href="@{/vendedor/ventas/historial}">quítalos</a>.
+                            </span>
+                            <span th:unless="${!#strings.isEmpty(q) or !#strings.isEmpty(fechaInicio) or !#strings.isEmpty(fechaFin)}">
+                                Las ventas que registres aparecerán aquí.
+                            </span>
                         </div>
-                    </div>
-
-                    <div class="col-md-3">
-                        <label class="form-label">
-                            Fecha Inicio
-                        </label>
-
-                        <input type="date"
-                            class="form-control"
-                            name="fechaInicio"
-                            th:value="${fechaInicio}">
-                    </div>
-
-                    <div class="col-md-3">
-                        <label class="form-label">
-                            Fecha Fin
-                        </label>
-
-                        <input type="date"
-                            class="form-control"
-                            name="fechaFin"
-                            th:value="${fechaFin}">
-                    </div>
-
-                    <div class="col-md-2 d-grid">
-                        <label class="form-label invisible">.</label>
-
-                        <button type="submit"
-                                class="btn btn-primary">
-                            <i class="fas fa-search me-1"></i>
-                            Buscar
-                        </button>
-                    </div>
-
-                </div>
-
-                <div class="row mt-3">
-
-                    <div class="col-md-3">
-                        <button type="submit"
-                                class="btn btn-success w-100">
-                            <i class="fas fa-filter me-1"></i>
-                            Filtrar
-                        </button>
-                    </div>
-
-                    <div class="col-md-3">
-                        <a th:href="@{/vendedor/ventas/historial}"
-                        class="btn btn-outline-secondary w-100">
-                            <i class="fas fa-eraser me-1"></i>
-                            Limpiar
-                        </a>
-                    </div>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Table -->
-    <div class="card shadow-sm mt-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <strong><i class="fas fa-receipt me-2"></i> Ventas</strong>
-            <span class="text-muted small" th:text="${pageInfoText ?: ''}"></span>
-        </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle">
-                    <thead>
-                    <tr>
-                        <th style="width:110px;">ID</th>
-                        <th>Cliente</th>
-                        <th>Método</th>
-                        <th>Fecha</th>
-                        <th style="width:160px;">Total</th>
-                        <th style="width:180px;">Acciones</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:if="${ventas == null or #lists.isEmpty(ventas)}">
-                        <td colspan="6" class="text-center text-muted py-4">No hay ventas para mostrar.</td>
-                    </tr>
-                    <tr th:each="v : ${ventas}">
-                        <td th:text="${v.id}"></td>
-                        <td>
-                            <div class="fw-semibold" th:text="${v.cliente != null ? v.cliente.nombre : ''}"></div>
-                            <div class="text-muted small" th:text="${v.cliente != null ? v.cliente.telefono : ''}"></div>
-                        </td>
-                        <td th:text="${v.metodoPago}"></td>
-                        <td th:text="${v.fecha != null ? v.fecha : ''}"></td>
-                        <td th:text="${v.total != null ? v.total : 0}"></td>
-                        <td>
-                            <div class="btn-group" role="group">
-                                <a class="btn btn-outline-secondary btn-sm" th:href="@{/vendedor/ventas/ver/{id}(id=${v.id})}">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <a class="btn btn-outline-primary btn-sm" th:href="@{/vendedor/ventas/emitir?ventaId={id}(id=${v.id})}">
-                                    <i class="fas fa-print"></i>
-                                </a>
+                    </td>
+                </tr>
+                <tr th:each="v : ${ventas}"
+                    th:with="nombreCli=${v.cliente != null and !#strings.isEmpty(#strings.trim(v.cliente.nombre)) ? v.cliente.nombre : 'Sin cliente'},
+                             metodo=${v.metodoPago != null ? v.metodoPago : '—'}">
+                    <td>
+                        <span class="vh-id" th:text="${'#' + #numbers.formatInteger(v.id, 5)}">#00010</span>
+                    </td>
+                    <td>
+                        <div class="vh-client">
+                            <span class="vh-avatar" aria-hidden="true"
+                                  th:text="${#strings.toUpperCase(#strings.substring(nombreCli, 0, 1))}">J</span>
+                            <div class="vh-client-text">
+                                <strong th:text="${nombreCli}">Jhon Peña</strong>
+                                <small th:if="${v.cliente != null and v.cliente.telefono != null}">
+                                    <i class="fas fa-phone"></i> <span th:text="${v.cliente.telefono}">918356265</span>
+                                </small>
+                                <small class="font-monospace" th:if="${v.cliente != null and v.cliente.tieneDocumento}"
+                                       th:text="${v.cliente.documentoTexto}">DNI 57589625</small>
                             </div>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Pagination -->
-            <div th:if="${page != null and page.totalPages > 0}" class="d-flex justify-content-center mt-4">
-                <nav aria-label="Paginación">
-                    <ul class="pagination">
-                        <li class="page-item" th:classappend="${page.first} ? 'disabled'">
-                            <a class="page-link" th:href="@{/vendedor/ventas/historial(page=${page.number - 1},size=${size},q=${q ?: ''})}" aria-label="Anterior">
-                                <span aria-hidden="true">&laquo;</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="vh-method" th:classappend="${'m-' + #strings.toLowerCase(metodo)}">
+                            <i class="fas" th:classappend="${metodo == 'Efectivo'} ? 'fa-money-bill-wave' :
+                                                         (${metodo == 'Tarjeta'} ? 'fa-credit-card' :
+                                                         (${metodo == 'Yape' or metodo == 'Plin'} ? 'fa-mobile-screen-button' : 'fa-wallet'))"></i>
+                            <span th:text="${metodo}">Efectivo</span>
+                        </span>
+                    </td>
+                    <td>
+                        <div class="vh-date" th:if="${v.fecha != null}">
+                            <span th:text="${#temporals.format(v.fecha, 'dd/MM/yyyy')}">04/12/2026</span>
+                            <small th:text="${#temporals.format(v.fecha, 'HH:mm')}">22:07</small>
+                        </div>
+                        <span th:if="${v.fecha == null}" class="text-muted">—</span>
+                    </td>
+                    <td class="text-end">
+                        <span class="vh-total"
+                              th:text="${'S/ ' + #numbers.formatDecimal(v.total != null ? v.total : 0, 1, 'COMMA', 2, 'POINT')}">S/ 7.42</span>
+                    </td>
+                    <td class="text-end">
+                        <div class="vh-row-actions">
+                            <a class="vh-icon-btn" th:href="@{/vendedor/ventas/ver/{id}(id=${v.id})}"
+                               title="Ver detalle" aria-label="Ver detalle de la venta">
+                                <i class="fas fa-eye"></i>
                             </a>
-                        </li>
-
-                        <li class="page-item" th:each="i : ${#numbers.sequence(0, page.totalPages - 1)}"
-                            th:classappend="${i == page.number} ? 'active'">
-                            <a class="page-link" th:href="@{/vendedor/ventas/historial(page=${i},size=${size},q=${q ?: ''})}" th:text="${i + 1}"></a>
-                        </li>
-
-                        <li class="page-item" th:classappend="${page.last} ? 'disabled'">
-                            <a class="page-link" th:href="@{/vendedor/ventas/historial(page=${page.number + 1},size=${size},q=${q ?: ''})}" aria-label="Siguiente">
-                                <span aria-hidden="true">&raquo;</span>
+                            <a class="vh-icon-btn" th:href="@{/vendedor/ventas/emitir(ventaId=${v.id})}"
+                               title="Imprimir boleta" aria-label="Imprimir boleta">
+                                <i class="fas fa-print"></i>
                             </a>
-                        </li>
-                    </ul>
-                </nav>
-            </div>
-
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
         </div>
-    </div>
+
+        <!-- Paginación: conserva búsqueda y fechas -->
+        <nav th:if="${page != null and page.totalPages > 1}" class="vh-pagination" aria-label="Paginación">
+            <ul class="pagination mb-0">
+                <li class="page-item" th:classappend="${page.first} ? 'disabled'">
+                    <a class="page-link" aria-label="Anterior"
+                       th:href="@{/vendedor/ventas/historial(page=${page.number - 1},size=${size},q=${q ?: ''},fechaInicio=${fechaInicio ?: ''},fechaFin=${fechaFin ?: ''})}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                <li class="page-item" th:each="i : ${#numbers.sequence(0, page.totalPages - 1)}"
+                    th:classappend="${i == page.number} ? 'active'">
+                    <a class="page-link" th:text="${i + 1}"
+                       th:href="@{/vendedor/ventas/historial(page=${i},size=${size},q=${q ?: ''},fechaInicio=${fechaInicio ?: ''},fechaFin=${fechaFin ?: ''})}"></a>
+                </li>
+                <li class="page-item" th:classappend="${page.last} ? 'disabled'">
+                    <a class="page-link" aria-label="Siguiente"
+                       th:href="@{/vendedor/ventas/historial(page=${page.number + 1},size=${size},q=${q ?: ''},fechaInicio=${fechaInicio ?: ''},fechaFin=${fechaFin ?: ''})}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </section>
+
     <script th:src="@{/Js/historial-ventas-vendedor.js}"></script>
 </div>
 

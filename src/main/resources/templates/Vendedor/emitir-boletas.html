@@ -7,298 +7,267 @@
     <link rel="stylesheet" th:href="@{/Css/emitir_boleta-vendedor.css}">
 </head>
 <body>
-<div id="content">
+<div id="content" class="vd-page vde-page"
+     th:with="hayVentas=${ventasRecientes != null and !#lists.isEmpty(ventasRecientes)},
+              nPendientes=${ventasRecientes == null ? 0 : #lists.size(ventasRecientes.?[comprobanteEnviado == null or !comprobanteEnviado])},
+              nEnviados=${ventasRecientes == null ? 0 : #lists.size(ventasRecientes.?[comprobanteEnviado != null and comprobanteEnviado])}">
 
-    <!-- Header Principal -->
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-        <div>
-            <h2 class="mb-1 text-dark fw-bold">
-                <i class="fas fa-file-invoice-dollar text-primary me-2"></i>Emisión de Comprobantes
-            </h2>
-            <p class="text-muted mb-0">Genera, descarga y envía boletas electrónicas de venta para los clientes de Pet Clinic.</p>
+    <!-- ============ ENCABEZADO ============ -->
+    <header class="vd-head">
+        <div class="vd-head-title">
+            <span class="vd-head-ico"><i class="fas fa-file-invoice-dollar"></i></span>
+            <div>
+                <span class="vd-eyebrow">Comprobantes</span>
+                <h1>Emisión de comprobantes</h1>
+                <p>Descarga la boleta electrónica en PDF o envíala al correo del cliente.</p>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <a th:href="@{/vendedor/ventas/registrar}" class="btn btn-success shadow-sm">
-                <i class="fas fa-cart-plus me-1"></i> Nueva Venta
+        <div class="vd-head-actions">
+            <a th:href="@{/vendedor/ventas/historial}" class="vd-btn"><i class="fas fa-clock-rotate-left"></i> Historial</a>
+            <a th:href="@{/vendedor/ventas/registrar}" class="vd-btn primary"><i class="fas fa-cart-plus"></i> Nueva venta</a>
+        </div>
+    </header>
+
+    <!-- Aviso de entrega (el layout ya muestra success y error) -->
+    <div th:if="${advertencia}" class="vde-notice" role="status">
+        <i class="fas fa-triangle-exclamation"></i>
+        <div><strong>Aviso de entrega</strong><span th:text="${advertencia}">El cliente no tiene correo.</span></div>
+    </div>
+
+    <!-- Comprobante recién generado -->
+    <section th:if="${comprobanteGeneradoId != null}" class="vd-card vde-ready">
+        <span class="vde-ready-ico"><i class="fas fa-circle-check"></i></span>
+        <div class="vde-ready-text">
+            <strong>Boleta de la venta <span th:text="${'#' + comprobanteGeneradoId}">#1</span> lista</strong>
+            <span>El PDF ya está disponible para imprimir o descargar.</span>
+        </div>
+        <div class="vde-ready-actions">
+            <a th:href="@{/vendedor/ventas/ver/{id}(id=${comprobanteGeneradoId})}" class="vd-btn"><i class="fas fa-eye"></i> Ver venta</a>
+            <a th:href="@{/vendedor/ventas/{id}/boleta.pdf(id=${comprobanteGeneradoId})}" target="_blank" rel="noopener" class="vd-btn primary">
+                <i class="fas fa-file-pdf"></i> Abrir PDF
             </a>
-            <a th:href="@{/vendedor/ventas/historial}" class="btn btn-outline-secondary shadow-sm">
-                <i class="fas fa-history me-1"></i> Historial Completo
-            </a>
         </div>
-    </div>
+    </section>
 
-    <!-- Alertas Flash -->
-    <div th:if="${success}" class="alert alert-success alert-dismissible fade show shadow-sm mb-4" role="alert">
-        <div class="d-flex align-items-center">
-            <i class="fas fa-check-circle fa-lg me-2 text-success"></i>
+    <!-- ============ INDICADORES ============ -->
+    <section class="vd-kpis" aria-label="Resumen de hoy">
+        <article class="vd-card vd-kpi">
+            <span class="vd-kpi-top">Ventas de hoy <span class="vd-ico"><i class="fas fa-receipt"></i></span></span>
+            <span class="vd-kpi-value" th:text="${totalVentasHoy ?: 0}">0</span>
+            <span class="vd-kpi-foot">Registradas en caja</span>
+        </article>
+        <article class="vd-card vd-kpi">
+            <span class="vd-kpi-top">Recaudado hoy <span class="vd-ico info"><i class="fas fa-coins"></i></span></span>
+            <span class="vd-kpi-value" th:text="${'S/ ' + (montoVentasHoy != null ? #numbers.formatDecimal(montoVentasHoy, 1, 'COMMA', 2, 'POINT') : '0.00')}">S/ 0.00</span>
+            <span class="vd-kpi-foot">Total cobrado con IGV</span>
+        </article>
+        <article class="vd-card vd-kpi" th:classappend="${nPendientes > 0} ? ' is-alert' : ''">
+            <span class="vd-kpi-top">Por enviar <span class="vd-ico warn"><i class="fas fa-paper-plane"></i></span></span>
+            <span class="vd-kpi-value" th:text="${nPendientes}">0</span>
+            <span class="vd-kpi-foot">Ventas recientes sin boleta enviada</span>
+        </article>
+        <article class="vd-card vd-kpi">
+            <span class="vd-kpi-top">Tipo de comprobante <span class="vd-ico slate"><i class="fas fa-stamp"></i></span></span>
+            <span class="vd-kpi-value vde-kpi-text">Boleta electrónica</span>
+            <span class="vd-kpi-foot">IGV 18 % incluido en el precio</span>
+        </article>
+    </section>
+
+    <!-- ============ EMITIR POR NÚMERO ============ -->
+    <section class="vd-card vde-emit">
+        <div class="vde-emit-info">
+            <span class="vd-ico"><i class="fas fa-hashtag"></i></span>
             <div>
-                <strong>¡Éxito!</strong> <span th:text="${success}"></span>
+                <h2>Emitir por número de venta</h2>
+                <p>Escribe el número o elige una venta de la lista con <i class="fas fa-arrow-up"></i>.</p>
             </div>
         </div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-    </div>
-
-    <div th:if="${advertencia}" class="alert alert-warning alert-dismissible fade show shadow-sm mb-4" role="alert">
-        <div class="d-flex align-items-center">
-            <i class="fas fa-exclamation-triangle fa-lg me-2 text-warning"></i>
-            <div>
-                <strong>Aviso de Entrega:</strong> <span th:text="${advertencia}"></span>
-            </div>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-    </div>
-
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show shadow-sm mb-4" role="alert">
-        <div class="d-flex align-items-center">
-            <i class="fas fa-times-circle fa-lg me-2 text-danger"></i>
-            <div>
-                <strong>Error:</strong> <span th:text="${error}"></span>
-            </div>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-    </div>
-
-    <!-- Banner Destacado de Descarga Inmediata si se generó un comprobante -->
-    <div th:if="${comprobanteGeneradoId != null}" class="card border-primary shadow-sm mb-4 bg-light">
-        <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3 py-3">
-            <div class="d-flex align-items-center gap-3">
-                <div class="bg-primary text-white p-3 rounded-circle d-flex align-items-center justify-content-center" style="width:50px; height:50px;">
-                    <i class="fas fa-file-pdf fa-xl"></i>
-                </div>
-                <div>
-                    <h5 class="mb-0 fw-bold text-dark">Comprobante N° <span th:text="${comprobanteGeneradoId}">1</span> listo</h5>
-                    <small class="text-muted">El documento PDF ha sido generado y firmado por el sistema.</small>
+        <form id="emitirForm" class="vde-emit-form" th:action="@{/vendedor/ventas/emitir}" method="post" novalidate>
+            <div class="vd-field">
+                <label for="inputVentaId" class="visually-hidden">Número de venta</label>
+                <div class="vd-input">
+                    <span class="vd-prefix">#</span>
+                    <input id="inputVentaId" name="ventaId" type="number" min="1" inputmode="numeric"
+                           placeholder="Número de venta" required autocomplete="off">
                 </div>
             </div>
-            <div class="d-flex gap-2">
-                <a th:href="@{/vendedor/ventas/{id}/boleta.pdf(id=${comprobanteGeneradoId})}" target="_blank" class="btn btn-primary shadow-sm">
-                    <i class="fas fa-download me-1"></i> Descargar / Imprimir Boleta PDF
-                </a>
-                <a th:href="@{/vendedor/ventas/ver/{id}(id=${comprobanteGeneradoId})}" class="btn btn-outline-primary">
-                    <i class="fas fa-eye me-1"></i> Ver Detalle de Venta
-                </a>
-            </div>
-        </div>
-    </div>
+            <button type="button" id="btnDescargarPdf" class="vd-btn"><i class="fas fa-file-pdf"></i> Ver PDF</button>
+            <button type="submit" class="vd-btn primary" id="btnEmitir"><i class="fas fa-paper-plane"></i> Emitir y enviar</button>
+        </form>
+    </section>
 
-    <!-- Mini KPIs -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-start border-4 border-primary h-100">
-                <div class="card-body d-flex justify-content-between align-items-center py-3">
-                    <div>
-                        <div class="text-muted small fw-bold text-uppercase">Ventas Hoy</div>
-                        <div class="fs-4 fw-bold text-dark" th:text="${totalVentasHoy ?: 0}">0</div>
-                    </div>
-                    <div class="text-primary fs-2 opacity-50"><i class="fas fa-receipt"></i></div>
-                </div>
-            </div>
+    <!-- ============ VENTAS RECIENTES ============ -->
+    <section class="vd-card">
+        <div class="vd-card-head">
+            <h2><span class="vd-ico slate"><i class="fas fa-list-check"></i></span>
+                <span>Ventas recientes <small>Descarga el PDF o envía la boleta al correo del cliente.</small></span></h2>
         </div>
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-start border-4 border-success h-100">
-                <div class="card-body d-flex justify-content-between align-items-center py-3">
-                    <div>
-                        <div class="text-muted small fw-bold text-uppercase">Recaudación de Hoy</div>
-                        <div class="fs-4 fw-bold text-success">S/ <span th:text="${montoVentasHoy != null ? #numbers.formatDecimal(montoVentasHoy, 1, 2) : '0.00'}">0.00</span></div>
-                    </div>
-                    <div class="text-success fs-2 opacity-50"><i class="fas fa-coins"></i></div>
-                </div>
+        <div class="vd-toolbar" th:if="${hayVentas}">
+            <div class="vd-search">
+                <i class="fas fa-search"></i>
+                <input type="search" id="filtroVentas" placeholder="Buscar por cliente, documento o número…" aria-label="Buscar venta">
             </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-start border-4 border-info h-100">
-                <div class="card-body d-flex justify-content-between align-items-center py-3">
-                    <div>
-                        <div class="text-muted small fw-bold text-uppercase">Formato Legal</div>
-                        <div class="fs-5 fw-bold text-dark">Boleta Electrónica (IGV 18%)</div>
-                    </div>
-                    <div class="text-info fs-2 opacity-50"><i class="fas fa-stamp"></i></div>
-                </div>
+            <div class="vd-filters" role="group" aria-label="Filtrar por estado">
+                <button type="button" class="active" data-filtro-envio="todos" aria-pressed="true">Todas <span th:text="${#lists.size(ventasRecientes)}">0</span></button>
+                <button type="button" data-filtro-envio="pendiente" aria-pressed="false">Por enviar <span th:text="${nPendientes}">0</span></button>
+                <button type="button" data-filtro-envio="enviado" aria-pressed="false">Enviadas <span th:text="${nEnviados}">0</span></button>
             </div>
-        </div>
-    </div>
-
-    <!-- Tarjeta Principal: Selector de Venta / Emisión Rápida -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white py-3">
-            <strong class="text-dark fs-5">
-                <i class="fas fa-search me-2 text-primary"></i>Generar y Emitir por ID de Venta
-            </strong>
+            <span class="vd-count"><b id="ventasVisibles" th:text="${#lists.size(ventasRecientes)}">0</b> ventas</span>
         </div>
 
-        <div class="card-body p-4">
-            <form id="emitirForm" th:action="@{/vendedor/ventas/emitir}" method="post">
-                <div class="row g-3 align-items-end">
-                    <div class="col-md-4">
-                        <label class="form-label fw-bold text-dark" for="inputVentaId">
-                            Número / ID de Venta <span class="text-danger">*</span>
-                        </label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-light"><i class="fas fa-hashtag"></i></span>
-                            <input class="form-control" id="inputVentaId" name="ventaId" type="number" min="1"
-                                   placeholder="Ingresa el ID (Ej: 1, 2...)" required autocomplete="off">
+        <div class="vd-table-wrap">
+            <table class="vd-table" id="tablaVentas" th:if="${hayVentas}">
+                <thead>
+                <tr>
+                    <th>Venta</th>
+                    <th>Cliente</th>
+                    <th>Fecha</th>
+                    <th>Pago</th>
+                    <th class="right">Total</th>
+                    <th>Boleta</th>
+                    <th class="right">Acciones</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="v : ${ventasRecientes}"
+                    th:with="tieneCorreo=${v.cliente != null and v.cliente.email != null and !#strings.isEmpty(v.cliente.email)},
+                             metodo=${v.metodoPago != null ? v.metodoPago : 'Efectivo'}"
+                    th:attr="data-envio=${v.comprobanteEnviado != null and v.comprobanteEnviado ? 'enviado' : 'pendiente'}, data-id=${v.id}">
+                    <td class="num"><span class="vde-id" th:text="${'#' + v.id}">#1</span></td>
+                    <td>
+                        <div class="vde-client">
+                            <b th:text="${v.cliente != null and v.cliente.nombre != null ? v.cliente.nombre : 'Cliente general'}">Nombre</b>
+                            <small th:if="${v.cliente != null and v.cliente.tieneDocumento}" class="vde-doc" th:text="${v.cliente.documentoTexto}">DNI 12345678</small>
+                            <small th:if="${tieneCorreo}"><i class="far fa-envelope"></i> <span th:text="${v.cliente.email}">correo@ejemplo.com</span></small>
+                            <small th:unless="${tieneCorreo}" class="vde-nomail"><i class="fas fa-circle-exclamation"></i> Sin correo: solo PDF</small>
                         </div>
-                        <div class="form-text">O selecciona directamente una venta de la lista inferior.</div>
-                    </div>
-
-                    <div class="col-md-5">
-                        <div class="alert alert-info mb-0 py-2 small d-flex align-items-center">
-                            <i class="fas fa-info-circle me-2 fs-5"></i>
-                            <div>
-                                Genera el comprobante electrónico en formato PDF y lo despacha al correo registrado del cliente.
-                            </div>
+                    </td>
+                    <td class="num">
+                        <span class="vde-date" th:text="${v.fecha != null ? #temporals.format(v.fecha, 'dd/MM/yyyy') : '—'}">01/01/2026</span>
+                        <small class="vde-time" th:if="${v.fecha != null}" th:text="${#temporals.format(v.fecha, 'HH:mm')}">10:00</small>
+                    </td>
+                    <td>
+                        <span class="vd-badge muted">
+                            <i th:class="${metodo == 'Efectivo' ? 'fas fa-money-bill-wave' : (metodo == 'Tarjeta' ? 'far fa-credit-card' : 'fas fa-mobile-screen')}"></i>
+                            <span th:text="${metodo}">Efectivo</span>
+                        </span>
+                    </td>
+                    <td class="right num strong" th:text="${'S/ ' + (v.total != null ? #numbers.formatDecimal(v.total, 1, 'COMMA', 2, 'POINT') : '0.00')}">S/ 0.00</td>
+                    <td>
+                        <span th:if="${v.comprobanteEnviado}" class="vd-badge ok"><i class="fas fa-check-double"></i> Enviada</span>
+                        <span th:unless="${v.comprobanteEnviado}" class="vd-badge warn"><i class="far fa-clock"></i> Por enviar</span>
+                    </td>
+                    <td class="right">
+                        <div class="vd-actions">
+                            <button type="button" class="vd-icon-btn btn-seleccionar-venta" th:attr="data-id=${v.id}"
+                                    title="Usar este número arriba" aria-label="Seleccionar venta">
+                                <i class="fas fa-arrow-up"></i>
+                            </button>
+                            <a th:href="@{/vendedor/ventas/{id}/boleta.pdf(id=${v.id})}" target="_blank" rel="noopener"
+                               class="vd-btn sm" title="Abrir boleta en PDF"><i class="fas fa-file-pdf"></i> PDF</a>
+                            <form th:action="@{/vendedor/ventas/emitir}" method="post">
+                                <input type="hidden" name="ventaId" th:value="${v.id}">
+                                <button type="submit" class="vd-btn sm vde-send" th:classappend="${tieneCorreo} ? ' primary' : ''"
+                                        th:title="${tieneCorreo ? 'Enviar boleta a ' + v.cliente.email : 'El cliente no tiene correo registrado'}">
+                                    <i class="fas fa-paper-plane"></i> <span th:text="${v.comprobanteEnviado ? 'Reenviar' : 'Enviar'}">Enviar</span>
+                                </button>
+                            </form>
                         </div>
-                    </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
 
-                    <div class="col-md-3 d-flex gap-2">
-                        <button type="button" id="btnDescargarPdf" class="btn btn-outline-primary flex-fill">
-                            <i class="fas fa-download me-1"></i> Descargar
-                        </button>
-                        <button type="submit" class="btn btn-primary flex-fill shadow-sm">
-                            <i class="fas fa-paper-plane me-1"></i> Emitir y Enviar
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Tabla de Ventas Recientes para Emisión Directa -->
-    <div class="card shadow-sm">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center py-3 flex-wrap gap-2">
-            <div>
-                <strong class="text-dark fs-5">
-                    <i class="fas fa-list-check me-2 text-primary"></i>Ventas Recientes Listas para Comprobante
-                </strong>
-                <small class="text-muted d-block">Haz clic en cualquier venta para seleccionarla o descargar su boleta directamente.</small>
+            <div class="vd-empty" th:unless="${hayVentas}">
+                <i class="fas fa-inbox"></i>
+                <strong>Aún no hay ventas recientes</strong>
+                <p>Cuando registres una venta aparecerá aquí para emitir su boleta.</p>
+                <a th:href="@{/vendedor/ventas/registrar}" class="vd-btn primary sm"><i class="fas fa-cart-plus"></i> Registrar venta</a>
             </div>
-            <div>
-                <input type="text" id="filtroVentas" class="form-control form-control-sm" placeholder="Filtrar por cliente..." style="max-width: 220px;">
+            <div class="vd-empty" id="ventasSinResultados" hidden>
+                <i class="fas fa-magnifying-glass"></i>
+                <strong>Sin resultados</strong>
+                <p>Ninguna venta coincide con la búsqueda o el filtro.</p>
             </div>
         </div>
+    </section>
 
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" id="tablaVentas">
-                    <thead class="table-light">
-                        <tr>
-                            <th style="width: 80px;" class="text-center">ID</th>
-                            <th>Cliente</th>
-                            <th>Fecha y Hora</th>
-                            <th>Método de Pago</th>
-                            <th>Total</th>
-                            <th class="text-center">Estado Email</th>
-                            <th style="width: 220px;" class="text-end pe-3">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:if="${ventasRecientes == null or #lists.isEmpty(ventasRecientes)}">
-                            <td colspan="7" class="text-center text-muted py-5">
-                                <i class="fas fa-inbox fa-3x mb-3 d-block opacity-50"></i>
-                                No hay ventas recientes registradas para emitir comprobantes.
-                            </td>
-                        </tr>
-                        <tr th:each="v : ${ventasRecientes}">
-                            <td class="text-center fw-bold text-primary">
-                                #<span th:text="${v.id}">1</span>
-                            </td>
-                            <td>
-                                <strong class="text-dark d-block" th:text="${v.cliente != null ? v.cliente.nombre : 'Cliente General'}">Nombre</strong>
-                                <small class="text-muted">
-                                    <i class="fas fa-envelope me-1"></i>
-                                    <span th:text="${v.cliente != null && v.cliente.email != null && !#strings.isEmpty(v.cliente.email) ? v.cliente.email : 'Sin correo registrado'}">correo@ejemplo.com</span>
-                                </small>
-                            </td>
-                            <td>
-                                <span class="d-block text-dark fw-medium" th:text="${v.fecha != null ? #temporals.format(v.fecha, 'dd/MM/yyyy HH:mm') : '-'}">01/01/2026 10:00</span>
-                            </td>
-                            <td>
-                                <span th:class="${v.metodoPago == 'Efectivo' ? 'badge bg-success' : (v.metodoPago == 'Yape' ? 'badge bg-purple text-white' : (v.metodoPago == 'Plin' ? 'badge bg-info text-white' : 'badge bg-secondary'))}"
-                                      th:text="${v.metodoPago != null ? v.metodoPago : 'Efectivo'}" style="background-color: #6f42c1;">
-                                    Efectivo
-                                </span>
-                            </td>
-                            <td class="fw-bold text-dark">
-                                S/ <span th:text="${v.total != null ? #numbers.formatDecimal(v.total, 1, 2) : '0.00'}">0.00</span>
-                            </td>
-                            <td class="text-center">
-                                <span th:if="${v.comprobanteEnviado}" class="badge bg-success-subtle text-success border border-success">
-                                    <i class="fas fa-check-double me-1"></i> Enviado
-                                </span>
-                                <span th:unless="${v.comprobanteEnviado}" class="badge bg-secondary-subtle text-secondary border border-secondary">
-                                    <i class="fas fa-clock me-1"></i> Pendiente
-                                </span>
-                            </td>
-                            <td class="text-end pe-3">
-                                <div class="btn-group btn-group-sm" role="group">
-                                    <button type="button" class="btn btn-outline-secondary btn-seleccionar-venta"
-                                            th:attr="data-id=${v.id}" title="Seleccionar para emitir">
-                                        <i class="fas fa-arrow-up"></i>
-                                    </button>
-                                    <a th:href="@{/vendedor/ventas/{id}/boleta.pdf(id=${v.id})}" target="_blank"
-                                       class="btn btn-outline-primary" title="Descargar comprobante PDF">
-                                        <i class="fas fa-file-pdf me-1"></i> PDF
-                                    </a>
-                                    <form th:action="@{/vendedor/ventas/emitir}" method="post" class="d-inline">
-                                        <input type="hidden" name="ventaId" th:value="${v.id}">
-                                        <button type="submit" class="btn btn-primary" title="Enviar por correo">
-                                            <i class="fas fa-paper-plane"></i>
-                                        </button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- Script de interacción -->
-    <script th:inline="javascript">
+    <script>
         document.addEventListener('DOMContentLoaded', function () {
             const inputVentaId = document.getElementById('inputVentaId');
             const btnDescargar = document.getElementById('btnDescargarPdf');
             const filtroInput = document.getElementById('filtroVentas');
-            const tabla = document.getElementById('tablaVentas');
+            const filas = Array.from(document.querySelectorAll('#tablaVentas tbody tr'));
+            const filtros = document.querySelectorAll('[data-filtro-envio]');
+            let estado = 'todos';
 
-            // Botón seleccionar venta desde la tabla
-            document.querySelectorAll('.btn-seleccionar-venta').forEach(btn => {
-                btn.addEventListener('click', function () {
-                    const id = this.getAttribute('data-id');
-                    if (inputVentaId) {
-                        inputVentaId.value = id;
-                        inputVentaId.focus();
-                        inputVentaId.classList.add('is-valid');
-                        setTimeout(() => inputVentaId.classList.remove('is-valid'), 1500);
-                    }
-                });
+            function avisar(texto) {
+                if (window.Swal) Swal.fire({ icon: 'info', title: 'Falta el número de venta', text: texto, confirmButtonColor: '#059669' });
+                else alert(texto);
+            }
+
+            function idValido() {
+                const id = inputVentaId.value.trim();
+                const ok = id !== '' && Number(id) > 0;
+                inputVentaId.classList.toggle('is-invalid', !ok);
+                if (!ok) { inputVentaId.focus(); avisar('Escribe un número de venta o elige una de la lista.'); }
+                return ok ? id : null;
+            }
+
+            /* Seleccionar desde la tabla */
+            document.querySelectorAll('.btn-seleccionar-venta').forEach(btn => btn.addEventListener('click', function () {
+                inputVentaId.value = this.dataset.id;
+                inputVentaId.classList.remove('is-invalid');
+                inputVentaId.classList.add('is-valid');
+                filas.forEach(tr => tr.classList.toggle('is-selected', tr.dataset.id === this.dataset.id));
+                document.getElementById('emitirForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                inputVentaId.focus({ preventScroll: true });
+                setTimeout(() => inputVentaId.classList.remove('is-valid'), 1500);
+            }));
+
+            inputVentaId.addEventListener('input', () => {
+                inputVentaId.classList.remove('is-invalid');
+                filas.forEach(tr => tr.classList.toggle('is-selected', tr.dataset.id === inputVentaId.value.trim()));
             });
 
-            // Botón descargar PDF directo
-            if (btnDescargar && inputVentaId) {
-                btnDescargar.addEventListener('click', function () {
-                    const id = inputVentaId.value.trim();
-                    if (!id || Number(id) <= 0) {
-                        alert('Por favor ingresa o selecciona un ID de venta válido para descargar.');
-                        inputVentaId.focus();
-                        return;
-                    }
-                    window.open('/vendedor/ventas/' + id + '/boleta.pdf', '_blank');
-                });
-            }
+            /* Ver PDF del número escrito */
+            btnDescargar.addEventListener('click', () => {
+                const id = idValido();
+                if (id) window.open('/vendedor/ventas/' + id + '/boleta.pdf', '_blank', 'noopener');
+            });
 
-            // Filtro rápido de tabla
-            if (filtroInput && tabla) {
-                filtroInput.addEventListener('keyup', function () {
-                    const term = this.value.toLowerCase().trim();
-                    const rows = tabla.querySelectorAll('tbody tr');
-                    rows.forEach(row => {
-                        const text = row.textContent.toLowerCase();
-                        row.style.display = text.includes(term) ? '' : 'none';
-                    });
+            /* Emitir: validar y evitar doble envío */
+            document.getElementById('emitirForm').addEventListener('submit', e => {
+                if (!idValido()) { e.preventDefault(); return; }
+                const btn = document.getElementById('btnEmitir');
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando…';
+            });
+
+            /* Búsqueda + filtro por estado */
+            function aplicar() {
+                const term = filtroInput ? filtroInput.value.toLowerCase().trim() : '';
+                let visibles = 0;
+                filas.forEach(tr => {
+                    const ok = (!term || tr.textContent.toLowerCase().includes(term))
+                        && (estado === 'todos' || tr.dataset.envio === estado);
+                    tr.hidden = !ok;
+                    if (ok) visibles++;
                 });
+                const c = document.getElementById('ventasVisibles');
+                if (c) c.textContent = visibles;
+                const vacio = document.getElementById('ventasSinResultados');
+                if (vacio) vacio.hidden = visibles > 0 || filas.length === 0;
             }
+            if (filtroInput) filtroInput.addEventListener('input', aplicar);
+            filtros.forEach(b => b.addEventListener('click', () => {
+                estado = b.dataset.filtroEnvio;
+                filtros.forEach(x => {
+                    x.classList.toggle('active', x === b);
+                    x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+                });
+                aplicar();
+            }));
         });
     </script>
 </div>

@@ -552,16 +552,14 @@ private final ProductoService productoService;
                     throw new RuntimeException("No se pudo validar el contenido de la imagen.");
                 }
 
-                String uploadDir = "src/main/resources/static/Imagen/Productos/";
-                java.io.File dir = new java.io.File(uploadDir);
-                if (!dir.exists() && !dir.mkdirs()) {
-                    throw new RuntimeException("No se pudo crear la carpeta de subida de imágenes.");
-                }
+                // Fuera del classpath: dentro del .jar no existe src/ (ver RutasUploads).
+                java.nio.file.Path uploadDir = com.veterinariapetCcinic.veterinaria_pet_clinic.config.RutasUploads.PRODUCTOS;
+                java.nio.file.Files.createDirectories(uploadDir);
 
                 // La extensión se determina por el contenido real del archivo (magic bytes),
                 // no por el nombre ni el content-type que envía el cliente (ambos falsificables).
                 String fileName = "producto_" + System.currentTimeMillis() + "_" + java.util.UUID.randomUUID() + extensionDetectada;
-                java.nio.file.Path target = java.nio.file.Paths.get(uploadDir).resolve(fileName);
+                java.nio.file.Path target = com.veterinariapetCcinic.veterinaria_pet_clinic.config.RutasUploads.resolverDentroDe(uploadDir, fileName);
                 java.nio.file.Files.write(target, fotoBytes);
 
                 producto.setFoto("/Imagen/Productos/" + fileName);
@@ -633,7 +631,8 @@ private final ProductoService productoService;
         try {
             if (rutaFoto == null || !rutaFoto.startsWith("/Imagen/Productos/")) return;
             String nombreArchivo = rutaFoto.substring("/Imagen/Productos/".length());
-            java.nio.file.Path archivo = java.nio.file.Paths.get("src/main/resources/static/Imagen/Productos/").resolve(nombreArchivo);
+            // Solo se borran fotos subidas; las empaquetadas en el .jar no se tocan.
+            java.nio.file.Path archivo = com.veterinariapetCcinic.veterinaria_pet_clinic.config.RutasUploads.resolverDentroDe(com.veterinariapetCcinic.veterinaria_pet_clinic.config.RutasUploads.PRODUCTOS, nombreArchivo);
             java.nio.file.Files.deleteIfExists(archivo);
         } catch (Exception e) {
             log.warn("No se pudo eliminar la foto anterior '{}': {}", rutaFoto, e.getMessage());

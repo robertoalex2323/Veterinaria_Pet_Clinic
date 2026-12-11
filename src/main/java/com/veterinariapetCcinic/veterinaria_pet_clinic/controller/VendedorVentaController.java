@@ -96,6 +96,8 @@ public class VendedorVentaController {
             @RequestParam String clienteTelefono,
             @RequestParam(required = false) String clienteEmail,
             @RequestParam(required = false) String clienteDireccion,
+            @RequestParam(required = false) String clienteDocumentoTipo,
+            @RequestParam(required = false) String clienteDocumentoNumero,
             @RequestParam String metodoPago,
             @RequestParam(required = false) String codigoOperacion,
             @RequestParam String productoIds,
@@ -133,6 +135,8 @@ public class VendedorVentaController {
             cliente.setTelefono(clienteTelefono);
             cliente.setEmail(clienteEmail);
             cliente.setDireccion(clienteDireccion);
+            cliente.setDocumentoTipo(clienteDocumentoTipo);
+            cliente.setDocumentoNumero(clienteDocumentoNumero);
             venta.setCliente(cliente);
 
             // Usuario actual (opcional para tu lógica, pero Venta model lo tiene)
@@ -213,16 +217,16 @@ public class VendedorVentaController {
             preview.setDetalles(detalles); // dispara recalcularTotales() -> subtotal/igv/total
 
             BigDecimal descuento = ventaService.calcularDescuentoPrevio(preview);
-            if (descuento.compareTo(preview.getSubtotal()) > 0) {
-                descuento = preview.getSubtotal();
-            }
-            BigDecimal totalConDescuento = preview.getTotal().subtract(descuento);
+            // Mismo cálculo que procesarVenta: precio con IGV incluido, descuento sobre el precio final
+            preview.setDescuentoAplicado(descuento);
+            preview.recalcularTotales();
 
             resp.put("success", true);
+            resp.put("importe", preview.getImporteBruto());
             resp.put("subtotal", preview.getSubtotal());
             resp.put("igv", preview.getIgv());
-            resp.put("descuento", descuento);
-            resp.put("total", totalConDescuento);
+            resp.put("descuento", preview.getImporteBruto().subtract(preview.getTotal()));
+            resp.put("total", preview.getTotal());
         } catch (Exception e) {
             resp.put("success", false);
             resp.put("message", e.getMessage() != null ? e.getMessage() : "No se pudo calcular el descuento");
@@ -238,15 +242,8 @@ public class VendedorVentaController {
             return List.of();
         }
 
-        List<Cliente> encontrados = clienteRepository.findByNombreContainingIgnoreCase(q);
-
-        if (q.matches("[0-9+\\-\\s]+")) {
-            clienteRepository.findByTelefono(q).ifPresent(c -> {
-                if (encontrados.stream().noneMatch(existing -> existing.getId().equals(c.getId()))) {
-                    encontrados.add(0, c);
-                }
-            });
-        }
+        // Nombre, teléfono, correo o DNI/CE
+        List<Cliente> encontrados = clienteRepository.buscarGeneral(q);
 
         return encontrados.stream()
                 .limit(8)
@@ -255,11 +252,14 @@ public class VendedorVentaController {
                         c.getNombre(),
                         c.getTelefono(),
                         c.getEmail(),
-                        c.getDireccion()))
+                        c.getDireccion(),
+                        c.getDocumentoTipo(),
+                        c.getDocumentoNumero()))
                 .collect(Collectors.toList());
     }
 
-    public record ClienteSugerencia(Long id, String nombre, String telefono, String email, String direccion) {}
+    public record ClienteSugerencia(Long id, String nombre, String telefono, String email, String direccion,
+            String documentoTipo, String documentoNumero) {}
 
     @GetMapping("/emitir")
     public String mostrarEmitirBoleta(Model model) {

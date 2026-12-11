@@ -1,8 +1,9 @@
 package com.veterinariapetCcinic.veterinaria_pet_clinic.model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -10,7 +11,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 @Entity
@@ -46,8 +47,12 @@ public class Cita {
     @Column(name = "recordatorio_enviado")
     private Boolean recordatorioEnviado = false;
 
-    @OneToOne(mappedBy = "cita", cascade = CascadeType.ALL)
-    private Pago pago;
+    /**
+     * Historial de pagos de la cita. Sin cascade: borrar una cita nunca borra pagos
+     * (CitaService.eliminar lo impide si la cita tiene pagos).
+     */
+    @OneToMany(mappedBy = "cita")
+    private List<Pago> pagos = new ArrayList<>();
 
     public Cita() {
         this.estado = "AGENDADA";
@@ -127,11 +132,19 @@ public class Cita {
         this.recordatorioEnviado = recordatorioEnviado != null ? recordatorioEnviado : false;
     }
 
-    public Pago getPago() {
-        return pago;
+    public List<Pago> getPagos() {
+        return pagos;
     }
 
-    public void setPago(Pago pago) {
-        this.pago = pago;
+    public void setPagos(List<Pago> pagos) {
+        this.pagos = pagos;
+    }
+
+    /** Pago vigente (PAGADO) de la cita, o null si no tiene. */
+    public Pago getPago() {
+        if (pagos == null) {
+            return null;
+        }
+        return pagos.stream().filter(p -> Pago.PAGADO.equals(p.getEstado())).findFirst().orElse(null);
     }
 }

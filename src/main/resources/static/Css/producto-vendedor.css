@@ -142,3 +142,123 @@
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
+
+/* ==========================================================================
+   Formulario de producto (nuevo / editar) — mejoras
+   ========================================================================== */
+.pf-label {
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--pc-muted);
+}
+
+.pf-id-badge {
+  background: #f1f5f9;
+  color: var(--pc-muted);
+  font-weight: 600;
+  border: 1px solid var(--pc-border);
+}
+
+/* Chip activo = categoría seleccionada */
+.category-chip {
+  font-size: .8rem;
+  padding: .15rem .65rem;
+}
+.category-chip.active {
+  background-color: var(--pc-emerald-light);
+  color: var(--pc-primary-dark);
+  border-color: var(--pc-primary) !important;
+  font-weight: 600;
+}
+
+/* Stepper de stock */
+.pf-stepper .pf-step-btn {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: var(--pc-muted);
+  width: 46px;
+  border-radius: 10px;
+}
+.pf-stepper .pf-step-btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: none; }
+.pf-stepper .pf-step-btn:last-child  { border-top-left-radius: 0;  border-bottom-left-radius: 0;  border-left: none; }
+.pf-stepper .pf-step-btn:hover { background: var(--pc-emerald-light); color: var(--pc-primary-dark); }
+.pf-stepper .form-control { border-radius: 0 !important; }
+.pf-stepper input[type=number]::-webkit-inner-spin-button,
+.pf-stepper input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.pf-stepper input[type=number] { -moz-appearance: textfield; }
+
+/* Barra de progreso de la descripción */
+.pf-desc-progress { height: 4px; background: #f1f5f9; }
+.pf-desc-progress .progress-bar { background: var(--pc-primary); transition: width .15s ease; }
+
+/* Zona de foto: clicable + arrastrar y soltar */
+.pf-upload-zone {
+  width: 100%;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.pf-upload-zone:hover,
+.pf-upload-zone.dragging {
+  border-color: var(--pc-primary);
+  background-color: var(--pc-emerald-light);
+}
+.pf-upload-zone.dragging { transform: scale(1.01); }
+.pf-upload-zone .pf-foto-img {
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+}
+.pf-placeholder-box { color: var(--pc-muted); }
+.pf-placeholder-box i { color: #94a3b8; }
+.pf-upload-overlay {
+  position: absolute;
+  inset: auto 10px 10px auto;
+  background: rgba(15, 23, 42, .72);
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 600;
+  padding: .3rem .7rem;
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity .15s ease;
+  pointer-events: none;
+}
+.pf-upload-zone.has-img:hover .pf-upload-overlay { opacity: 1; }
+
+/* Vista previa estilo tarjeta de tienda */
+.pf-preview-wrap { background: #f8fafc !important; }
+.live-preview-card { border: 1px solid var(--pc-border); }
+.pf-preview-img {
+  height: 130px;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pf-preview-img img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.pf-preview-img i { font-size: 2.2rem; color: #cbd5e1; }
+.pf-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+/* Columna derecha fija al hacer scroll (escritorio) */
+@media (min-width: 992px) {
+  .pf-side-sticky { position: sticky; top: 1rem; }
+}
+
+/* Barra de acciones siempre visible en la parte inferior */
+.pf-action-bar {
+  position: sticky;
+  bottom: .75rem;
+  z-index: 20;
+  background: rgba(255, 255, 255, .92);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--pc-border);
+  padding: .75rem 1rem;
+}

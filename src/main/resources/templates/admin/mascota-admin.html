@@ -27,6 +27,14 @@
             <strong th:text="${#lists.size(mascotas.?[especie != null and (especie.toLowerCase().contains('gato') or especie.toLowerCase().contains('felino'))])}">0</strong>
         </div>
         <div class="admin-summary-item">
+            <span class="admin-pill pill-success">Activas</span>
+            <strong th:text="${#lists.size(mascotas.?[activo != false])}">0</strong>
+        </div>
+        <div class="admin-summary-item">
+            <span class="admin-pill pill-danger">De baja</span>
+            <strong th:text="${#lists.size(mascotas.?[activo == false])}">0</strong>
+        </div>
+        <div class="admin-summary-item">
             <span class="admin-pill no-dot pill-success"><i class="fas fa-camera"></i> Con foto</span>
             <strong th:text="${#lists.size(mascotas.?[fotoUrl != null and !fotoUrl.isEmpty()])}">0</strong>
         </div>
@@ -51,6 +59,7 @@
                         <th>Edad</th>
                         <th>Peso</th>
                         <th>Dueño</th>
+                        <th>Estado</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -78,9 +87,17 @@
                             <span class="cell-main" th:text="${mascota.cliente != null ? mascota.cliente.nombre : '-'}">-</span>
                             <span class="cell-sub" th:if="${mascota.cliente != null and mascota.cliente.telefono != null}" th:text="${mascota.cliente.telefono}">999</span>
                         </td>
+                        <td>
+                            <span th:if="${mascota.activo != false}" class="admin-pill pill-success">Activa</span>
+                            <th:block th:if="${mascota.activo == false}">
+                                <span class="admin-pill pill-danger">De baja</span>
+                                <span class="cell-sub" th:if="${mascota.fechaBaja != null}"
+                                      th:text="${'Desde ' + #temporals.format(mascota.fechaBaja, 'dd/MM/yyyy')}">Desde 01/01/2026</span>
+                            </th:block>
+                        </td>
                     </tr>
                     <tr class="cell-empty" th:if="${#lists.isEmpty(mascotas)}">
-                        <td colspan="7"><i class="fas fa-paw"></i> No hay mascotas registradas.</td>
+                        <td colspan="8"><i class="fas fa-paw"></i> No hay mascotas registradas.</td>
                     </tr>
                 </tbody>
             </table>

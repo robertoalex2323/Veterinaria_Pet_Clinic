@@ -1,73 +1,88 @@
+/* =====================================================================
+   Dashboard del vendedor
+   Lee /vendedor/api/dashboard-metrics y pinta indicadores y gráficos.
+   Gráficos de una sola serie: un solo color (esmeralda del módulo).
+   ===================================================================== */
 (function () {
+  const COLOR = '#059669';
+  const COLOR_HOVER = '#047857';
+  const TEXTO = '#64748B';
+  const GRID = '#EEF2F6';
+  const soles = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
+
   async function fetchMetrics() {
     try {
-      const response = await fetch('/vendedor/api/dashboard-metrics');
-      if (!response.ok) throw new Error('Network response was not ok');
-      const data = await response.json();
-      return data;
+      const response = await fetch('/vendedor/api/dashboard-metrics', { headers: { 'Accept': 'application/json' } });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return await response.json();
     } catch (error) {
-      console.error('Error fetching dashboard metrics:', error);
+      console.error('Error al cargar las métricas del dashboard:', error);
       return null;
     }
   }
 
+  const setText = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(v);
+  };
+
   function updateStats(data) {
-    if (!data) return;
-
-    const setText = (id, v) => {
-      const el = document.getElementById(id);
-      if (el) {
-        // Formatear si es necesario
-        el.textContent = String(v);
-      }
-    };
-
     setText('ventasHoy', data.ventasHoy ?? 0);
     setText('promosActivas', data.promosActivas ?? 0);
     setText('boletasEmitidas', data.boletasEmitidas ?? 0);
     setText('recomendacionesGeneradas', data.recomendacionesGeneradas ?? 0);
+    setText('ingresosHoy', soles.format(Number(data.ingresosHoy || 0)).replace('PEN', 'S/'));
   }
 
-  function drawLineChart(data7) {
+  /** La API solo devuelve los días con ventas: se completan los 7 días con 0. */
+  function completarSemana(data7) {
+    const porFecha = new Map((data7 || []).map(d => [String(d.label), Number(d.value) || 0]));
+    const dias = [];
+    const hoy = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - i);
+      const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const corto = d.toLocaleDateString('es-PE', { weekday: 'short' }).replace('.', '');
+      dias.push({
+        label: i === 0 ? 'Hoy' : corto.charAt(0).toUpperCase() + corto.slice(1) + ' ' + d.getDate(),
+        titulo: d.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' }),
+        value: porFecha.get(iso) || 0
+      });
+    }
+    return dias;
+  }
+
+  const tooltip = {
+    backgroundColor: '#0F172A',
+    padding: 10,
+    cornerRadius: 8,
+    displayColors: false,
+    titleFont: { size: 12, weight: '600' },
+    bodyFont: { size: 12 }
+  };
+
+  function drawVentas7Dias(data7) {
     const canvas = document.getElementById('ventas7diasChart');
+    if (!canvas || typeof Chart === 'undefined') return;
 
-    if (!canvas) return;
+    const dias = completarSemana(data7);
+    const total = dias.reduce((a, d) => a + d.value, 0);
+    setText('total7dias', total);
+    const vacio = document.getElementById('ventas7diasVacio');
+    if (vacio) vacio.hidden = total > 0;
 
-    // Si no hay datos, no dibujamos con valores inventados.
-    if (!data7 || !Array.isArray(data7) || data7.length === 0) return;
-
-
-    const labels = data7 && data7.length ? data7.map(d => d.label) : [];
-    const values = data7 && data7.length ? data7.map(d => d.value) : [];
-
-
-    const ctx = canvas.getContext('2d');
-
-    // Gradiente premium
-    const gradient = ctx.createLinearGradient(0, 0, 0, 200);
-    gradient.addColorStop(0, 'rgba(16, 185, 129, 0.28)');
-    gradient.addColorStop(1, 'rgba(16, 185, 129, 0.01)');
-
-    new Chart(ctx, {
-      type: 'line',
+    new Chart(canvas.getContext('2d'), {
+      type: 'bar',
       data: {
-        labels: labels,
+        labels: dias.map(d => d.label),
         datasets: [{
           label: 'Ventas',
-          data: values,
-          borderColor: '#10B981',
-          borderWidth: 3,
-          backgroundColor: gradient,
-          tension: 0.35,
-          fill: true,
-          pointBackgroundColor: '#FFFFFF',
-          pointBorderColor: '#10B981',
-          pointBorderWidth: 2,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-          pointHoverBackgroundColor: '#10B981',
-          pointHoverBorderColor: '#FFFFFF',
-          pointHoverBorderWidth: 2
+          data: dias.map(d => d.value),
+          backgroundColor: COLOR,
+          hoverBackgroundColor: COLOR_HOVER,
+          borderRadius: { topLeft: 4, topRight: 4 },
+          borderSkipped: 'bottom',
+          maxBarThickness: 40
         }]
       },
       options: {
@@ -76,117 +91,88 @@
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#1E293B',
-            titleColor: '#FFFFFF',
-            bodyColor: '#E2E8F0',
-            titleFont: { size: 12, weight: 'bold', family: "'Inter', sans-serif" },
-            bodyFont: { size: 12, family: "'Inter', sans-serif" },
-            padding: 10,
-            borderRadius: 8,
-            displayColors: false,
+            ...tooltip,
             callbacks: {
-              label: function(context) {
-                return ` Ventas: ${context.raw}`;
-              }
+              title: items => dias[items[0].dataIndex].titulo,
+              label: c => c.parsed.y === 1 ? '1 venta' : c.parsed.y + ' ventas'
             }
           }
         },
         scales: {
-          x: {
-            grid: { display: false },
-            ticks: { color: '#64748B', font: { size: 11, family: "'Inter', sans-serif" } }
-          },
+          x: { grid: { display: false }, border: { display: false }, ticks: { color: TEXTO, font: { size: 11 } } },
           y: {
-            grid: { color: 'rgba(226, 232, 240, 0.6)', borderDash: [5, 5] },
-            ticks: { color: '#64748B', font: { size: 11, family: "'Inter', sans-serif" }, precision: 0 }
+            beginAtZero: true,
+            suggestedMax: 4,
+            grid: { color: GRID },
+            border: { display: false },
+            ticks: { color: TEXTO, font: { size: 11 }, precision: 0 }
           }
         }
       }
     });
   }
 
-  function drawBarChart(categorias) {
+  function drawCategorias(categorias) {
     const canvas = document.getElementById('ventasPorCategoriaChart');
-    if (!canvas) return;
+    if (!canvas || typeof Chart === 'undefined') return;
 
-    // Si no hay datos, no dibujamos.
-    if (!categorias || !Array.isArray(categorias) || categorias.length === 0) return;
+    // Mayor a menor; más de 8 categorías se agrupan en "Otras"
+    const ordenadas = (categorias || [])
+      .map(c => ({ label: String(c.label), value: Number(c.value) || 0 }))
+      .sort((a, b) => b.value - a.value);
+    let filas = ordenadas;
+    if (ordenadas.length > 8) {
+      const resto = ordenadas.slice(7).reduce((a, c) => a + c.value, 0);
+      filas = ordenadas.slice(0, 7).concat([{ label: 'Otras', value: resto }]);
+    }
 
-    const labels = categorias.map(c => c.label);
-    const values = categorias.map(c => c.value);
+    const vacio = document.getElementById('categoriasVacio');
+    if (vacio) vacio.hidden = filas.length > 0;
+    if (!filas.length) return;
 
-    const baseColors = [
-      'rgba(59, 130, 246, 0.85)',
-      'rgba(16, 185, 129, 0.85)',
-      'rgba(245, 158, 11, 0.85)',
-      'rgba(139, 92, 246, 0.85)',
-      'rgba(236, 72, 153, 0.85)',
-      'rgba(14, 165, 233, 0.85)'
-    ];
-
-    const backgroundColor = values.map((_, i) => baseColors[i % baseColors.length]);
-
-    const ctx = canvas.getContext('2d');
-
-    new Chart(ctx, {
-      type: 'doughnut',
+    new Chart(canvas.getContext('2d'), {
+      type: 'bar',
       data: {
-        labels: labels,
+        labels: filas.map(f => f.label),
         datasets: [{
-          data: values,
-          backgroundColor,
-          borderWidth: 2,
-          borderColor: 'rgba(255,255,255,0.9)',
-          hoverOffset: 6,
-          spacing: 2
+          label: 'Productos',
+          data: filas.map(f => f.value),
+          backgroundColor: COLOR,
+          hoverBackgroundColor: COLOR_HOVER,
+          borderRadius: { topRight: 4, bottomRight: 4 },
+          borderSkipped: 'left',
+          maxBarThickness: 22
         }]
       },
       options: {
+        indexAxis: 'y',
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '60%',
         plugins: {
-          legend: {
-            display: true,
-            position: 'bottom',
-            labels: {
-              color: '#64748B',
-              font: { size: 11, family: "'Inter', sans-serif" }
-            }
-          },
+          legend: { display: false },
           tooltip: {
-            backgroundColor: '#1E293B',
-            titleColor: '#FFFFFF',
-            bodyColor: '#E2E8F0',
-            titleFont: { size: 12, weight: 'bold', family: "'Inter', sans-serif" },
-            bodyFont: { size: 12, family: "'Inter', sans-serif" },
-            padding: 10,
-            borderRadius: 8,
-            displayColors: false,
-            callbacks: {
-              label: function(context) {
-                const label = context.label ?? '';
-                return ` ${label}: ${context.raw}`;
-              }
-            }
+            ...tooltip,
+            callbacks: { label: c => c.parsed.x === 1 ? '1 producto' : c.parsed.x + ' productos' }
           }
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            grid: { color: GRID },
+            border: { display: false },
+            ticks: { color: TEXTO, font: { size: 11 }, precision: 0 }
+          },
+          y: { grid: { display: false }, border: { display: false }, ticks: { color: '#334155', font: { size: 12 } } }
         }
       }
     });
   }
 
-
   async function boot() {
-    const data = await fetchMetrics();
-    if (data) {
-      updateStats(data);
-      drawLineChart(data.ventas7dias);
-      drawBarChart(data.categorias);
-
-    } else {
-      drawLineChart([]);
-      drawBarChart([]);
-    }
+    const data = await fetchMetrics() || {};
+    updateStats(data);
+    drawVentas7Dias(data.ventas7dias);
+    drawCategorias(data.categorias);
   }
 
   if (document.readyState === 'loading') {

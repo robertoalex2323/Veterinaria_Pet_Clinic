@@ -27,12 +27,17 @@ public class ProductoService {
 
     @Transactional
     public void descontarStock(Long productoId, int cantidad) {
-        Producto producto = buscarPorId(productoId);
-        if (producto.getStock() < cantidad) {
-            throw new RuntimeException("Stock insuficiente. Disponible: " + producto.getStock());
+        if (cantidad <= 0) {
+            throw new RuntimeException("La cantidad debe ser mayor a cero.");
         }
-        producto.descontarStock(cantidad);
-        productoRepository.save(producto);
+        // UPDATE condicional atómico (ver ProductoRepository.descontarStockSiAlcanza)
+        if (productoRepository.descontarStockSiAlcanza(productoId, cantidad) == 0) {
+            Integer disponible = productoRepository.stockActual(productoId);
+            if (disponible == null) {
+                throw new RuntimeException("Producto no encontrado");
+            }
+            throw new RuntimeException("Stock insuficiente. Disponible: " + disponible);
+        }
     }
 
     @Transactional

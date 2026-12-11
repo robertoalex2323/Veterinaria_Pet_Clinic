@@ -12,7 +12,26 @@ document.addEventListener('DOMContentLoaded', function () {
     const avatar = $('avatarPreview');
     const EMAIL_RE = /^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
+    // Documento: editable solo si aún no está registrado (si no, viene como campo oculto)
+    const docNumero = $('documentoNumero');
+    const docEditable = !!(docNumero && docNumero.type !== 'hidden');
+    const docContador = $('docContador');
+    const docError = $('docError');
+    const docDuplicado = $('docDuplicado');
+    const clienteId = form.dataset.clienteId || '';
+    let docDuplicadoDe = null;
+
+    const tipoDoc = () => {
+        const r = form.querySelector('input[name="documentoTipo"]:checked');
+        return r ? r.value : 'DNI';
+    };
+    const REGLAS_DOC = {
+        DNI: { re: /^\d{8}$/, max: 8, placeholder: '8 dígitos', modo: 'numeric', msg: 'El DNI debe tener exactamente 8 dígitos.' },
+        CE: { re: /^[A-Z0-9]{9,12}$/, max: 12, placeholder: '9 a 12 caracteres', modo: 'text', msg: 'El carné de extranjería debe tener entre 9 y 12 caracteres.' }
+    };
+
     const validar = {
+        documento: () => !docEditable || (REGLAS_DOC[tipoDoc()].re.test(docNumero.value) && !docDuplicadoDe),
         nombre: () => nombre.value.trim().length >= 3,
         telefono: () => /^[0-9]{9,15}$/.test(telefono.value.trim()),
         email: () => !email.value.trim() || EMAIL_RE.test(email.value.trim())
@@ -21,6 +40,64 @@ document.addEventListener('DOMContentLoaded', function () {
         el.classList.toggle('is-invalid', !ok);
         el.classList.toggle('is-valid', ok && el.value.trim() !== '');
     };
+
+    if (docEditable) {
+        const aplicarTipo = () => {
+            const r = REGLAS_DOC[tipoDoc()];
+            docNumero.maxLength = r.max;
+            docNumero.placeholder = r.placeholder;
+            docNumero.inputMode = r.modo;
+            docError.textContent = r.msg;
+            limpiarDoc();
+        };
+        const limpiarDoc = () => {
+            const r = REGLAS_DOC[tipoDoc()];
+            docNumero.value = tipoDoc() === 'DNI'
+                ? docNumero.value.replace(/\D/g, '').slice(0, r.max)
+                : docNumero.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, r.max);
+            docContador.textContent = docNumero.value.length + '/' + (tipoDoc() === 'DNI' ? '8' : '9-12');
+            docContador.classList.toggle('ok', r.re.test(docNumero.value));
+        };
+        let docTimer = null;
+        const verificarDuplicado = () => {
+            clearTimeout(docTimer);
+            docDuplicadoDe = null;
+            docDuplicado.classList.add('d-none');
+            if (!REGLAS_DOC[tipoDoc()].re.test(docNumero.value)) return;
+            docTimer = setTimeout(() => {
+                const url = '/recepcionista/clientes/verificar-documento?numero=' + encodeURIComponent(docNumero.value)
+                    + (clienteId ? '&excluirId=' + encodeURIComponent(clienteId) : '');
+                fetch(url).then(r => r.json()).then(d => {
+                    if (d && d.existe) {
+                        docDuplicadoDe = d;
+                        $('docDuplicadoNombre').textContent = d.nombre;
+                        $('docDuplicadoLink').href = '/recepcionista/clientes/ver/' + d.id;
+                        docDuplicado.classList.remove('d-none');
+                        marcar(docNumero, false);
+                        docError.textContent = 'Este documento ya está registrado.';
+                    }
+                    actualizarProgreso();
+                }).catch(() => { /* sin conexión: lo valida el servidor al guardar */ });
+            }, 350);
+        };
+        form.querySelectorAll('input[name="documentoTipo"]').forEach(r => r.addEventListener('change', () => {
+            aplicarTipo();
+            docNumero.classList.remove('is-invalid', 'is-valid');
+            verificarDuplicado();
+            docNumero.focus();
+        }));
+        docNumero.addEventListener('input', () => {
+            limpiarDoc();
+            docError.textContent = REGLAS_DOC[tipoDoc()].msg;
+            if (docNumero.classList.contains('is-invalid') || REGLAS_DOC[tipoDoc()].re.test(docNumero.value)) {
+                marcar(docNumero, REGLAS_DOC[tipoDoc()].re.test(docNumero.value));
+            }
+            verificarDuplicado();
+        });
+        docNumero.addEventListener('blur', () => { if (docNumero.value) marcar(docNumero, validar.documento()); });
+        aplicarTipo();
+        if (docNumero.value) verificarDuplicado();
+    }
 
     telefono.addEventListener('input', () => {
         telefono.value = telefono.value.replace(/\D/g, '').slice(0, 15);
@@ -34,12 +111,40 @@ document.addEventListener('DOMContentLoaded', function () {
     telefono.addEventListener('blur', () => marcar(telefono, validar.telefono()));
     email.addEventListener('blur', () => marcar(email, validar.email()));
 
+    // ---------------- Progreso de los pasos ----------------
+    const estado = $('cfEstado');
+    function actualizarProgreso() {
+        const dir = $('direccion');
+        const pasos = {
+            identificacion: validar.documento() && (!docEditable || docNumero.value !== ''),
+            contacto: validar.nombre() && validar.telefono() && validar.email(),
+            direccion: !!(dir && dir.value.trim())
+        };
+        Object.entries(pasos).forEach(([clave, ok]) => {
+            document.querySelectorAll('[data-paso="' + clave + '"], [data-seccion="' + clave + '"]')
+                .forEach(el => el.classList.toggle('done', ok));
+        });
+        if (estado) {
+            const listo = pasos.identificacion && pasos.contacto;
+            estado.classList.toggle('ok', listo);
+            estado.innerHTML = listo
+                ? '<i class="fas fa-check-circle"></i> <span>Listo para guardar</span>'
+                : '<i class="fas fa-circle-notch"></i> <span>Complete los datos obligatorios</span>';
+        }
+    }
+    form.addEventListener('input', actualizarProgreso);
+    form.addEventListener('change', actualizarProgreso);
+    // La dirección también la completa el mapa (sin evento de teclado)
+    setInterval(actualizarProgreso, 1200);
+    actualizarProgreso();
+
     form.addEventListener('submit', function (e) {
-        const okN = validar.nombre(), okT = validar.telefono(), okE = validar.email();
+        const okD = validar.documento(), okN = validar.nombre(), okT = validar.telefono(), okE = validar.email();
+        if (docEditable) marcar(docNumero, okD);
         marcar(nombre, okN); marcar(telefono, okT); marcar(email, okE);
-        if (!(okN && okT && okE)) {
+        if (!(okD && okN && okT && okE)) {
             e.preventDefault();
-            (!okN ? nombre : !okT ? telefono : email).focus();
+            (!okD ? docNumero : !okN ? nombre : !okT ? telefono : email).focus();
             return;
         }
         const btn = $('btnGuardarCliente');

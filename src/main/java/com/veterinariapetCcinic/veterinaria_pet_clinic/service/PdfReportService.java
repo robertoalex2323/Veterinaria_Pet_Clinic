@@ -275,6 +275,9 @@ public class PdfReportService {
         addField(infoTable, "N° Venta:", "VTA-" + String.format("%05d", venta.getId()));
         addField(infoTable, "Fecha:", fechaStr);
         addField(infoTable, "Cliente:", venta.getCliente() != null ? venta.getCliente().getNombre() : "---");
+        if (venta.getCliente() != null && venta.getCliente().isTieneDocumento()) {
+            addField(infoTable, "Documento:", venta.getCliente().getDocumentoTexto());
+        }
         addField(infoTable, "Atendido por:", venta.getUsuario() != null ? venta.getUsuario().getNombre() : "---");
         addField(infoTable, "Método Pago:", venta.getMetodoPago() != null ? venta.getMetodoPago() : "---");
 
@@ -320,7 +323,7 @@ public class PdfReportService {
         resumenTable.setHorizontalAlignment(Element.ALIGN_RIGHT);
         resumenTable.setWidths(new float[]{50, 50});
 
-        addResumenRow(resumenTable, "SUBTOTAL:", "S/ " + subtotal.setScale(2, RoundingMode.HALF_UP).toString(), FONT_NORMAL);
+        addResumenRow(resumenTable, "OP. GRAVADA:", "S/ " + subtotal.setScale(2, RoundingMode.HALF_UP).toString(), FONT_NORMAL);
         addResumenRow(resumenTable, "IGV (18%):", "S/ " + igv.setScale(2, RoundingMode.HALF_UP).toString(), FONT_NORMAL);
         addResumenRow(resumenTable, "TOTAL:", "S/ " + total.setScale(2, RoundingMode.HALF_UP).toString(), FONT_TOTAL);
 

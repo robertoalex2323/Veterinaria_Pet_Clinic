@@ -162,7 +162,7 @@
                 <p class="alert-audit" th:each="log : ${auditoriaReciente}">
                     <i class="fas fa-clipboard-check"></i>
                     <span th:text="${log.accion + ' ' + log.entidad}">Acción</span>
-                    <small th:text="${#temporals.format(log.fechaHora, 'dd/MM HH:mm')}">Fecha</small>
+                    <small th:text="${log.fechaHora != null ? #temporals.format(log.fechaHora, 'dd/MM HH:mm') : '-'}">Fecha</small>
                 </p>
             </div>
         </article>

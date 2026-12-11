@@ -137,11 +137,83 @@
       items = [];
     }
 
+    // ---- Documento (DNI / CE): si el cliente elegido ya lo tiene, se usa ese y no se cambia ----
+    const docTipoSel = document.getElementById('clienteDocumentoTipo');
+    const docNumeroInput = document.getElementById('clienteDocumentoNumero');
+    const docLock = document.getElementById('clienteDocumentoLock');
+    const docAyuda = document.getElementById('clienteDocumentoAyuda');
+    const docAyudaTexto = docAyuda ? docAyuda.textContent : '';
+
+    function bloquearDocumento(tipo, numero) {
+      if (!docNumeroInput) return;
+      docTipoSel.value = tipo === 'CE' ? 'CE' : 'DNI';
+      docNumeroInput.value = numero;
+      docNumeroInput.readOnly = true;
+      docTipoSel.classList.add('pe-none');
+      docTipoSel.tabIndex = -1;
+      docNumeroInput.classList.add('bg-light');
+      docLock.classList.remove('d-none');
+      docAyuda.textContent = 'Documento registrado del cliente (no editable).';
+    }
+
+    function liberarDocumento(limpiar) {
+      if (!docNumeroInput) return;
+      if (docNumeroInput.readOnly || limpiar) docNumeroInput.value = '';
+      docNumeroInput.readOnly = false;
+      docTipoSel.classList.remove('pe-none');
+      docTipoSel.tabIndex = 0;
+      docNumeroInput.classList.remove('bg-light');
+      docLock.classList.add('d-none');
+      docAyuda.textContent = docAyudaTexto;
+    }
+    window.liberarDocumentoCliente = liberarDocumento;
+
+    if (docNumeroInput) {
+      const ajustarTipo = () => {
+        const dni = docTipoSel.value === 'DNI';
+        docNumeroInput.maxLength = dni ? 8 : 12;
+        docNumeroInput.placeholder = dni ? '8 dígitos' : '9 a 12 caracteres';
+        docNumeroInput.inputMode = dni ? 'numeric' : 'text';
+      };
+      docTipoSel.addEventListener('change', () => { ajustarTipo(); docNumeroInput.value = ''; });
+      docNumeroInput.addEventListener('input', () => {
+        docNumeroInput.value = docTipoSel.value === 'DNI'
+          ? docNumeroInput.value.replace(/\D/g, '').slice(0, 8)
+          : docNumeroInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+      });
+      ajustarTipo();
+      // Si se cambia el nombre a mano después de elegir un cliente, el documento vuelve a ser editable
+      nombreInput.addEventListener('input', () => { if (docNumeroInput.readOnly) liberarDocumento(true); });
+
+      const form = document.getElementById('ventaForm');
+      if (form) {
+        form.addEventListener('submit', (e) => {
+          const v = docNumeroInput.value;
+          const ok = !v || (docTipoSel.value === 'DNI' ? /^\d{8}$/.test(v) : /^[A-Z0-9]{9,12}$/.test(v));
+          if (!ok) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            docNumeroInput.classList.add('is-invalid');
+            docNumeroInput.focus();
+            const msg = docTipoSel.value === 'DNI'
+              ? 'El DNI debe tener exactamente 8 dígitos.'
+              : 'El carné de extranjería debe tener entre 9 y 12 caracteres.';
+            if (window.Swal) Swal.fire({ icon: 'warning', title: 'Documento inválido', text: msg });
+            else alert(msg);
+          } else {
+            docNumeroInput.classList.remove('is-invalid');
+          }
+        }, true);
+      }
+    }
+
     function seleccionarCliente(cliente) {
       nombreInput.value = cliente.nombre || '';
       if (telefonoInput && cliente.telefono) telefonoInput.value = cliente.telefono;
       if (emailInput && cliente.email) emailInput.value = cliente.email;
       if (direccionInput && cliente.direccion) direccionInput.value = cliente.direccion;
+      if (cliente.documentoNumero) bloquearDocumento(cliente.documentoTipo, cliente.documentoNumero);
+      else liberarDocumento(true);
       cerrarSugerencias();
     }
 
@@ -170,7 +242,8 @@
 
         const meta = document.createElement('div');
         meta.className = 'ac-meta';
-        const partes = [cliente.telefono, cliente.email].filter(Boolean);
+        const doc = cliente.documentoNumero ? (cliente.documentoTipo || 'DNI') + ' ' + cliente.documentoNumero : '';
+        const partes = [doc, cliente.telefono, cliente.email].filter(Boolean);
         meta.textContent = partes.join(' · ');
 
         item.appendChild(nombre);

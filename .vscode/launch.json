@@ -9,6 +9,16 @@
             "projectName": "veterinaria-pet-clinic",
             "args": "",
             "envFile": "${workspaceFolder}/.env"
+        },
+        {
+            "type": "java",
+            "name": "Spring Boot-VeterinariaPetClinicApplication<com.veterinariapetclinic-veterinaria-pet-clinic>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.veterinariapetCcinic.veterinaria_pet_clinic.VeterinariaPetClinicApplication",
+            "projectName": "com.veterinariapetclinic-veterinaria-pet-clinic",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env"
         }
     ]
 }

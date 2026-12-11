@@ -15,7 +15,7 @@
             <span class="fx-eyebrow"><i class="fas fa-prescription-bottle-medical"></i> Farmacia</span>
             <h1>Panel farmacéutico</h1>
             <p>
-                <span th:text="${#temporals.format(#temporals.createNow(), 'EEEE, dd ''de'' MMMM', new java.util.Locale('es'))}" class="fd-date">Hoy</span>
+                <span th:text="${#strings.capitalize(#temporals.format(#temporals.createNow(), 'EEEE, d ''de'' MMMM', new java.util.Locale('es')))}" class="fd-date">Hoy</span>
                 · Actualizado a las <b id="horaActualizacion">--:--:--</b>
             </p>
         </div>
@@ -46,13 +46,13 @@
             <div class="fx-kpi-foot">Pendientes de validar o dispensar <i class="fas fa-arrow-right"></i></div>
         </a>
 
-        <a class="fx-card fx-kpi" th:classappend="${bajoStockCount > 0} ? ' alert' : ''" th:href="@{/farmaceutico/inventario}">
+        <a class="fx-card fx-kpi" th:classappend="${bajoStockCount > 0} ? ' is-critical' : ''" th:href="@{/farmaceutico/inventario}">
             <div class="fx-kpi-top">Stock bajo <span class="fx-ico bad"><i class="fas fa-triangle-exclamation"></i></span></div>
             <div class="fx-kpi-value" data-bajo-stock th:text="${bajoStockCount}">0</div>
             <div class="fx-kpi-foot" th:text="${bajoStockCount > 0 ? 'Necesitan reposición' : 'Inventario al día'}">Necesitan reposición</div>
         </a>
 
-        <a class="fx-card fx-kpi" th:classappend="${porVencerCount > 0} ? ' alert' : ''" th:href="@{/farmaceutico/inventario}">
+        <a class="fx-card fx-kpi" th:classappend="${porVencerCount > 0} ? ' is-critical' : ''" th:href="@{/farmaceutico/inventario}">
             <div class="fx-kpi-top">Por vencer <span class="fx-ico warn"><i class="fas fa-hourglass-half"></i></span></div>
             <div class="fx-kpi-value" th:text="${porVencerCount}">0</div>
             <div class="fx-kpi-foot">Vencidos o en los próximos 60 días</div>
@@ -81,7 +81,8 @@
                 <span class="fd-total">Total: <b id="totalSemana">S/ 0.00</b></span>
             </div>
             <div class="fx-card-body">
-                <div class="fd-chart"><canvas id="ventasChart" aria-label="Gráfico de ventas de los últimos 7 días" role="img"></canvas></div>
+                <div class="fd-chart"><canvas id="ventasChart" aria-label="Gráfico de ventas de los últimos 7 días" role="img"></canvas>
+                    <div class="fd-chart-empty" id="ventasVacio" hidden><i class="fas fa-receipt"></i><strong>Sin ventas en los últimos 7 días</strong><span>Las ventas registradas aparecerán aquí.</span></div></div>
             </div>
         </div>
 

@@ -56,10 +56,10 @@
             </div>
             <div class="col-sm-6 col-xl-3">
                 <div class="cl-kpi">
-                    <span class="cl-kpi-icon kpi-purple"><i class="fas fa-user-check"></i></span>
+                    <span class="cl-kpi-icon kpi-purple"><i class="fas fa-id-card"></i></span>
                     <div>
-                        <div class="cl-kpi-label">Sin correo</div>
-                        <div class="cl-kpi-value" th:text="${#lists.size(clientes.?[email == null or email == ''])}">0</div>
+                        <div class="cl-kpi-label">Sin DNI / CE</div>
+                        <div class="cl-kpi-value" th:text="${#lists.size(clientes.?[!tieneDocumento])}">0</div>
                     </div>
                 </div>
             </div>
@@ -75,7 +75,7 @@
                 <form class="cl-search" th:action="@{/recepcionista/clientes}" method="get">
                     <i class="fas fa-search"></i>
                     <input type="text" id="clBuscar" name="buscar" th:value="${buscar}" autocomplete="off"
-                        placeholder="Buscar por nombre, teléfono o correo...">
+                        placeholder="Buscar por nombre, DNI/CE, teléfono o correo...">
                     <a th:if="${buscar != null and !buscar.empty}" th:href="@{/recepcionista/clientes}"
                         class="cl-search-clear" title="Limpiar búsqueda"><i class="fas fa-times"></i></a>
                 </form>
@@ -86,6 +86,7 @@
                     <thead>
                         <tr>
                             <th>Cliente</th>
+                            <th>Documento</th>
                             <th>Contacto</th>
                             <th>Dirección</th>
                             <th>Registro</th>
@@ -104,6 +105,16 @@
                                         <div class="small text-muted" th:text="|ID #${cliente.id}|">ID #1</div>
                                     </div>
                                 </div>
+                            </td>
+                            <td class="text-nowrap">
+                                <span th:if="${cliente.tieneDocumento}" class="cl-doc">
+                                    <span class="cl-doc-tipo" th:text="${cliente.documentoTipo}">DNI</span>
+                                    <span th:text="${cliente.documentoNumero}">12345678</span>
+                                </span>
+                                <a th:unless="${cliente.tieneDocumento}" class="cl-doc-missing"
+                                    th:href="@{/recepcionista/clientes/editar/{id}(id=${cliente.id})}" title="Completar documento">
+                                    <i class="fas fa-exclamation-circle"></i> Completar
+                                </a>
                             </td>
                             <td>
                                 <div class="cl-contact">
@@ -150,7 +161,7 @@
                             </td>
                         </tr>
                         <tr th:if="${clientes.empty}">
-                            <td colspan="5" class="text-center py-5">
+                            <td colspan="6" class="text-center py-5">
                                 <div class="cl-empty-icon"><i class="fas fa-users-slash"></i></div>
                                 <h6 class="fw-bold mt-3 mb-1">No se encontraron clientes</h6>
                                 <p class="text-muted small mb-3" th:text="${buscar != null and !buscar.empty ? 'Pruebe con otra búsqueda.' : 'Registre el primer cliente de la veterinaria.'}"></p>
@@ -159,7 +170,7 @@
                             </td>
                         </tr>
                         <tr id="clSinResultados" class="d-none">
-                            <td colspan="5" class="text-center text-muted py-4">
+                            <td colspan="6" class="text-center text-muted py-4">
                                 <i class="fas fa-search me-1"></i> Ningún cliente coincide con la búsqueda.
                             </td>
                         </tr>

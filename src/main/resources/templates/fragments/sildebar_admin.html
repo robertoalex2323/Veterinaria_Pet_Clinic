@@ -13,6 +13,7 @@
     <link rel="stylesheet" th:href="@{/Css/sidebar.css}">
     <link rel="stylesheet" th:if="${currentPage == 'perfil'}" th:href="@{/Css/perfil.css}">
     <link rel="stylesheet" th:href="@{/Css/admin.css}">
+    <link rel="stylesheet" th:if="${currentPage == 'analitica'}" th:href="@{/Css/analitica-admin.css}">
     <!-- Decoración navideña: solo se activa del 1 de diciembre al 6 de enero -->
     <link rel="stylesheet" th:href="@{/Css/navidad.css}">
 </head>
@@ -33,6 +34,11 @@
                 <li class="nav-item">
                     <a th:classappend="${currentPage == 'dashboard'} ? 'active' : ''" class="nav-link" href="/admin/dashboard" title="Dashboard">
                         <i class="fas fa-chart-line"></i><span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a th:classappend="${currentPage == 'analitica'} ? 'active' : ''" class="nav-link" href="/admin/analitica" title="Analítica e IA">
+                        <i class="fas fa-brain"></i><span>Analítica e IA</span>
                     </a>
                 </li>
 
@@ -77,6 +83,11 @@
                 <li class="nav-item">
                     <a th:classappend="${currentPage == 'pagos'} ? 'active' : ''" class="nav-link" href="/admin/pagos" title="Pagos">
                         <i class="fas fa-money-bill-wave"></i><span>Pagos</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a th:classappend="${currentPage == 'tarifas'} ? 'active' : ''" class="nav-link" href="/admin/tarifas" title="Tarifario">
+                        <i class="fas fa-tags"></i><span>Tarifario</span>
                     </a>
                 </li>
 

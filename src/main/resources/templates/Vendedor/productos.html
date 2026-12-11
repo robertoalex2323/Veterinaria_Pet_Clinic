@@ -9,295 +9,266 @@
 </head>
 
 <body>
-<div id="content">
+<div id="content" class="vd-page vdp-page"
+     th:with="nAgotados=${productos == null ? 0 : #lists.size(productos.?[stock == null or stock == 0])},
+              nBajo=${productos == null ? 0 : #lists.size(productos.?[stock != null and stock > 0 and stock <= 5])},
+              nDisponibles=${productos == null ? 0 : #lists.size(productos.?[stock != null and stock > 5])}">
 
-    <!-- Header Principal -->
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-        <div>
-            <h2 class="mb-1 text-dark fw-bold">
-                <i class="fas fa-boxes-stacked text-primary me-2"></i>Gestión de Productos
-            </h2>
-            <p class="text-muted mb-0">Control de inventario, precios y catálogo comercial de la tienda de Pet Clinic.</p>
+    <!-- ============ ENCABEZADO ============ -->
+    <header class="vd-head">
+        <div class="vd-head-title">
+            <span class="vd-head-ico"><i class="fas fa-boxes-stacked"></i></span>
+            <div>
+                <span class="vd-eyebrow">Tienda</span>
+                <h1>Productos</h1>
+                <p>Catálogo, precios y stock de la tienda de Pet Clinic.</p>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <button type="button" class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNuevoProducto">
-                <i class="fas fa-plus-circle me-1"></i> Nuevo Producto
+        <div class="vd-head-actions">
+            <a th:href="@{/vendedor/ventas/registrar}" class="vd-btn"><i class="fas fa-cart-shopping"></i> Registrar venta</a>
+            <button type="button" class="vd-btn primary" data-bs-toggle="modal" data-bs-target="#modalNuevoProducto">
+                <i class="fas fa-plus"></i> Nuevo producto
             </button>
-            <a th:href="@{/vendedor/ventas/registrar}" class="btn btn-outline-success shadow-sm">
-                <i class="fas fa-cart-shopping me-1"></i> Ir a Registrar Venta
-            </a>
         </div>
-    </div>
+    </header>
 
-    <!-- Alertas Flash -->
-    <div th:if="${success}" class="alert alert-success alert-dismissible fade show shadow-sm mb-4" role="alert">
-        <i class="fas fa-check-circle me-1"></i> <span th:text="${success}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-    </div>
-    <div th:if="${exito}" class="alert alert-success alert-dismissible fade show shadow-sm mb-4" role="alert">
+    <!-- Mensaje propio de esta pantalla (success/error ya los muestra el layout) -->
+    <div th:if="${exito}" class="alert alert-success alert-dismissible fade show vdp-flash" role="alert">
         <i class="fas fa-check-circle me-1"></i> <span th:text="${exito}"></span>
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
-    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show shadow-sm mb-4" role="alert">
-        <i class="fas fa-exclamation-circle me-1"></i> <span th:text="${error}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-    </div>
 
-    <!-- KPI Cards -->
-    <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-md-3">
-            <div class="card shadow-sm border-0 border-start border-4 border-primary h-100">
-                <div class="card-body d-flex justify-content-between align-items-center py-3">
-                    <div>
-                        <div class="text-muted small fw-bold text-uppercase">Total Productos</div>
-                        <div class="fs-4 fw-bold text-dark" th:text="${totalProductos ?: 0}">0</div>
-                    </div>
-                    <div class="text-primary fs-2 opacity-50"><i class="fas fa-box"></i></div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-md-3">
-            <div class="card shadow-sm border-0 border-start border-4 border-success h-100">
-                <div class="card-body d-flex justify-content-between align-items-center py-3">
-                    <div>
-                        <div class="text-muted small fw-bold text-uppercase">Stock Total</div>
-                        <div class="fs-4 fw-bold text-success" th:text="${totalStock ?: 0}">0</div>
-                    </div>
-                    <div class="text-success fs-2 opacity-50"><i class="fas fa-cubes"></i></div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-md-3">
-            <div class="card shadow-sm border-0 border-start border-4 border-warning h-100">
-                <div class="card-body d-flex justify-content-between align-items-center py-3">
-                    <div>
-                        <div class="text-muted small fw-bold text-uppercase">Stock Bajo (≤ 5)</div>
-                        <div class="fs-4 fw-bold text-warning" th:text="${stockBajoCount ?: 0}">0</div>
-                    </div>
-                    <div class="text-warning fs-2 opacity-50"><i class="fas fa-triangle-exclamation"></i></div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-md-3">
-            <div class="card shadow-sm border-0 border-start border-4 border-info h-100">
-                <div class="card-body d-flex justify-content-between align-items-center py-3">
-                    <div>
-                        <div class="text-muted small fw-bold text-uppercase">Categorías</div>
-                        <div class="fs-4 fw-bold text-dark" th:text="${categorias != null ? #lists.size(categorias) : 0}">0</div>
-                    </div>
-                    <div class="text-info fs-2 opacity-50"><i class="fas fa-tags"></i></div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <!-- ============ INDICADORES ============ -->
+    <section class="vd-kpis" aria-label="Resumen del catálogo">
+        <article class="vd-card vd-kpi">
+            <span class="vd-kpi-top">Productos <span class="vd-ico"><i class="fas fa-box"></i></span></span>
+            <span class="vd-kpi-value" th:text="${totalProductos ?: 0}">0</span>
+            <span class="vd-kpi-foot">Registrados en el catálogo</span>
+        </article>
+        <article class="vd-card vd-kpi">
+            <span class="vd-kpi-top">Unidades en stock <span class="vd-ico info"><i class="fas fa-cubes"></i></span></span>
+            <span class="vd-kpi-value" th:text="${#numbers.formatInteger(totalStock ?: 0, 1, 'COMMA')}">0</span>
+            <span class="vd-kpi-foot">Suma de todos los productos</span>
+        </article>
+        <article class="vd-card vd-kpi" th:classappend="${(stockBajoCount ?: 0) > 0} ? ' is-alert' : ''">
+            <span class="vd-kpi-top">Stock bajo <span class="vd-ico warn"><i class="fas fa-triangle-exclamation"></i></span></span>
+            <span class="vd-kpi-value" th:text="${stockBajoCount ?: 0}">0</span>
+            <span class="vd-kpi-foot">Con 5 unidades o menos</span>
+        </article>
+        <article class="vd-card vd-kpi">
+            <span class="vd-kpi-top">Categorías <span class="vd-ico violet"><i class="fas fa-tags"></i></span></span>
+            <span class="vd-kpi-value" th:text="${categorias != null ? #lists.size(categorias) : 0}">0</span>
+            <span class="vd-kpi-foot">Para ordenar el catálogo</span>
+        </article>
+    </section>
 
-    <!-- Card de Tabla de Productos -->
-    <div class="card producto-card shadow-sm mb-4">
-        <div class="card-header bg-white py-3">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span class="fw-bold text-dark fs-5">
-                    <i class="fas fa-table-list text-primary me-2"></i>Catálogo Disponible
-                </span>
-                <form class="d-flex gap-2" th:action="@{/vendedor/productos}" method="get">
-                    <div class="input-group input-group-sm" style="min-width: 280px;">
-                        <input class="form-control" type="text" name="buscar" placeholder="Buscar por nombre o categoría..." th:value="${buscar ?: ''}">
-                        <button class="btn btn-primary" type="submit">
-                            <i class="fas fa-search me-1"></i> Buscar
-                        </button>
-                        <a th:if="${buscar != null && !buscar.isBlank()}" th:href="@{/vendedor/productos}" class="btn btn-outline-secondary" title="Limpiar búsqueda">
-                            <i class="fas fa-times"></i>
-                        </a>
-                    </div>
-                </form>
+    <!-- ============ CATÁLOGO ============ -->
+    <section class="vd-card">
+        <div class="vd-toolbar">
+            <form class="vd-search" th:action="@{/vendedor/productos}" method="get" role="search">
+                <i class="fas fa-search"></i>
+                <input type="search" name="buscar" id="buscarProducto" th:value="${buscar ?: ''}"
+                       placeholder="Buscar por nombre o categoría…" aria-label="Buscar producto">
+            </form>
+            <a th:if="${buscar != null && !buscar.isBlank()}" th:href="@{/vendedor/productos}" class="vd-btn sm ghost">
+                <i class="fas fa-xmark"></i> Limpiar búsqueda
+            </a>
+            <div class="vd-filters" role="group" aria-label="Filtrar por stock" th:if="${productos != null and !#lists.isEmpty(productos)}">
+                <button type="button" class="active" data-filtro-stock="todos" aria-pressed="true">Todos <span th:text="${#lists.size(productos)}">0</span></button>
+                <button type="button" data-filtro-stock="ok" aria-pressed="false">Disponibles <span th:text="${nDisponibles}">0</span></button>
+                <button type="button" data-filtro-stock="bajo" aria-pressed="false">Stock bajo <span th:text="${nBajo}">0</span></button>
+                <button type="button" data-filtro-stock="agotado" aria-pressed="false">Agotados <span th:text="${nAgotados}">0</span></button>
             </div>
+            <span class="vd-count"><b id="productosVisibles" th:text="${productos != null ? #lists.size(productos) : 0}">0</b> productos</span>
         </div>
 
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                    <tr>
-                        <th style="width: 38%;">Producto</th>
-                        <th style="width: 16%;">Categoría</th>
-                        <th style="width: 14%;">Precio</th>
-                        <th style="width: 14%;">Stock</th>
-                        <th style="width: 18%;" class="text-end pe-3">Acciones</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:if="${productos == null or #lists.isEmpty(productos)}">
-                        <td colspan="5" class="text-center text-muted py-5">
-                            <i class="fas fa-box-open fa-3x mb-3 d-block opacity-50"></i>
-                            No se encontraron productos registrados en el catálogo.
-                        </td>
-                    </tr>
-                    <tr th:each="p : ${productos}">
-                        <td>
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="producto-thumb-wrap shadow-sm rounded border" style="width: 48px; height: 48px; min-width: 48px; overflow: hidden; background: #f8f9fa; display: flex; align-items: center; justify-content: center;">
-                                    <img th:if="${p.foto != null and !#strings.isEmpty(p.foto)}"
-                                         th:src="${p.foto}"
-                                         th:alt="${p.nombre}"
-                                         style="width: 100%; height: 100%; object-fit: cover;"
-                                         onerror="this.style.display='none';" />
-                                    <div th:if="${p.foto == null or #strings.isEmpty(p.foto)}" class="text-muted">
-                                        <i class="fas fa-paw fa-lg"></i>
-                                    </div>
-                                </div>
-                                <div>
-                                    <strong class="text-dark d-block" th:text="${p.nombre}">Nombre Producto</strong>
-                                    <small class="text-muted text-truncate d-inline-block" style="max-width: 250px;" th:text="${p.descripcion ?: 'Sin descripción'}">Descripción</small>
-                                </div>
+        <div class="vd-table-wrap">
+            <table class="vd-table">
+                <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th>Categoría</th>
+                    <th class="right">Precio</th>
+                    <th>Stock</th>
+                    <th class="right">Acciones</th>
+                </tr>
+                </thead>
+                <tbody id="tablaProductos">
+                <tr th:each="p : ${productos}"
+                    th:attr="data-stock=${p.stock == null or p.stock == 0 ? 'agotado' : (p.stock <= 5 ? 'bajo' : 'ok')}">
+                    <td>
+                        <div class="vd-cell-main">
+                            <span class="vd-thumb">
+                                <i class="fas fa-paw"></i>
+                                <img th:if="${p.foto != null and !#strings.isEmpty(p.foto)}" th:src="${p.foto}" alt=""
+                                     loading="lazy" onerror="this.remove()">
+                            </span>
+                            <div>
+                                <b th:text="${p.nombre}">Nombre producto</b>
+                                <small class="vd-truncate" th:text="${p.descripcion != null and !#strings.isEmpty(p.descripcion) ? p.descripcion : 'Sin descripción'}">Descripción</small>
                             </div>
-                        </td>
-                        <td>
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" th:text="${p.categoria}">Categoría</span>
-                        </td>
-                        <td class="fw-bold text-dark">
-                            S/ <span th:text="${p.precio != null ? #numbers.formatDecimal(p.precio, 1, 2) : '0.00'}">0.00</span>
-                        </td>
-                        <td>
-                            <span th:if="${p.stock > 5}" class="badge bg-success-subtle text-success border border-success">
-                                <i class="fas fa-check-circle me-1"></i> <span th:text="${p.stock}">10</span> unid.
-                            </span>
-                            <span th:if="${p.stock > 0 && p.stock <= 5}" class="badge bg-warning-subtle text-warning border border-warning">
-                                <i class="fas fa-exclamation-triangle me-1"></i> <span th:text="${p.stock}">3</span> (Bajo)
-                            </span>
-                            <span th:if="${p.stock == null || p.stock == 0}" class="badge bg-danger-subtle text-danger border border-danger">
-                                <i class="fas fa-times-circle me-1"></i> Agotado
-                            </span>
-                        </td>
-                        <td class="text-end pe-3">
-                            <div class="btn-group btn-group-sm" role="group">
-                                <a class="btn btn-outline-secondary" th:href="@{/vendedor/productos/ver/{id}(id=${p.id})}" title="Ver detalles completos">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <a class="btn btn-outline-primary" th:href="@{/vendedor/productos/editar/{id}(id=${p.id})}" title="Editar producto">
-                                    <i class="fas fa-pen"></i>
-                                </a>
-                                <a class="btn btn-outline-danger" th:href="@{/vendedor/productos/eliminar/{id}(id=${p.id})}"
-                                   onclick="return confirm('¿Seguro que deseas eliminar este producto del inventario?');" title="Eliminar producto">
-                                    <i class="fas fa-trash"></i>
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="vd-badge muted" th:if="${p.categoria != null and !#strings.isEmpty(p.categoria)}"><i class="fas fa-tag"></i> <span th:text="${p.categoria}">Categoría</span></span>
+                        <span class="vd-badge muted" th:unless="${p.categoria != null and !#strings.isEmpty(p.categoria)}">Sin categoría</span>
+                    </td>
+                    <td class="right num strong" th:text="${'S/ ' + (p.precio != null ? #numbers.formatDecimal(p.precio, 1, 'COMMA', 2, 'POINT') : '0.00')}">S/ 0.00</td>
+                    <td>
+                        <span th:if="${p.stock != null and p.stock > 5}" class="vd-badge ok"><i class="fas fa-circle-check"></i> <span th:text="${p.stock + ' unid.'}">10 unid.</span></span>
+                        <span th:if="${p.stock != null and p.stock > 0 and p.stock <= 5}" class="vd-badge warn"><i class="fas fa-triangle-exclamation"></i> <span th:text="${p.stock + ' unid. · bajo'}">3 unid.</span></span>
+                        <span th:if="${p.stock == null or p.stock == 0}" class="vd-badge bad"><i class="fas fa-circle-xmark"></i> Agotado</span>
+                    </td>
+                    <td class="right">
+                        <div class="vd-actions">
+                            <a class="vd-icon-btn" th:href="@{/vendedor/productos/ver/{id}(id=${p.id})}" title="Ver detalle" aria-label="Ver detalle">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            <a class="vd-icon-btn primary" th:href="@{/vendedor/productos/editar/{id}(id=${p.id})}" title="Editar" aria-label="Editar producto">
+                                <i class="fas fa-pen"></i>
+                            </a>
+                            <a class="vd-icon-btn danger js-eliminar-producto" th:href="@{/vendedor/productos/eliminar/{id}(id=${p.id})}"
+                               th:attr="data-nombre=${p.nombre}" title="Eliminar" aria-label="Eliminar producto">
+                                <i class="far fa-trash-can"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+
+            <div class="vd-empty" th:if="${productos == null or #lists.isEmpty(productos)}">
+                <i class="fas fa-box-open"></i>
+                <strong th:text="${buscar != null && !buscar.isBlank()} ? 'Sin resultados' : 'Aún no hay productos'">Aún no hay productos</strong>
+                <p th:text="${buscar != null && !buscar.isBlank()} ? 'Ningún producto coincide con la búsqueda.' : 'Registra el primero para empezar a vender.'">Registra el primero para empezar a vender.</p>
+                <button type="button" class="vd-btn primary sm" data-bs-toggle="modal" data-bs-target="#modalNuevoProducto">
+                    <i class="fas fa-plus"></i> Nuevo producto
+                </button>
+            </div>
+            <div class="vd-empty" id="productosSinFiltro" hidden>
+                <i class="fas fa-filter"></i>
+                <strong>Nada en este filtro</strong>
+                <p>No hay productos con ese estado de stock.</p>
             </div>
         </div>
-    </div>
+    </section>
 
-    <!-- ============================================================== -->
-    <!-- MODAL: AGREGAR NUEVO PRODUCTO (ROL VENDEDOR)                  -->
-    <!-- ============================================================== -->
+    <!-- ============ MODAL: NUEVO PRODUCTO ============ -->
     <div class="modal fade" id="modalNuevoProducto" tabindex="-1" aria-labelledby="modalNuevoProductoLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content shadow border-0">
-                <div class="modal-header bg-primary text-white py-3">
-                    <h5 class="modal-title fw-bold" id="modalNuevoProductoLabel">
-                        <i class="fas fa-box me-2"></i>Registrar Nuevo Producto
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+            <div class="modal-content vd-modal">
+                <div class="modal-header">
+                    <span class="vd-ico vdp-modal-ico"><i class="fas fa-box-open"></i></span>
+                    <div>
+                        <h5 class="modal-title" id="modalNuevoProductoLabel">Nuevo producto</h5>
+                        <p class="vd-modal-sub">Agrégalo al catálogo para venderlo en caja.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
 
                 <form th:action="@{/vendedor/productos/guardar}" method="post" enctype="multipart/form-data" novalidate id="formModalProducto">
-                    <div class="modal-body p-4">
-                        <div class="row g-3">
-                            <!-- Nombre -->
-                            <div class="col-md-7">
-                                <label class="form-label fw-bold text-dark" for="modalNombre">
-                                    Nombre del Producto <span class="text-danger">*</span>
+                    <div class="modal-body">
+                        <div class="vdp-modal-grid">
+                            <!-- Foto -->
+                            <aside class="vdp-photo">
+                                <span class="vdp-label">Foto <em>opcional</em></span>
+                                <label class="vdp-drop" for="modalFotoInput" id="modalPreviewBox">
+                                    <img id="modalImgPreview" src="" alt="Vista previa" style="display:none;">
+                                    <span class="vdp-drop-empty" id="modalPlaceholderIcon">
+                                        <i class="fas fa-camera"></i>
+                                        <b>Subir foto</b>
+                                        <small>PNG, JPG o WEBP · máx. 5 MB</small>
+                                    </span>
                                 </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light"><i class="fas fa-tag"></i></span>
-                                    <input type="text" class="form-control" id="modalNombre" name="nombre"
-                                           placeholder="Ej: Alimento Canbo Puppy Cordero 3kg" required maxlength="150">
-                                </div>
-                            </div>
+                                <input type="file" class="visually-hidden" id="modalFotoInput" name="foto" accept="image/png,image/jpeg,image/webp">
+                                <button type="button" class="vd-btn sm ghost vdp-photo-clear" id="modalQuitarFoto" hidden>
+                                    <i class="fas fa-xmark"></i> Quitar foto
+                                </button>
+                            </aside>
 
-                            <!-- Categoría -->
-                            <div class="col-md-5">
-                                <label class="form-label fw-bold text-dark" for="modalCategoria">
-                                    Categoría <span class="text-danger">*</span>
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light"><i class="fas fa-layer-group"></i></span>
-                                    <input type="text" class="form-control" id="modalCategoria" name="categoria"
-                                           placeholder="Ej: Alimento, Accesorios..." list="listaCategoriasSugeridas" required>
-                                    <datalist id="listaCategoriasSugeridas">
-                                        <option value="Alimento"></option>
-                                        <option value="Antipulgas"></option>
-                                        <option value="Accesorios"></option>
-                                        <option value="Higiene y Belleza"></option>
-                                        <option value="Snacks y Premios"></option>
-                                        <option value="Juguetes"></option>
-                                        <option value="Farmacia y Salud"></option>
-                                        <option th:each="c : ${categorias}" th:value="${c}"></option>
-                                    </datalist>
-                                </div>
-                            </div>
-
-                            <!-- Precio -->
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold text-dark" for="modalPrecio">
-                                    Precio de Venta (S/.) <span class="text-danger">*</span>
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light">S/</span>
-                                    <input type="number" step="0.10" min="0.50" class="form-control" id="modalPrecio" name="precio"
-                                           placeholder="0.00" required>
-                                </div>
-                            </div>
-
-                            <!-- Stock -->
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold text-dark" for="modalStock">
-                                    Stock Inicial (Unidades) <span class="text-danger">*</span>
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light"><i class="fas fa-cubes"></i></span>
-                                    <input type="number" step="1" min="0" class="form-control" id="modalStock" name="stock"
-                                           placeholder="Ej: 10" required>
-                                </div>
-                            </div>
-
-                            <!-- Descripción -->
-                            <div class="col-12">
-                                <label class="form-label fw-bold text-dark" for="modalDescripcion">
-                                    Descripción del Producto
-                                </label>
-                                <textarea class="form-control" id="modalDescripcion" name="descripcion" rows="3"
-                                          placeholder="Detalles, indicaciones o características del producto..." maxlength="500"></textarea>
-                                <div class="d-flex justify-content-end mt-1">
-                                    <small id="modalDescCounter" class="text-muted">0 / 500</small>
-                                </div>
-                            </div>
-
-                            <!-- Subida de Foto con Preview -->
-                            <div class="col-12">
-                                <label class="form-label fw-bold text-dark">Foto del Producto (Opcional)</label>
-                                <div class="d-flex align-items-center gap-3 p-3 bg-light rounded border">
-                                    <div id="modalPreviewBox" class="rounded border d-flex align-items-center justify-content-center bg-white shadow-sm"
-                                         style="width: 70px; height: 70px; overflow: hidden;">
-                                        <i class="fas fa-image fa-2x text-muted" id="modalPlaceholderIcon"></i>
-                                        <img id="modalImgPreview" src="" alt="Preview" style="display:none; width:100%; height:100%; object-fit:cover;" />
+                            <!-- Datos -->
+                            <div class="vdp-fields">
+                                <section class="vdp-section">
+                                    <h6>Información</h6>
+                                    <div class="vd-grid">
+                                        <div class="vd-field span-all">
+                                            <label for="modalNombre">Nombre del producto <span class="req">*</span></label>
+                                            <div class="vd-input">
+                                                <i class="fas fa-tag"></i>
+                                                <input type="text" id="modalNombre" name="nombre"
+                                                       placeholder="Ej.: Alimento Canbo Puppy Cordero 3 kg" required maxlength="150">
+                                            </div>
+                                        </div>
+                                        <div class="vd-field span-all">
+                                            <label for="modalCategoria">Categoría <span class="req">*</span></label>
+                                            <div class="vd-input">
+                                                <i class="fas fa-layer-group"></i>
+                                                <input type="text" id="modalCategoria" name="categoria"
+                                                       placeholder="Elige o escribe una categoría" list="listaCategoriasSugeridas" required>
+                                            </div>
+                                            <datalist id="listaCategoriasSugeridas">
+                                                <option value="Alimento"></option>
+                                                <option value="Antipulgas"></option>
+                                                <option value="Accesorios"></option>
+                                                <option value="Higiene y Belleza"></option>
+                                                <option value="Snacks y Premios"></option>
+                                                <option value="Juguetes"></option>
+                                                <option value="Farmacia y Salud"></option>
+                                                <option th:each="c : ${categorias}" th:value="${c}"></option>
+                                            </datalist>
+                                            <div class="vdp-chips" aria-label="Categorías frecuentes">
+                                                <button type="button" data-categoria="Alimento">Alimento</button>
+                                                <button type="button" data-categoria="Accesorios">Accesorios</button>
+                                                <button type="button" data-categoria="Antipulgas">Antipulgas</button>
+                                                <button type="button" data-categoria="Snacks y Premios">Snacks</button>
+                                                <button type="button" data-categoria="Juguetes">Juguetes</button>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="flex-grow-1">
-                                        <input type="file" class="form-control form-control-sm" id="modalFotoInput" name="foto" accept="image/*">
-                                        <small class="text-muted">Formatos aceptados: PNG, JPG, JPEG, WEBP. Máx: 5MB.</small>
+                                </section>
+
+                                <section class="vdp-section">
+                                    <h6>Precio y stock</h6>
+                                    <div class="vd-grid">
+                                        <div class="vd-field">
+                                            <label for="modalPrecio">Precio de venta <span class="req">*</span></label>
+                                            <div class="vd-input">
+                                                <span class="vd-prefix">S/</span>
+                                                <input type="number" step="0.10" min="0.50" id="modalPrecio" name="precio"
+                                                       placeholder="0.00" inputmode="decimal" required>
+                                            </div>
+                                            <span class="vd-help">Incluye IGV.</span>
+                                        </div>
+                                        <div class="vd-field">
+                                            <label for="modalStock">Stock inicial <span class="req">*</span></label>
+                                            <div class="vd-input has-suffix">
+                                                <i class="fas fa-cubes"></i>
+                                                <input type="number" step="1" min="0" id="modalStock" name="stock"
+                                                       placeholder="10" inputmode="numeric" required>
+                                                <span class="vd-suffix">unid.</span>
+                                            </div>
+                                            <span class="vd-help">Con 5 o menos se marca como stock bajo.</span>
+                                        </div>
                                     </div>
-                                </div>
+                                </section>
+
+                                <section class="vdp-section">
+                                    <div class="vd-field">
+                                        <label for="modalDescripcion">Descripción <em>opcional</em></label>
+                                        <textarea id="modalDescripcion" name="descripcion" rows="3" maxlength="500"
+                                                  placeholder="Presentación, para qué mascota es, indicaciones…"></textarea>
+                                        <div class="vdp-counter"><small id="modalDescCounter">0 / 500</small></div>
+                                    </div>
+                                </section>
                             </div>
                         </div>
                     </div>
 
-                    <div class="modal-footer bg-light py-2">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
-                            <i class="fas fa-times me-1"></i> Cancelar
-                        </button>
-                        <button type="submit" class="btn btn-primary shadow-sm" id="btnGuardarModal">
-                            <i class="fas fa-save me-1"></i> Guardar Producto
+                    <div class="modal-footer">
+                        <span class="vd-modal-note"><span class="req">*</span> Obligatorio</span>
+                        <button type="button" class="vd-btn" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="vd-btn primary" id="btnGuardarModal">
+                            <i class="fas fa-check"></i> Guardar producto
                         </button>
                     </div>
                 </form>
@@ -306,38 +277,129 @@
     </div>
 
     <!-- Scripts de interactividad -->
-    <script th:inline="javascript">
+    <script>
         document.addEventListener('DOMContentLoaded', function () {
-            // Preview de imagen en el Modal
+            /* ---------- Filtro por stock ---------- */
+            const filas = Array.from(document.querySelectorAll('#tablaProductos tr[data-stock]'));
+            const filtros = document.querySelectorAll('[data-filtro-stock]');
+            const contador = document.getElementById('productosVisibles');
+            const vacioFiltro = document.getElementById('productosSinFiltro');
+            filtros.forEach(btn => btn.addEventListener('click', () => {
+                const f = btn.dataset.filtroStock;
+                filtros.forEach(b => {
+                    b.classList.toggle('active', b === btn);
+                    b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+                });
+                let visibles = 0;
+                filas.forEach(tr => {
+                    const ok = f === 'todos' || tr.dataset.stock === f;
+                    tr.hidden = !ok;
+                    if (ok) visibles++;
+                });
+                if (contador) contador.textContent = visibles;
+                if (vacioFiltro) vacioFiltro.hidden = visibles > 0;
+            }));
+
+            /* ---------- Eliminar con confirmación ---------- */
+            document.querySelectorAll('.js-eliminar-producto').forEach(link => link.addEventListener('click', e => {
+                e.preventDefault();
+                const url = link.getAttribute('href');
+                const nombre = link.dataset.nombre || 'este producto';
+                if (!window.Swal) { if (confirm('¿Eliminar ' + nombre + '?')) window.location.href = url; return; }
+                Swal.fire({
+                    title: '¿Eliminar producto?',
+                    text: 'Se quitará "' + nombre + '" del catálogo. Esta acción no se puede deshacer.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, eliminar',
+                    cancelButtonText: 'Cancelar',
+                    confirmButtonColor: '#B91C1C',
+                    cancelButtonColor: '#64748B',
+                    reverseButtons: true
+                }).then(r => { if (r.isConfirmed) window.location.href = url; });
+            }));
+
+            /* ---------- Modal: foto ---------- */
             const fotoInput = document.getElementById('modalFotoInput');
             const imgPreview = document.getElementById('modalImgPreview');
-            const placeholderIcon = document.getElementById('modalPlaceholderIcon');
+            const placeholder = document.getElementById('modalPlaceholderIcon');
+            const dropBox = document.getElementById('modalPreviewBox');
+            const quitarFoto = document.getElementById('modalQuitarFoto');
 
-            if (fotoInput && imgPreview && placeholderIcon) {
-                fotoInput.addEventListener('change', function () {
-                    const file = this.files[0];
-                    if (file) {
-                        const reader = new FileReader();
-                        reader.onload = function (e) {
-                            imgPreview.src = e.target.result;
-                            imgPreview.style.display = 'block';
-                            placeholderIcon.style.display = 'none';
-                        };
-                        reader.readAsDataURL(file);
-                    } else {
-                        imgPreview.src = '';
-                        imgPreview.style.display = 'none';
-                        placeholderIcon.style.display = 'block';
-                    }
-                });
+            function mostrarFoto(file) {
+                if (!file) {
+                    imgPreview.src = '';
+                    imgPreview.style.display = 'none';
+                    placeholder.style.display = '';
+                    dropBox.classList.remove('has-image');
+                    quitarFoto.hidden = true;
+                    return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                    fotoInput.value = '';
+                    mostrarFoto(null);
+                    if (window.Swal) Swal.fire({ icon: 'warning', title: 'Imagen muy pesada', text: 'La foto debe pesar como máximo 5 MB.', confirmButtonColor: '#059669' });
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    imgPreview.src = ev.target.result;
+                    imgPreview.style.display = 'block';
+                    placeholder.style.display = 'none';
+                    dropBox.classList.add('has-image');
+                    quitarFoto.hidden = false;
+                };
+                reader.readAsDataURL(file);
             }
 
-            // Contador de caracteres de descripción
+            if (fotoInput) {
+                fotoInput.addEventListener('change', () => mostrarFoto(fotoInput.files[0]));
+                ['dragenter', 'dragover'].forEach(t => dropBox.addEventListener(t, e => { e.preventDefault(); dropBox.classList.add('is-drag'); }));
+                ['dragleave', 'drop'].forEach(t => dropBox.addEventListener(t, () => dropBox.classList.remove('is-drag')));
+                dropBox.addEventListener('drop', e => {
+                    e.preventDefault();
+                    const file = e.dataTransfer.files[0];
+                    if (!file || !file.type.startsWith('image/')) return;
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    fotoInput.files = dt.files;
+                    mostrarFoto(file);
+                });
+                quitarFoto.addEventListener('click', () => { fotoInput.value = ''; mostrarFoto(null); });
+            }
+
+            /* ---------- Modal: categorías rápidas y contador ---------- */
+            const categoria = document.getElementById('modalCategoria');
+            document.querySelectorAll('.vdp-chips [data-categoria]').forEach(chip => chip.addEventListener('click', () => {
+                categoria.value = chip.dataset.categoria;
+                categoria.classList.remove('is-invalid');
+                categoria.focus();
+            }));
+
             const descInput = document.getElementById('modalDescripcion');
             const descCounter = document.getElementById('modalDescCounter');
             if (descInput && descCounter) {
-                descInput.addEventListener('input', function () {
-                    descCounter.textContent = this.value.length + ' / 500';
+                descInput.addEventListener('input', () => { descCounter.textContent = descInput.value.length + ' / 500'; });
+            }
+
+            /* ---------- Modal: validación y envío ---------- */
+            const form = document.getElementById('formModalProducto');
+            if (form) {
+                form.querySelectorAll('input[required]').forEach(i => i.addEventListener('input', () => i.classList.remove('is-invalid')));
+                form.addEventListener('submit', e => {
+                    const invalidos = Array.from(form.querySelectorAll('input[required]')).filter(i => !i.checkValidity() || !i.value.trim());
+                    invalidos.forEach(i => i.classList.add('is-invalid'));
+                    if (invalidos.length) {
+                        e.preventDefault();
+                        invalidos[0].focus();
+                        return;
+                    }
+                    const btn = document.getElementById('btnGuardarModal');
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando…';
+                });
+                document.getElementById('modalNuevoProducto').addEventListener('shown.bs.modal', () => {
+                    document.getElementById('modalNombre').focus();
                 });
             }
         });

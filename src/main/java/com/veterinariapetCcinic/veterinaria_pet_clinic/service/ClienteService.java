@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Cliente;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.model.DocumentoIdentidad;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Mascota;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.ClienteRepository;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.MascotaRepository;
@@ -17,19 +18,25 @@ public class ClienteService {
     
     private final ClienteRepository clienteRepository;
     private final MascotaRepository mascotaRepository;
+    private final AuditLogService auditLogService;
     
-    public ClienteService(ClienteRepository clienteRepository, MascotaRepository mascotaRepository) {
+    public ClienteService(ClienteRepository clienteRepository, MascotaRepository mascotaRepository,
+                          AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
         this.clienteRepository = clienteRepository;
         this.mascotaRepository = mascotaRepository;
     }
     
     @Transactional
     public Cliente guardar(Cliente cliente) {
+        asignarDocumentoObligatorio(cliente, cliente, null);
         if (clienteRepository.existsByTelefono(cliente.getTelefono())) {
             throw new RuntimeException("Ya existe un cliente con este número de teléfono");
         }
         cliente.setFechaRegistro(LocalDateTime.now());
-        return clienteRepository.save(cliente);
+        Cliente guardado = clienteRepository.save(cliente);
+        auditLogService.registrarActual("CREAR", "Cliente", guardado.getId(), "Registró al cliente " + guardado.getNombre());
+        return guardado;
     }
     
     @Transactional
@@ -47,15 +54,54 @@ public class ClienteService {
                 && clienteRepository.existsByTelefono(cliente.getTelefono())) {
             throw new RuntimeException("Ya existe otro cliente con el teléfono " + cliente.getTelefono());
         }
+        if (existente.isTieneDocumento()) {
+            // El documento no se puede modificar una vez registrado
+            String numeroEnviado = DocumentoIdentidad.normalizarNumero(cliente.getDocumentoNumero());
+            if (numeroEnviado != null && !numeroEnviado.equals(existente.getDocumentoNumero())) {
+                throw new IllegalArgumentException("El documento de identidad no se puede modificar una vez registrado.");
+            }
+        } else {
+            // Clientes antiguos sin documento: se completa una sola vez
+            asignarDocumentoObligatorio(existente, cliente, existente.getId());
+        }
         existente.setNombre(cliente.getNombre());
         existente.setTelefono(cliente.getTelefono());
         existente.setEmail(cliente.getEmail());
         existente.setDireccion(cliente.getDireccion());
         existente.setLatitud(cliente.getLatitud());
         existente.setLongitud(cliente.getLongitud());
-        return clienteRepository.save(existente);
+        Cliente guardado = clienteRepository.save(existente);
+        auditLogService.registrarActual("EDITAR", "Cliente", guardado.getId(), "Actualizó al cliente " + guardado.getNombre());
+        return guardado;
     }
     
+    /**
+     * Valida el documento enviado (obligatorio) y lo copia al cliente destino.
+     * Lanza IllegalArgumentException si falta, no es válido o pertenece a otro cliente.
+     */
+    private void asignarDocumentoObligatorio(Cliente destino, Cliente datos, Long idPropio) {
+        String tipo = DocumentoIdentidad.normalizarTipo(datos.getDocumentoTipo());
+        String numero = DocumentoIdentidad.normalizarNumero(datos.getDocumentoNumero());
+        String error = DocumentoIdentidad.validar(tipo, numero);
+        if (error != null) {
+            throw new IllegalArgumentException(error);
+        }
+        clienteRepository.findByDocumentoNumero(numero).ifPresent(otro -> {
+            if (idPropio == null || !otro.getId().equals(idPropio)) {
+                throw new IllegalArgumentException("El " + DocumentoIdentidad.etiqueta(tipo) + " " + numero
+                        + " ya está registrado a nombre de " + otro.getNombre() + ".");
+            }
+        });
+        destino.setDocumentoTipo(tipo);
+        destino.setDocumentoNumero(numero);
+    }
+
+    /** Cliente que ya tiene registrado ese número de documento (para avisar en el formulario). */
+    public Optional<Cliente> buscarPorDocumento(String numero) {
+        String limpio = DocumentoIdentidad.normalizarNumero(numero);
+        return limpio == null ? Optional.empty() : clienteRepository.findByDocumentoNumero(limpio);
+    }
+
     @SuppressWarnings("unchecked")
     public Cliente buscarPorId(Long id) {
         Optional<?> optional = clienteRepository.findById(id);
@@ -83,7 +129,7 @@ public class ClienteService {
     @SuppressWarnings("unchecked")
     public List<Cliente> buscarClientes(String nombre) {
         if (nombre != null && !nombre.isEmpty()) {
-            List<?> resultado = clienteRepository.findByNombreContainingIgnoreCase(nombre);
+            List<?> resultado = clienteRepository.buscarGeneral(nombre.trim());
             return (List<Cliente>) resultado;
         }
         List<?> resultado = clienteRepository.findAll();
@@ -106,6 +152,12 @@ public class ClienteService {
     @Transactional
     public void eliminar(Long id) {
         Cliente cliente = buscarPorId(id);
+        String nombre = cliente.getNombre();
+        // Los pagos son registros contables: un cliente con pagos no se borra
+        if (clienteRepository.tienePagos(id)) {
+            throw new IllegalStateException("el cliente tiene pagos registrados y su historial contable debe conservarse.");
+        }
         clienteRepository.delete(cliente);
+        auditLogService.registrarActual("ELIMINAR", "Cliente", id, "Eliminó al cliente " + nombre);
     }
 }

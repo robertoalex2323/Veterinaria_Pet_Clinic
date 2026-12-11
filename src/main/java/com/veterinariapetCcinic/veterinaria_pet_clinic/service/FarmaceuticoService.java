@@ -318,29 +318,39 @@ public class FarmaceuticoService {
 
         RecetaMedica receta = validacion.receta();
 
-        for (RecetaItem item : receta.getItems()) {
+        // Descuento atómico en la base, en orden de id. La validación de arriba lee el stock sin
+        // bloqueo; aquí la base vuelve a comprobarlo en el mismo UPDATE, así dos dispensaciones
+        // simultáneas no pueden entregar las mismas unidades.
+        List<RecetaItem> items = new ArrayList<>(receta.getItems());
+        items.sort(java.util.Comparator.comparing(i -> i.getMedicamento().getId()));
+        List<RecetaItem> descontados = new ArrayList<>();
+        for (RecetaItem item : items) {
 
             Medicamento med = item.getMedicamento();
+            Integer cantidad = item.getCantidad();
 
-            int nuevaCantidad =
-                    med.getStock() - item.getCantidad();
+            if (cantidad == null || cantidad <= 0
+                    || medicamentoRepository.descontarStockSiAlcanza(med.getId(), cantidad) == 0) {
 
-            // Protección extra
-            if (nuevaCantidad < 0) {
+                // Devuelve lo ya descontado en esta dispensación: antes quedaban medicamentos
+                // descontados a medias cuando fallaba uno de los siguientes
+                for (RecetaItem hecho : descontados) {
+                    medicamentoRepository.devolverStock(hecho.getMedicamento().getId(), hecho.getCantidad());
+                }
 
+                Integer disponible = medicamentoRepository.stockActual(med.getId());
                 return new DispensaResult(
                         false,
                         Collections.singletonList(
-                                "Stock insuficiente para "
-                                        + med.getNombre()
+                                cantidad == null || cantidad <= 0
+                                        ? "Cantidad inválida para " + med.getNombre()
+                                        : "Stock insuficiente para " + med.getNombre()
+                                          + " (disponible: " + (disponible != null ? disponible : 0) + ")"
                         ),
                         Collections.emptyList()
                 );
             }
-
-            med.setStock(nuevaCantidad);
-
-            medicamentoRepository.save(med);
+            descontados.add(item);
         }
 
         receta.setEstado(RecetaEstado.DISPENSADA);

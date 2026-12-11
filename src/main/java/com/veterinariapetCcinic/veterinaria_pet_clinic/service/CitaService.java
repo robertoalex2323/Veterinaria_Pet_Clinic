@@ -34,8 +34,11 @@ public class CitaService {
     private final NotificacionService notificacionService;
     private final AgendaService agendaService;
     private final AppProperties appProperties;
+    private final AuditLogService auditLogService;
 
-    public CitaService(CitaRepository citaRepository, NotificacionService notificacionService, AgendaService agendaService, AppProperties appProperties) {
+    public CitaService(CitaRepository citaRepository, NotificacionService notificacionService, AgendaService agendaService, AppProperties appProperties,
+                       AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
         this.citaRepository = citaRepository;
         this.notificacionService = notificacionService;
         this.agendaService = agendaService;
@@ -70,6 +73,8 @@ public class CitaService {
         
         Cita citaGuardada = Objects.requireNonNull(citaRepository.save(cita));
         log.info("Cita agendada exitosamente: ID {} para mascota {}", citaGuardada.getId(), citaGuardada.getMascota().getNombre());
+        auditLogService.registrarActual("CREAR", "Cita", citaGuardada.getId(),
+                "Agendó cita de " + citaGuardada.getMascota().getNombre() + " para el " + citaGuardada.getFechaHora());
         notificacionService.enviarConfirmacionCita(citaGuardada);
         if (citaGuardada.getVeterinario() != null) {
             notificacionService.enviarNotificacionVeterinario(citaGuardada);
@@ -88,6 +93,7 @@ public class CitaService {
         Cita cita = buscarPorId(id);
         cita.setEstado("CONFIRMADA");
         log.info("Cita ID {} confirmada por el veterinario", id);
+        auditLogService.registrarActual("CONFIRMAR", "Cita", id, "Confirmó la cita");
         notificacionService.enviarNotificacionVeterinario(cita);
         return Objects.requireNonNull(citaRepository.save(cita));
     }
@@ -111,6 +117,7 @@ public class CitaService {
         cita.setObservaciones("Cancelada: " + motivo);
         Objects.requireNonNull(citaRepository.save(cita));
         log.warn("Cita ID {} cancelada. Motivo: {}", id, motivo);
+        auditLogService.registrarActual("CANCELAR", "Cita", id, "Canceló la cita. Motivo: " + motivo);
         
         // Liberar horario en la agenda automáticamente
         com.veterinariapetCcinic.veterinaria_pet_clinic.model.Agenda agenda = agendaService.buscarAgendaPorFechaYHora(cita.getFechaHora().toLocalDate(), cita.getFechaHora().toLocalTime(),
@@ -244,7 +251,12 @@ public class CitaService {
     
     @Transactional
     public void eliminar(Long id) {
+        // Una cita con pagos (aunque estén anulados) no se borra: se cancela, para no perder el registro contable
+        if (citaRepository.tienePagos(id)) {
+            throw new IllegalStateException("La cita #" + id + " tiene pagos registrados: cancélela en lugar de eliminarla.");
+        }
         citaRepository.deleteById(id);
+        auditLogService.registrarActual("ELIMINAR", "Cita", id, "Eliminó la cita");
     }
 
     @Transactional
@@ -267,6 +279,8 @@ public class CitaService {
 
         // 3. Guardar (pasa por validación de disponibilidad, bloqueo de agenda, notificaciones)
         Cita nuevaGuardada = guardar(nuevaCita);
+        auditLogService.registrarActual("REPROGRAMAR", "Cita", nuevaGuardada.getId(),
+                "Reprogramó la cita #" + citaId + " al " + nuevaFechaHora + ". Motivo: " + motivoReprogramacion);
 
         // Correo adicional específico de reprogramación (sin tocar los ya existentes)
         notificacionService.enviarReprogramacionCita(citaOriginal, nuevaGuardada, motivoReprogramacion);

@@ -153,7 +153,11 @@ class DashboardFarmaceutico {
             datos: buckets.map(n => Math.round(n * 100) / 100)
         };
         const total = document.getElementById('totalSemana');
-        if (total) total.textContent = this._soles(buckets.reduce((a, b) => a + b, 0));
+        const suma = buckets.reduce((a, b) => a + b, 0);
+        if (total) total.textContent = this._soles(suma);
+        // Semana sin ventas: un mensaje en vez de un gráfico vacío
+        const vacio = document.getElementById('ventasVacio');
+        if (vacio) vacio.hidden = suma > 0;
     }
 
     // ---------- Grafico de ventas (linea) ----------

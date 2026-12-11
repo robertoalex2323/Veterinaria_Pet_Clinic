@@ -76,7 +76,7 @@
     // ---------- Stepper +/- ----------
     function clampCantidad(qtyInput) {
       const min = parseInt(qtyInput.min || '1', 10) || 1;
-      const max = parseInt(qtyInput.max || '999', 10) || 999;
+      const max = parseInt(qtyInput.max || '0', 10) || 0;
       let val = parseInt(qtyInput.value, 10);
       if (!Number.isFinite(val) || val < min) val = min;
       if (val > max) val = max;
@@ -116,9 +116,11 @@
         if (descuentoTextoEl) descuentoTextoEl.textContent = formatMoney(descuento);
         if (descuentoStatEl) descuentoStatEl.classList.toggle('d-none', descuento <= 0);
 
-        // Re-aplicamos el descuento real (con IGV ya calculado por el backend) al total mostrado.
-        if (totalEl && data && data.success) {
-          totalEl.textContent = formatMoney(Number(data.total) || 0);
+        // Totales definitivos del backend (precio con IGV incluido, descuento ya restado).
+        if (data && data.success) {
+          if (totalEl) totalEl.textContent = formatMoney(Number(data.total) || 0);
+          if (subtotalTextoEl) subtotalTextoEl.textContent = formatMoney(Number(data.subtotal) || 0);
+          if (igvTextoEl) igvTextoEl.textContent = formatMoney(Number(data.igv) || 0);
         }
       } catch (e) {
         if (e.name !== 'AbortError') {
@@ -130,7 +132,7 @@
 
     // ---------- Resumen general: SIEMPRE recorre el DOM en tiempo real ----------
     function actualizarResumen() {
-      let subtotal = 0;
+      let importe = 0;
       let items = 0;
       const idsSeleccionados = [];
       const cantidadesSeleccionadas = [];
@@ -145,14 +147,16 @@
         if (!Number.isFinite(cantidad) || cantidad <= 0) return;
 
         const precio = safeNumberFromText(precioEl.textContent);
-        subtotal += precio * cantidad;
+        importe += precio * cantidad;
         items += 1;
         idsSeleccionados.push(chk.value);
         cantidadesSeleccionadas.push(cantidad);
       });
 
-      const igv = subtotal * IGV_TASA;
-      const total = subtotal + igv;
+      // Los precios del catálogo incluyen IGV: se desglosa la base (op. gravada) del total
+      const total = Math.round(importe * 100) / 100;
+      const subtotal = Math.round((total / (1 + IGV_TASA)) * 100) / 100;
+      const igv = total - subtotal;
 
       if (subtotalTextoEl) subtotalTextoEl.textContent = formatMoney(subtotal);
       if (igvTextoEl) igvTextoEl.textContent = formatMoney(igv);

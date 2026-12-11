@@ -92,6 +92,7 @@
                     </div>
                     <div class="cita-dueño">
                         <span><i class="fas fa-user"></i> <span th:text="${cita.mascota.cliente.nombre}">Dueño</span></span>
+                        <span th:if="${cita.mascota.cliente.tieneDocumento}"><i class="fas fa-id-card"></i> <span th:text="${cita.mascota.cliente.documentoTexto}">DNI</span></span>
                         <span><i class="fas fa-phone"></i> <span th:text="${cita.mascota.cliente.telefono}">Teléfono</span></span>
                     </div>
                     <div class="cita-motivo">
@@ -132,6 +133,7 @@
                     </div>
                     <div class="cita-dueño">
                         <span><i class="fas fa-user"></i> <span th:text="${cita.mascota.cliente.nombre}">Dueño</span></span>
+                        <span th:if="${cita.mascota.cliente.tieneDocumento}"><i class="fas fa-id-card"></i> <span th:text="${cita.mascota.cliente.documentoTexto}">DNI</span></span>
                     </div>
                     <div class="cita-estado-done">
                         <i class="fas fa-check"></i>
@@ -181,6 +183,7 @@
                 </div>
                 <div class="cita-dueño">
                     <span><i class="fas fa-user"></i> <span th:text="${mascota.cliente != null ? mascota.cliente.nombre : 'Sin dueño'}">Dueño</span></span>
+                    <span th:if="${mascota.cliente != null and mascota.cliente.tieneDocumento}"><i class="fas fa-id-card"></i> <span th:text="${mascota.cliente.documentoTexto}">DNI</span></span>
                     <span th:if="${mascota.cliente != null and mascota.cliente.telefono != null}">
                         <i class="fas fa-phone"></i> <span th:text="${mascota.cliente.telefono}">Teléfono</span>
                     </span>

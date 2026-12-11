@@ -65,7 +65,7 @@
                                         th:disabled="${mascota.id != null}">
                                         <option value="">Seleccione un dueño...</option>
                                         <option th:each="cliente : ${clientes}" th:value="${cliente.id}"
-                                            th:text="${cliente.nombre + ' (' + cliente.telefono + ')'}"
+                                            th:text="${cliente.nombre + (cliente.tieneDocumento ? ' · ' + cliente.documentoTexto : '') + ' (' + cliente.telefono + ')'}"
                                             th:selected="${mascota.cliente != null and mascota.cliente.id == cliente.id}">
                                         </option>
                                     </select>

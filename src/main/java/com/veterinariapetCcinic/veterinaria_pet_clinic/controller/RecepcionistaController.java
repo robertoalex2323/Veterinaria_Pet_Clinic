@@ -1,10 +1,10 @@
 package com.veterinariapetCcinic.veterinaria_pet_clinic.controller;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.Set;
 import java.util.UUID;
@@ -42,11 +42,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Cita;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Cliente;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.model.DocumentoIdentidad;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Mascota;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Pago;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.model.Usuario;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.UsuarioRepository;
-import java.time.Year;
 
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.AgendaService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.CitaService;
@@ -55,6 +55,7 @@ import com.veterinariapetCcinic.veterinaria_pet_clinic.service.ComprobantePagoPd
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.MascotaService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.NotificacionService;
 import com.veterinariapetCcinic.veterinaria_pet_clinic.service.PagoService;
+import com.veterinariapetCcinic.veterinaria_pet_clinic.service.TarifaService;
 
 @Controller
 @RequestMapping("/recepcionista")
@@ -82,6 +83,7 @@ public class RecepcionistaController {
     private final UsuarioRepository usuarioRepository;
     private final org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder passwordEncoder;
     private final ComprobantePagoPdfService comprobantePagoPdfService;
+    private final TarifaService tarifaService;
 
     // Constructor con inyección de dependencias
     public RecepcionistaController(ClienteService clienteService,
@@ -92,8 +94,10 @@ public class RecepcionistaController {
                                    NotificacionService notificacionService,
                                    UsuarioRepository usuarioRepository,
                                    org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder passwordEncoder,
-                                   ComprobantePagoPdfService comprobantePagoPdfService) {
+                                   ComprobantePagoPdfService comprobantePagoPdfService,
+                                   TarifaService tarifaService) {
         this.comprobantePagoPdfService = comprobantePagoPdfService;
+        this.tarifaService = tarifaService;
 
 
         this.clienteService = clienteService;
@@ -159,6 +163,8 @@ public class RecepcionistaController {
             String dir = cliente.getDireccion().trim();
             cliente.setDireccion(dir.isEmpty() ? null : dir);
         }
+        cliente.setDocumentoTipo(DocumentoIdentidad.normalizarTipo(cliente.getDocumentoTipo()));
+        cliente.setDocumentoNumero(DocumentoIdentidad.normalizarNumero(cliente.getDocumentoNumero()));
     }
 
     private boolean isValidEmail(String email) {
@@ -200,8 +206,8 @@ public class RecepcionistaController {
             model.addAttribute("totalMascotas", mascotaService.contarMascotas());
             model.addAttribute("citasHoy", citaService.contarCitasHoy());
 
-            Double ingresosHoy = pagoService.getTotalPagosDelDia();
-            model.addAttribute("ingresosHoy", ingresosHoy != null ? ingresosHoy : 0.0);
+            BigDecimal ingresosHoy = pagoService.getTotalPagosDelDia();
+            model.addAttribute("ingresosHoy", ingresosHoy != null ? ingresosHoy : BigDecimal.ZERO);
 
             List<Cita> proximasCitas = citaService.obtenerCitasDelDia(LocalDate.now());
             // Inicializar relaciones para evitar LazyInitializationException
@@ -253,7 +259,24 @@ public class RecepcionistaController {
     public String nuevoClienteForm(Model model) {
         model.addAttribute("nombreUsuario", getNombreUsuario());
         model.addAttribute("cliente", new Cliente());
+        model.addAttribute("documentoBloqueado", false);
         return "Recepcionista/cliente-form";
+    }
+
+    /** Aviso en vivo del formulario: ¿ese DNI/CE ya pertenece a otro cliente? */
+    @GetMapping("/clientes/verificar-documento")
+    @ResponseBody
+    public Map<String, Object> verificarDocumento(@RequestParam(required = false) String numero,
+                                                  @RequestParam(required = false) Long excluirId) {
+        Map<String, Object> respuesta = new HashMap<>();
+        clienteService.buscarPorDocumento(numero)
+                .filter(c -> excluirId == null || !c.getId().equals(excluirId))
+                .ifPresentOrElse(c -> {
+                    respuesta.put("existe", true);
+                    respuesta.put("id", c.getId());
+                    respuesta.put("nombre", c.getNombre());
+                }, () -> respuesta.put("existe", false));
+        return respuesta;
     }
 
     @PostMapping("/clientes/guardar")
@@ -274,6 +297,7 @@ public class RecepcionistaController {
         // Se vuelve a mostrar el formulario con los datos ingresados para no perderlos
         model.addAttribute("nombreUsuario", getNombreUsuario());
         model.addAttribute("cliente", cliente);
+        model.addAttribute("documentoBloqueado", false);
         model.addAttribute("error", error);
         return "Recepcionista/cliente-form";
     }
@@ -284,6 +308,7 @@ public class RecepcionistaController {
         try {
             Cliente cliente = clienteService.buscarPorId(id);
             model.addAttribute("cliente", cliente);
+            model.addAttribute("documentoBloqueado", cliente.isTieneDocumento());
         } catch (Exception e) {
             log.error("Error al editar cliente {}: {}", id, e.getMessage(), e);
             model.addAttribute("error", "Cliente no encontrado");
@@ -309,6 +334,19 @@ public class RecepcionistaController {
                 error = e.getMessage();
             }
         }
+        // El documento ya registrado se vuelve a mostrar tal como está guardado (bloqueado)
+        boolean bloqueado = false;
+        try {
+            Cliente guardado = clienteService.buscarPorId(id);
+            bloqueado = guardado.isTieneDocumento();
+            if (bloqueado) {
+                cliente.setDocumentoTipo(guardado.getDocumentoTipo());
+                cliente.setDocumentoNumero(guardado.getDocumentoNumero());
+            }
+        } catch (Exception ignored) {
+            // si no existe, el formulario se muestra igual con el mensaje de error
+        }
+        model.addAttribute("documentoBloqueado", bloqueado);
         model.addAttribute("nombreUsuario", getNombreUsuario());
         model.addAttribute("cliente", cliente);
         model.addAttribute("error", error);
@@ -712,9 +750,14 @@ public class RecepcionistaController {
     // ============ GESTIÓN DE PAGOS ============
     @GetMapping("/pagos")
     public String listarPagos(@RequestParam(required = false) Long citaId,
-            @RequestParam(required = false) String nuevo, Model model) {
+            @RequestParam(required = false) String nuevo,
+            @RequestParam(required = false) Long clienteId, Model model) {
         model.addAttribute("nombreUsuario", getNombreUsuario());
         model.addAttribute("abrirModalPago", nuevo != null);
+        // Cobro iniciado desde la ficha del cliente: el modal se abre con el cliente elegido
+        if (clienteId != null) {
+            model.addAttribute("citaPreCliente", clienteId);
+        }
 
         // Cobro iniciado desde una cita: el modal se abre con los datos precargados
         if (citaId != null) {
@@ -745,13 +788,16 @@ public class RecepcionistaController {
             model.addAttribute("pendientes", pagoService.contarPagosPendientes());
 
             model.addAttribute("clientes", clienteService.listarTodos());
+            model.addAttribute("tarifas", tarifaService.listarActivas());
+            model.addAttribute("montoBoletaConDocumento", Pago.MONTO_BOLETA_REQUIERE_DOCUMENTO);
 
         } catch (Exception e) {
             log.error("Error al listar pagos: {}", e.getMessage(), e);
             model.addAttribute("error", "Error al cargar los pagos: " + e.getMessage());
             model.addAttribute("pagos", new ArrayList<>());
-            model.addAttribute("totalPagos", 0.0);
-            model.addAttribute("totalHoy", 0.0);
+            model.addAttribute("totalPagos", BigDecimal.ZERO);
+            model.addAttribute("totalHoy", BigDecimal.ZERO);
+            model.addAttribute("tarifas", List.of());
             model.addAttribute("pendientes", 0L);
         }
 
@@ -793,9 +839,9 @@ public class RecepcionistaController {
             info.put("fechaHora", cita.getFechaHora() != null ? cita.getFechaHora().format(fmt) : "-");
             info.put("motivo", cita.getMotivo() != null ? cita.getMotivo() : "-");
             info.put("estado", cita.getEstado());
-            // Si ya tiene pago vinculado, devuelve el monto
-            if (cita.getPago() != null) {
-                info.put("montoPrevio", cita.getPago().getMonto());
+            // Dueño de la mascota: el formulario selecciona a este cliente (el servidor lo vuelve a validar)
+            if (cita.getMascota() != null && cita.getMascota().getCliente() != null) {
+                info.put("clienteId", cita.getMascota().getCliente().getId());
             }
             info.put("ok", true);
         } catch (Exception e) {
@@ -806,170 +852,92 @@ public class RecepcionistaController {
     }
   
     @PostMapping("/pagos/guardar")
-    public String guardarPago(@RequestParam Long clienteId,
-            @RequestParam Double monto,
-            @RequestParam String metodoPago,
+    public String guardarPago(@RequestParam(required = false) Long clienteId,
+            @RequestParam(required = false) BigDecimal monto,
+            @RequestParam(required = false) String metodoPago,
             @RequestParam(required = false) Long citaId,
+            @RequestParam(required = false) Long tarifaId,
+            @RequestParam(required = false) String observaciones,
+            @RequestParam(required = false) String tipoComprobante,
+            @RequestParam(required = false) String documentoTipo,
+            @RequestParam(required = false) String documentoNumero,
+            @RequestParam(required = false) String razonSocial,
             @RequestParam(required = false) String numeroComprobanteYape,
             @RequestParam(required = false) String numeroTarjeta,
             @RequestParam(required = false) MultipartFile voucherTransferencia,
             RedirectAttributes redirectAttributes) {
 
+        String voucherGuardado = null;
         try {
-
-            // Validar si la cita ya fue pagada
-            if (citaId != null && citaId > 0) {
-                if (pagoService.estaPagadaLaCita(citaId)) {
-                    redirectAttributes.addFlashAttribute(
-                            "error",
-                            "Usted ya ha pagado esta cita. No se puede registrar otro pago.");
-                    return "redirect:/recepcionista/citas";
-                }
+            // Validaciones propias de cada método (las reglas del cobro están en PagoService.registrar)
+            if ("Yape/Plin".equals(metodoPago) && (numeroComprobanteYape == null || numeroComprobanteYape.isBlank())) {
+                throw new IllegalArgumentException("El N° de operación de Yape/Plin es obligatorio.");
             }
-
-            // Validación para Yape/Plin
-            if ("Yape/Plin".equals(metodoPago)) {
-                if (numeroComprobanteYape == null || numeroComprobanteYape.isBlank()) {
-                    redirectAttributes.addFlashAttribute(
-                            "error",
-                            "El comprobante de Yape/Plin es obligatorio.");
-                    return "redirect:/recepcionista/pagos";
-                }
-            }
-
-            // Validación para Tarjeta (solo se conservan marca y últimos 4 dígitos)
+            // Tarjeta: solo se conservan marca y últimos 4 dígitos
             String digitosTarjeta = numeroTarjeta != null ? numeroTarjeta.replaceAll("\\D", "") : "";
             if ("Tarjeta".equals(metodoPago) && (digitosTarjeta.length() < 13 || digitosTarjeta.length() > 19)) {
-                redirectAttributes.addFlashAttribute("error", "Ingrese un número de tarjeta válido.");
-                return "redirect:/recepcionista/pagos";
+                throw new IllegalArgumentException("Ingrese un número de tarjeta válido.");
             }
-
-            // Validación para Transferencia
-            if ("Transferencia".equals(metodoPago)
-                    && (voucherTransferencia == null || voucherTransferencia.isEmpty())) {
-                redirectAttributes.addFlashAttribute("error", "Adjunte el voucher de la transferencia.");
-                return "redirect:/recepcionista/pagos";
-            }
-
-            Cliente cliente = clienteService.buscarPorId(clienteId);
-
-            Pago pago = new Pago();
-            pago.setCliente(cliente);
-            pago.setMonto(monto);
-            pago.setMetodoPago(metodoPago);
-            pago.setEstado("PAGADO");
-
-            switch (metodoPago) {
-                case "Yape/Plin" -> pago.setReferenciaOperacion(numeroComprobanteYape.trim());
-                case "Tarjeta" -> {
-                    pago.setTarjetaMarca(detectarMarcaTarjeta(digitosTarjeta));
-                    pago.setTarjetaUltimos4(digitosTarjeta.substring(digitosTarjeta.length() - 4));
+            if ("Transferencia".equals(metodoPago)) {
+                if (voucherTransferencia == null || voucherTransferencia.isEmpty()) {
+                    throw new IllegalArgumentException("Adjunte el voucher de la transferencia.");
                 }
-                case "Transferencia" -> pago.setVoucherArchivo(guardarVoucherTransferencia(voucherTransferencia));
-                default -> { }
+                voucherGuardado = guardarVoucherTransferencia(voucherTransferencia);
             }
+            boolean esTarjeta = "Tarjeta".equals(metodoPago);
 
-            // Generar número de comprobante (año dinámico)
-            String prefijo = "PET" + Year.now().getValue() + "-";
+            Pago pago = pagoService.registrar(new PagoService.SolicitudPago(
+                    clienteId, citaId, tarifaId, monto, metodoPago,
+                    "Yape/Plin".equals(metodoPago) ? numeroComprobanteYape : null,
+                    esTarjeta ? detectarMarcaTarjeta(digitosTarjeta) : null,
+                    esTarjeta ? digitosTarjeta.substring(digitosTarjeta.length() - 4) : null,
+                    voucherGuardado,
+                    tipoComprobante, documentoTipo, documentoNumero, razonSocial, observaciones));
+            Cliente cliente = pago.getCliente();
 
-            String ultimoMax = pagoService.obtenerMaxComprobantePorPrefijo(prefijo);
-
-            long consecutivo = 1;
-
-            if (ultimoMax != null && !ultimoMax.isBlank() && ultimoMax.startsWith(prefijo)) {
-                try {
-                    String sufijo = ultimoMax.substring(prefijo.length());
-                    consecutivo = Long.parseLong(sufijo) + 1;
-                } catch (NumberFormatException e) {
-                    consecutivo = 1;
-                }
-            }
-
-            String comprobante = String.format(prefijo + "%05d", consecutivo);
-            pago.setComprobante(comprobante);
-
-
-
-            // Asociar cita si corresponde
-            if (citaId != null && citaId > 0) {
-                Cita cita = citaService.buscarPorId(citaId);
-                pago.setCita(cita);
-            }
-
-            // Guardar pago
-            pagoService.guardar(pago);
-
-            // Notificar UI (WebSocket) para que suene la campanita
-            notificacionService.enviarConfirmacionPago(cliente, monto, metodoPago);
-
-
-            // Enviar comprobante PDF por correo
+            // Enviar UN solo correo al cliente: el comprobante con el PDF adjunto.
+            // Solo si el PDF no se pudo generar/enviar, se manda la confirmación simple como respaldo.
+            boolean comprobanteEnviado = false;
             if (cliente.getEmail() != null && !cliente.getEmail().isBlank()) {
-
                 try {
-
-                    String responsable = getNombreUsuario();
-
-                    byte[] pdf = comprobantePagoPdfService
-                            .generarComprobantePago(pago, responsable);
-
-                    String archivoComprobante =
-                            "comprobante_pago_" + pago.getId() + ".pdf";
-
-                    notificacionService.enviarEmailConAdjunto(
-                            cliente.getEmail(),
-                            "Confirmación de Pago - Pet Clinic",
-                            String.format("""
-                                    Estimado(a) %s,
-
-                                    Le informamos que hemos registrado su pago exitosamente.
-
-                                    DETALLE DEL PAGO
-                                    --------------------------
-                                    N° Comprobante: %s
-                                    Monto: S/ %.2f
-                                    Método de pago: %s
-                                    Estado: PAGADO
-
-                                    Adjuntamos su comprobante de pago en formato PDF.
-
-                                    Gracias por confiar en Veterinaria Pet Clinic.
-
-                                    Atentamente,
-                                    Veterinaria Pet Clinic
-                                    """,
-                                    cliente.getNombre(),
-                                    pago.getComprobante(),
-                                    monto,
-                                    metodoPago),
-                            pdf,
-                            archivoComprobante);
-
+                    byte[] pdf = comprobantePagoPdfService.generarComprobantePago(pago, getNombreUsuario());
+                    comprobanteEnviado = notificacionService.enviarComprobantePago(pago, pdf, pago.getComprobante() + ".pdf");
                 } catch (Exception ex) {
                     log.error("Error al enviar comprobante por correo: {}", ex.getMessage(), ex);
                 }
             }
 
-            // Mismo texto que difunde enviarConfirmacionPago (la campanita lo deduplica)
-            redirectAttributes.addFlashAttribute(
-                    "success",
-                    "Pago registrado para " + cliente.getNombre() + ": S/ " + String.format("%.2f", monto));
+            // Notificar UI (WebSocket) para que suene la campanita; el correo simple solo como respaldo
+            notificacionService.enviarConfirmacionPago(cliente, pago.getMonto().doubleValue(), pago.getMetodoPago(), !comprobanteEnviado);
 
+            // Mismo texto que difunde enviarConfirmacionPago (la campanita lo deduplica)
+            redirectAttributes.addFlashAttribute("success",
+                    "Pago registrado para " + cliente.getNombre() + ": S/ " + String.format("%.2f", pago.getMonto()));
             return "redirect:/recepcionista/pagos/ver/" + pago.getId();
 
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            borrarVoucher(voucherGuardado);
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
         } catch (Exception e) {
-
+            borrarVoucher(voucherGuardado);
             log.error("Error al guardar pago: {}", e.getMessage(), e);
+            redirectAttributes.addFlashAttribute("error", "Error al registrar el pago: " + e.getMessage());
+        }
+        // Al volver, se reabre el modal con la cita (si la había) para corregir el dato
+        return "redirect:/recepcionista/pagos" + (citaId != null && citaId > 0 ? "?citaId=" + citaId : "?nuevo=1");
+    }
 
-            redirectAttributes.addFlashAttribute(
-                    "error",
-                    "Error al registrar el pago: " + e.getMessage());
-
-            return "redirect:/recepcionista/pagos";
+    /** Si el cobro falla después de subir el voucher, no se deja el archivo huérfano. */
+    private void borrarVoucher(String nombreArchivo) {
+        if (nombreArchivo == null) return;
+        try {
+            Files.deleteIfExists(CARPETA_VOUCHERS.resolve(nombreArchivo).normalize());
+        } catch (IOException e) {
+            log.warn("No se pudo borrar el voucher {}: {}", nombreArchivo, e.getMessage());
         }
     }
 
-    private static final Path CARPETA_VOUCHERS = Paths.get("uploads", "vouchers-pago").toAbsolutePath().normalize();
+    private static final Path CARPETA_VOUCHERS = com.veterinariapetCcinic.veterinaria_pet_clinic.config.RutasUploads.VOUCHERS;
     private static final Set<String> EXTENSIONES_VOUCHER = Set.of("jpg", "jpeg", "png", "webp", "pdf");
     private static final long TAMANO_MAXIMO_VOUCHER = 5L * 1024 * 1024; // 5 MB
 
@@ -1050,16 +1018,20 @@ public class RecepcionistaController {
     @PostMapping("/pagos/actualizar-estado/{id}")
     public String actualizarEstadoPago(@PathVariable Long id,
             @RequestParam String estado,
+            @RequestParam(required = false) String motivo,
             RedirectAttributes redirectAttributes) {
         try {
-            pagoService.actualizarEstado(id, estado);
-            notificar(redirectAttributes, "ANULADO".equalsIgnoreCase(estado) ? "warning" : "success",
-                    "Pago #" + String.format("%06d", id) + " actualizado a " + estado);
+            Pago pago = pagoService.cambiarEstado(id, estado, motivo, getNombreUsuario());
+            notificar(redirectAttributes, Pago.ANULADO.equals(pago.getEstado()) ? "warning" : "success",
+                    "Pago " + (pago.getComprobante() != null ? pago.getComprobante() : "#" + id) + " actualizado a " + pago.getEstado());
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/recepcionista/pagos/ver/" + id;
         } catch (Exception e) {
             log.error("Error al actualizar estado de pago {}: {}", id, e.getMessage(), e);
             redirectAttributes.addFlashAttribute("error", "Error al actualizar el estado: " + e.getMessage());
         }
-        return "redirect:/recepcionista/pagos";
+        return "redirect:/recepcionista/pagos/ver/" + id;
     }
 
     // ============ PERFIL ============

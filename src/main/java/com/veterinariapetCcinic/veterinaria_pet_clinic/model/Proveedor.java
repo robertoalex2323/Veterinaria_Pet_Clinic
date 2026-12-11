@@ -21,6 +21,10 @@ public class Proveedor {
     private String email;
     private String direccion;
 
+    /** Coordenadas elegidas en el mapa del formulario (opcionales). */
+    private Double latitud;
+    private Double longitud;
+
     public Long getId() {
         return id;
     }
@@ -75,5 +79,25 @@ public class Proveedor {
 
     public void setDireccion(String direccion) {
         this.direccion = direccion;
+    }
+
+    public Double getLatitud() {
+        return latitud;
+    }
+
+    public void setLatitud(Double latitud) {
+        this.latitud = latitud;
+    }
+
+    public Double getLongitud() {
+        return longitud;
+    }
+
+    public void setLongitud(Double longitud) {
+        this.longitud = longitud;
+    }
+
+    public boolean tieneUbicacion() {
+        return latitud != null && longitud != null;
     }
 }

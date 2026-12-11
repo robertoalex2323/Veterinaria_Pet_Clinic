@@ -35,6 +35,11 @@
             <span class="fx-kpi-foot">Teléfono o email registrado</span>
         </article>
         <article class="fx-card fx-kpi">
+            <span class="fx-kpi-top">Ubicados en el mapa <span class="fx-ico warn"><i class="fas fa-map-location-dot"></i></span></span>
+            <span class="fx-kpi-value" th:text="${#lists.size(proveedores.?[latitud != null and longitud != null])}">0</span>
+            <span class="fx-kpi-foot">Con punto exacto para ir a recoger</span>
+        </article>
+        <article class="fx-card fx-kpi">
             <span class="fx-kpi-top">Medicamentos abastecidos <span class="fx-ico violet"><i class="fas fa-pills"></i></span></span>
             <span class="fx-kpi-value" th:text="${totalMeds}">0</span>
             <span class="fx-kpi-foot">Productos del inventario con proveedor</span>
@@ -42,19 +47,33 @@
     </section>
 
     <!-- ============ DIRECTORIO ============ -->
-    <section class="fx-card" th:if="${!#lists.isEmpty(proveedores)}">
-        <div class="fx-toolbar">
+    <section class="fx-card" th:if="${!#lists.isEmpty(proveedores)}"
+             th:with="nConMeds=${medsPorProveedor == null ? 0 : #lists.size(medsPorProveedor.values().?[#this > 0])},
+                      nConMapa=${#lists.size(proveedores.?[latitud != null and longitud != null])},
+                      nSinContacto=${#lists.size(proveedores) - (proveedoresConContacto ?: 0)}">
+        <div class="fx-toolbar fp-toolbar">
             <div class="fx-search">
                 <i class="fas fa-search"></i>
-                <input type="search" id="searchProveedor" placeholder="Buscar por nombre, RUC, contacto o email...">
+                <input type="search" id="searchProveedor" placeholder="Buscar por nombre, RUC, contacto, email o dirección..." aria-label="Buscar proveedor">
+            </div>
+            <div class="fx-filters" role="group" aria-label="Filtrar proveedores">
+                <button type="button" class="active" data-filtro-proveedor="todos" aria-pressed="true">Todos <span th:text="${#lists.size(proveedores)}">0</span></button>
+                <button type="button" data-filtro-proveedor="conMeds" aria-pressed="false">Abastecen <span th:text="${nConMeds}">0</span></button>
+                <button type="button" data-filtro-proveedor="conMapa" aria-pressed="false">En el mapa <span th:text="${nConMapa}">0</span></button>
+                <button type="button" data-filtro-proveedor="sinContacto" aria-pressed="false">Sin contacto <span th:text="${nSinContacto}">0</span></button>
             </div>
             <span class="fp-count"><b id="totalProveedoresLabel" th:text="${#lists.size(proveedores)}">0</b> proveedores</span>
         </div>
 
         <div class="fp-grid" id="proveedoresGrid">
             <article th:each="prov : ${proveedores}" class="fp-card"
-                     th:with="meds=${medsPorProveedor != null and medsPorProveedor.get(prov.id) != null ? medsPorProveedor.get(prov.id) : 0}"
-                     th:attr="data-search=${(prov.nombre ?: '') + ' ' + (prov.ruc ?: '') + ' ' + (prov.contacto ?: '') + ' ' + (prov.email ?: '') + ' ' + (prov.telefono ?: '')}">
+                     th:with="meds=${medsPorProveedor != null and medsPorProveedor.get(prov.id) != null ? medsPorProveedor.get(prov.id) : 0},
+                              conMapa=${prov.latitud != null and prov.longitud != null},
+                              conDir=${prov.direccion != null and !#strings.isEmpty(prov.direccion)}"
+                     th:attr="data-search=${(prov.nombre ?: '') + ' ' + (prov.ruc ?: '') + ' ' + (prov.contacto ?: '') + ' ' + (prov.email ?: '') + ' ' + (prov.telefono ?: '') + ' ' + (prov.direccion ?: '')},
+                              data-meds=${meds},
+                              data-mapa=${conMapa ? 'si' : 'no'},
+                              data-contacto=${(prov.telefono != null and !#strings.isEmpty(#strings.trim(prov.telefono))) or (prov.email != null and !#strings.isEmpty(#strings.trim(prov.email))) ? 'si' : 'no'}">
                 <header class="fp-card-head">
                     <span class="fp-avatar" th:text="${prov.nombre != null and !#strings.isEmpty(prov.nombre) ? #strings.toUpperCase(#strings.substring(prov.nombre, 0, 1)) : '?'}">P</span>
                     <div class="fp-title">
@@ -62,8 +81,9 @@
                         <span class="fp-ruc"><i class="far fa-id-card"></i> RUC <b th:text="${prov.ruc != null and !#strings.isEmpty(prov.ruc) ? prov.ruc : '—'}">20123456789</b></span>
                     </div>
                     <span class="fx-badge" th:classappend="${meds > 0} ? 'ok' : ''"
-                          th:title="${'Medicamentos del inventario que abastece'}">
+                          th:title="${meds + ' medicamento(s) del inventario que abastece'}">
                         <i class="fas fa-pills"></i> <span th:text="${meds}">0</span>
+                        <span class="visually-hidden">medicamentos</span>
                     </span>
                 </header>
 
@@ -85,8 +105,15 @@
                     </li>
                     <li>
                         <i class="fas fa-location-dot"></i>
-                        <span th:if="${prov.direccion != null and !#strings.isEmpty(prov.direccion)}" th:text="${prov.direccion}">Av. Principal 123</span>
-                        <em th:unless="${prov.direccion != null and !#strings.isEmpty(prov.direccion)}">Sin dirección</em>
+                        <span th:if="${conDir}" class="fp-dir">
+                            <span th:text="${prov.direccion}">Av. Principal 123</span>
+                            <a class="fp-maplink" target="_blank" rel="noopener"
+                               th:href="${conMapa ? 'https://www.google.com/maps/search/?api=1&query=' + prov.latitud + ',' + prov.longitud : 'https://www.google.com/maps/search/?api=1&query=' + #uris.escapeQueryParam(prov.direccion)}">
+                                <i class="fas fa-map-location-dot"></i>
+                                <span th:text="${conMapa ? 'Ver en el mapa' : 'Buscar en el mapa'}">Ver en el mapa</span>
+                            </a>
+                        </span>
+                        <em th:unless="${conDir}">Sin dirección</em>
                     </li>
                 </ul>
 

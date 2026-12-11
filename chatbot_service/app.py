@@ -23,7 +23,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 app = Flask(__name__)
-CORS(app, resources={r"/*": {"origins": os.getenv("CHATBOT_ALLOWED_ORIGINS", "*")}})
+CORS(app, resources={r"/*": {"origins": os.getenv("CHATBOT_ALLOWED_ORIGINS", "http://localhost:8080")}})
 
 
 SMILE = "\U0001F60A"
@@ -67,6 +67,15 @@ GEMINI_TEMPERATURE = float(os.getenv("GEMINI_TEMPERATURE", "0.8"))
 GEMINI_TIMEOUT = int(os.getenv("GEMINI_TIMEOUT", "20"))
 GEMINI_MAX_OUTPUT_TOKENS = int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "220"))
 SPRING_BASE_URL = os.getenv("SPRING_BASE_URL", "http://localhost:8080").rstrip("/")
+# Token compartido con Spring (cabecera X-Chatbot-Token) para /api/chatbot/resumen, /mensajes e /historial.
+CHATBOT_API_TOKEN = os.getenv("CHATBOT_API_TOKEN", "").strip()
+
+
+def spring_headers(extra=None):
+    headers = {"Accept": "application/json", "X-Chatbot-Token": CHATBOT_API_TOKEN}
+    if extra:
+        headers.update(extra)
+    return headers
 
 
 def parse_history_limit(value):
@@ -93,18 +102,38 @@ METRICS_PATH = os.path.join(BASE_DIR, "metricas_modelo.json")
 
 ml_bundle = None
 ml_metadata = {}
+_ml_mtime = None
 
-if os.path.exists(ML_MODEL_PATH):
+
+def cargar_modelo_ml():
+    """
+    Carga (o recarga) modelo_triaje_clinico.pkl. Se vuelve a llamar antes de cada prediccion y
+    solo relee el archivo si cambio su fecha de modificacion: asi, tras reentrenar con
+    train_model.py (por ejemplo desde reentrenar.ps1), el servicio usa el modelo nuevo sin reiniciar.
+    """
+    global ml_bundle, ml_metadata, _ml_mtime
     try:
-        _cargado = joblib.load(ML_MODEL_PATH)
-        if "triaje" in _cargado and "diferencial" in _cargado:
-            ml_bundle = _cargado
-            ml_metadata = _cargado.get("metadata", {})
-            app.logger.info("Modelos de triaje y diferencial cargados: %s", ML_MODEL_PATH)
+        mtime = os.path.getmtime(ML_MODEL_PATH)
+    except OSError:
+        return
+    if mtime == _ml_mtime:
+        return
+    _ml_mtime = mtime
+    try:
+        cargado = joblib.load(ML_MODEL_PATH)
+        if "triaje" in cargado and "diferencial" in cargado:
+            ml_bundle = cargado
+            ml_metadata = cargado.get("metadata", {})
+            app.logger.info("Modelos de triaje y diferencial cargados (%s): %s",
+                            ml_metadata.get("timestamp"), ML_MODEL_PATH)
         else:
             app.logger.warning("modelo_triaje_clinico.pkl tiene un formato antiguo: ejecuta 'py -3 train_model.py'.")
-    except Exception as _ml_err:
-        app.logger.warning("No se pudo cargar modelo Scikit-learn: %s", _ml_err)
+    except Exception as ml_err:
+        # Se conserva el modelo anterior (si lo habia) para no dejar el servicio sin triaje.
+        app.logger.warning("No se pudo cargar modelo Scikit-learn: %s", ml_err)
+
+
+cargar_modelo_ml()
 
 
 INTENT_KEYWORDS = {
@@ -216,7 +245,7 @@ def get_session_id(payload):
 
 def get_spring_json(path):
     url = f"{SPRING_BASE_URL}{path}"
-    spring_request = urllib.request.Request(url, headers={"Accept": "application/json"})
+    spring_request = urllib.request.Request(url, headers=spring_headers())
     try:
         with urllib.request.urlopen(spring_request, timeout=3) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -577,7 +606,7 @@ def save_message(session_id, role, content, intent="", provider="", confianza=No
         req = urllib.request.Request(
             url,
             data=data,
-            headers={"Content-Type": "application/json"},
+            headers=spring_headers({"Content-Type": "application/json"}),
             method="POST"
         )
         with urllib.request.urlopen(req, timeout=3) as _:
@@ -590,7 +619,7 @@ def get_session_history(session_id):
     # Sincroniza desde PostgreSQL si esta disponible
     try:
         url = f"{SPRING_BASE_URL}/api/chatbot/historial/{session_id}"
-        req = urllib.request.Request(url, headers={"Accept": "application/json"}, method="GET")
+        req = urllib.request.Request(url, headers=spring_headers(), method="GET")
         with urllib.request.urlopen(req, timeout=3) as resp:
             mensajes_bd = json.loads(resp.read().decode("utf-8"))
             if mensajes_bd and isinstance(mensajes_bd, list):
@@ -680,21 +709,49 @@ def _escalar_por_signos_vitales(nivel_modelo, gravedad):
     return ORDEN_A_NIVEL[orden]
 
 
-def _diagnosticos_especificos(registro, grupos_probables, por_grupo=2):
-    """Casos de la base mas parecidos al texto, dentro de cada grupo diferencial probable."""
+# Palabras que delatan que un diagnostico de la base es propio de otra especie
+# (p. ej. "Plan de Vacunacion del Conejo" no debe sugerirse para un gato).
+PALABRAS_ESPECIE = {
+    "Perro": ("perro", "canin", "cachorro"),
+    "Gato": ("gato", "felin"),
+    "Conejo": ("conejo",),
+    "Ave": ("ave ", "aves", "aviar", "loro", "psitac", "aerosaculitis"),
+    "Exotico": ("cobayo", "hamster", "huron", "reptil", "tortuga", "iguana", "caviae"),
+}
+
+
+def _es_de_otra_especie(diagnostico, especie):
+    nombre = normalize_text(diagnostico) + " "
+    for otra, palabras in PALABRAS_ESPECIE.items():
+        if otra != especie and any(p in nombre for p in palabras):
+            return True
+    return False
+
+
+def _diagnosticos_especificos(registro, grupos_probables, nivel=None, por_grupo=2):
+    """
+    Casos de la base mas parecidos al texto, dentro de cada grupo diferencial probable.
+    - Si la especie es conocida y el grupo tiene casos de esa especie, solo se usan esos.
+    - Nunca se sugiere un diagnostico cuyo nombre corresponde a otra especie.
+    - Se prefiere un caso con la misma gravedad que el nivel de triaje final.
+    """
     casos = ml_bundle["casos"]
     consulta = ml_bundle["casos_vectorizador"].transform([registro["sintomas"]])
     similitudes = (ml_bundle["casos_matriz"] @ consulta.T).toarray().ravel()
+    especie = registro["especie"]
 
     resultado = {}
     for grupo, _prob in grupos_probables:
+        indices = [i for i, g in enumerate(casos["grupos"]) if g == grupo]
+        if especie:
+            indices = [i for i in indices if not _es_de_otra_especie(casos["diagnosticos"][i], especie)]
+            misma_especie = [i for i in indices if casos["especies"][i] == especie]
+            indices = misma_especie or indices
         candidatos = []
-        for i, g in enumerate(casos["grupos"]):
-            if g != grupo:
-                continue
+        for i in indices:
             puntaje = float(similitudes[i])
-            if registro["especie"] and casos["especies"][i] == registro["especie"]:
-                puntaje += 0.10   # se prefiere un caso de la misma especie
+            if nivel and casos["niveles"][i] == nivel:
+                puntaje += 0.15   # coherente con la gravedad estimada
             candidatos.append((puntaje, float(similitudes[i]), casos["diagnosticos"][i]))
         candidatos.sort(reverse=True)
         vistos, elegidos = set(), []
@@ -715,6 +772,7 @@ def predict_triaje_ml(especie, edad, temperatura, sintomas, peso=None,
     Triaje + diagnostico diferencial con los modelos entrenados (modelo_triaje_clinico.pkl).
     Usa el texto de sintomas, la especie, edad, peso y los signos vitales numericos.
     """
+    cargar_modelo_ml()
     if ml_bundle is None:
         return None
 
@@ -740,7 +798,7 @@ def predict_triaje_ml(especie, edad, temperatura, sintomas, peso=None,
         probas_grupo = diferencial_modelo.predict_proba([registro])[0]
         orden = np.argsort(probas_grupo)[::-1][:3]
         grupos_probables = [(str(diferencial_modelo.classes_[i]), float(probas_grupo[i])) for i in orden]
-        especificos = _diagnosticos_especificos(registro, grupos_probables)
+        especificos = _diagnosticos_especificos(registro, grupos_probables, nivel)
 
         diferencial = []
         mejor = None
@@ -1243,6 +1301,18 @@ def triaje_predecir():
     if not datos["sintomas"]:
         return jsonify({"error": "El campo 'sintomas' es obligatorio."}), 400
 
+    # Igual que en /diagnostico: no clasificar textos al azar. Se responde 200 con "error" para que
+    # Spring (RestClient) no lo confunda con "servicio no disponible" y el panel muestre el mensaje.
+    if looks_like_gibberish(datos["sintomas"]):
+        return jsonify({
+            "error": ("Los sintomas escritos no parecen describir signos clinicos reales. "
+                      "Describe lo que observas (vomitos, decaimiento, cojera, etc.)."),
+            "nivel_triaje": None,
+            "confianza": 0,
+            "provider": "validation",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+
     resultado = predict_triaje_ml(datos["especie"], datos["edad"], datos["temperatura"], datos["sintomas"],
                                   datos["peso"], datos["frecuencia_cardiaca"], datos["frecuencia_respiratoria"])
     if not resultado:
@@ -1285,6 +1355,7 @@ def reset():
 
 @app.get("/health")
 def health():
+    cargar_modelo_ml()
     return jsonify(
         {
             "status": "ok",

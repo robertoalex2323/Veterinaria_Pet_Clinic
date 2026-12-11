@@ -50,7 +50,7 @@
                                         <option value="">Seleccione una mascota / dueño...</option>
                                         <option th:each="mascota : ${mascotas}" th:value="${mascota.id}"
                                             th:selected="${cita.mascota?.id == mascota.id}"
-                                            th:text="${mascota.nombre + ' (' + mascota.especie + ') - Dueño: ' + mascota.cliente?.nombre}">
+                                            th:text="${mascota.nombre + ' (' + mascota.especie + ') - Dueño: ' + mascota.cliente?.nombre + (mascota.cliente != null and mascota.cliente.tieneDocumento ? ' · ' + mascota.cliente.documentoTexto : '')}">
                                         </option>
                                     </select>
                                 </div>

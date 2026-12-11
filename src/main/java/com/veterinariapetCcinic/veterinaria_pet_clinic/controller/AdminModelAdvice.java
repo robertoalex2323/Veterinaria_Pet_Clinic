@@ -12,7 +12,7 @@ import com.veterinariapetCcinic.veterinaria_pet_clinic.repository.UsuarioReposit
  * Expone el usuario logueado a todas las vistas del administrador
  * (lo usan el sidebar y la barra superior de fragments/sildebar_admin.html).
  */
-@ControllerAdvice(assignableTypes = { AdminController.class })
+@ControllerAdvice(assignableTypes = { AdminController.class, AdminAnaliticaController.class })
 public class AdminModelAdvice {
 
     private final UsuarioRepository usuarioRepository;

@@ -8,117 +8,130 @@
     </head>
 
     <body>
-        <div id="content">
-            <section class="hero mb-4">
-                <div class="d-flex align-items-center gap-2">
-                    <h1 class="fw-bold mb-0 text-dark">
-                        <i class="fas fa-chart-line text-success"></i> Panel del Vendedor
-                    </h1>
+        <div id="content" class="vd-page vdd-page">
+
+            <!-- ============ ENCABEZADO ============ -->
+            <header class="vd-head">
+                <div class="vd-head-title">
+                    <span class="vd-head-ico"><i class="fas fa-chart-line"></i></span>
+                    <div>
+                        <span class="vd-eyebrow">Ventas</span>
+                        <h1>Panel del vendedor</h1>
+                        <p>
+                            <span th:text="${#strings.capitalize(#temporals.format(#temporals.createNow(), 'EEEE, d ''de'' MMMM', new java.util.Locale('es')))}">Viernes, 11 de diciembre</span>
+                            · Resumen de ventas, comprobantes y promociones.
+                        </p>
+                    </div>
                 </div>
-                <p class="subtitle text-muted mb-0">Resumen operativo de ventas, promociones y recomendaciones del día.</p>
+                <div class="vd-head-actions">
+                    <a class="vd-btn" th:href="@{/vendedor/ventas/emitir}"><i class="fas fa-file-invoice"></i> Emitir comprobante</a>
+                    <a class="vd-btn primary" th:href="@{/vendedor/ventas/registrar}"><i class="fas fa-cart-plus"></i> Registrar venta</a>
+                </div>
+            </header>
+
+            <!-- ============ INDICADORES ============ -->
+            <section class="vd-kpis" aria-label="Indicadores de hoy">
+                <article class="vd-card vd-kpi">
+                    <span class="vd-kpi-top">Ingresos de hoy <span class="vd-ico"><i class="fas fa-coins"></i></span></span>
+                    <span class="vd-kpi-value" id="ingresosHoy">S/ 0.00</span>
+                    <span class="vd-kpi-foot"><b id="ventasHoy">0</b> ventas registradas hoy</span>
+                </article>
+                <article class="vd-card vd-kpi">
+                    <span class="vd-kpi-top">Comprobantes enviados <span class="vd-ico info"><i class="fas fa-file-invoice-dollar"></i></span></span>
+                    <span class="vd-kpi-value" id="boletasEmitidas">0</span>
+                    <span class="vd-kpi-foot">Boletas enviadas por correo · <a class="vd-link" th:href="@{/vendedor/ventas/emitir}">Emitir</a></span>
+                </article>
+                <article class="vd-card vd-kpi">
+                    <span class="vd-kpi-top">Promociones activas <span class="vd-ico warn"><i class="fas fa-tags"></i></span></span>
+                    <span class="vd-kpi-value" id="promosActivas">0</span>
+                    <span class="vd-kpi-foot">Vigentes en caja · <a class="vd-link" th:href="@{/vendedor/promociones}">Ver</a></span>
+                </article>
+                <article class="vd-card vd-kpi">
+                    <span class="vd-kpi-top">Recomendaciones de hoy <span class="vd-ico violet"><i class="fas fa-lightbulb"></i></span></span>
+                    <span class="vd-kpi-value" id="recomendacionesGeneradas">0</span>
+                    <span class="vd-kpi-foot">Sugeridas a clientes · <a class="vd-link" th:href="@{/vendedor/recomendaciones}">Abrir</a></span>
+                </article>
             </section>
 
-            <!-- Tarjetas de Estadísticas con animaciones premium, iconos y glow effects -->
-            <section class="stats-grid">
-                <div class="stat-card" style="--accent-color: #10B981; --accent-light: rgba(16, 185, 129, 0.1);">
-                    <div class="stat-info">
-                        <span class="stat-label">Ventas Hoy</span>
-                        <div class="stat-value" id="ventasHoy">0</div>
+            <!-- ============ GRÁFICOS ============ -->
+            <section class="vdd-charts">
+                <article class="vd-card">
+                    <header class="vd-card-head">
+                        <h2><span class="vd-ico"><i class="fas fa-chart-column"></i></span>
+                            <span>Ventas por día <small>Cantidad de ventas · últimos 7 días</small></span></h2>
+                        <span class="vdd-total">Total: <b id="total7dias">0</b> ventas</span>
+                    </header>
+                    <div class="vd-card-body">
+                        <div class="vdd-chart">
+                            <canvas id="ventas7diasChart" role="img" aria-label="Ventas por día de los últimos 7 días"></canvas>
+                            <div class="vdd-chart-empty" id="ventas7diasVacio" hidden>
+                                <i class="fas fa-receipt"></i>
+                                <strong>Sin ventas en los últimos 7 días</strong>
+                                <span>Las ventas que registres aparecerán aquí.</span>
+                            </div>
+                        </div>
                     </div>
-                    <div class="stat-icon-wrapper">
-                        <i class="fas fa-shopping-basket"></i>
+                </article>
+
+                <article class="vd-card">
+                    <header class="vd-card-head">
+                        <h2><span class="vd-ico slate"><i class="fas fa-layer-group"></i></span>
+                            <span>Catálogo por categoría <small>Productos registrados en cada categoría</small></span></h2>
+                        <a class="vd-link" th:href="@{/vendedor/productos}">Productos</a>
+                    </header>
+                    <div class="vd-card-body">
+                        <div class="vdd-chart">
+                            <canvas id="ventasPorCategoriaChart" role="img" aria-label="Productos por categoría"></canvas>
+                            <div class="vdd-chart-empty" id="categoriasVacio" hidden>
+                                <i class="fas fa-box-open"></i>
+                                <strong>Aún no hay productos con categoría</strong>
+                                <span>Registra productos para ver cómo se reparte tu catálogo.</span>
+                            </div>
+                        </div>
                     </div>
-                </div>
-                <div class="stat-card" style="--accent-color: #3B82F6; --accent-light: rgba(59, 130, 246, 0.1);">
-                    <div class="stat-info">
-                        <span class="stat-label">Promociones Activas</span>
-                        <div class="stat-value" id="promosActivas">0</div>
-                    </div>
-                    <div class="stat-icon-wrapper">
-                        <i class="fas fa-tags"></i>
-                    </div>
-                </div>
-                <div class="stat-card" style="--accent-color: #F59E0B; --accent-light: rgba(245, 158, 11, 0.1);">
-                    <div class="stat-info">
-                        <span class="stat-label">Boletas Emitidas</span>
-                        <div class="stat-value" id="boletasEmitidas">0</div>
-                    </div>
-                    <div class="stat-icon-wrapper">
-                        <i class="fas fa-file-invoice-dollar"></i>
-                    </div>
-                </div>
-                <div class="stat-card" style="--accent-color: #8B5CF6; --accent-light: rgba(139, 92, 246, 0.1);">
-                    <div class="stat-info">
-                        <span class="stat-label">Recomendaciones</span>
-                        <div class="stat-value" id="recomendacionesGeneradas">0</div>
-                    </div>
-                    <div class="stat-icon-wrapper">
-                        <i class="fas fa-brain"></i>
-                    </div>
-                </div>
+                </article>
             </section>
 
-            <!-- Gráficos del sistema -->
-            <section class="charts-grid">
-                <div class="panel">
-                    <div class="panel-header">
-                        <h2>
-                            <i class="fas fa-chart-area text-success"></i> Desempeño de Ventas (Últimos 7 Días)
-                        </h2>
-                        <span class="badge">Boletas</span>
-                    </div>
-                    <div class="chart-wrapper">
-                        <canvas id="ventas7diasChart"></canvas>
-                    </div>
-                </div>
-
-                <div class="panel">
-                    <div class="panel-header">
-                        <h2>
-                            <i class="fas fa-chart-bar text-primary"></i> Distribución por Categoría
-                        </h2>
-                        <span class="badge">Top Ventas</span>
-                    </div>
-                    <div class="chart-wrapper">
-                        <canvas id="ventasPorCategoriaChart"></canvas>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Panel de Enlaces Rápidos -->
-            <section class="panel quick-links-panel">
-                <div class="panel-header">
-                    <h2>
-                        <i class="fas fa-bolt text-warning"></i> Accesos Rápidos Operativos
-                    </h2>
-                    <span class="badge text-muted" style="background: transparent; border: none;">Accesos Directos</span>
-                </div>
-                <div class="quick-links">
-                    <a class="quick-link" href="/vendedor/ventas/registrar">
-                        <i class="fas fa-cart-plus"></i>
-                        <span>Registrar Venta</span>
+            <!-- ============ ACCESOS RÁPIDOS ============ -->
+            <section class="vd-card">
+                <header class="vd-card-head">
+                    <h2><span class="vd-ico warn"><i class="fas fa-bolt"></i></span> Accesos rápidos</h2>
+                </header>
+                <div class="vdd-links">
+                    <a class="vdd-link" th:href="@{/vendedor/ventas/registrar}">
+                        <span class="vd-ico"><i class="fas fa-cart-plus"></i></span>
+                        <span><b>Registrar venta</b><small>Cobra y descuenta stock</small></span>
+                        <i class="fas fa-chevron-right"></i>
                     </a>
-                    <a class="quick-link" href="/vendedor/historial">
-                        <i class="fas fa-history"></i>
-                        <span>Historial de Ventas</span>
+                    <a class="vdd-link" th:href="@{/vendedor/ventas/emitir}">
+                        <span class="vd-ico info"><i class="fas fa-file-invoice"></i></span>
+                        <span><b>Emitir comprobante</b><small>Boleta en PDF o por correo</small></span>
+                        <i class="fas fa-chevron-right"></i>
                     </a>
-                    <a class="quick-link" href="/vendedor/promociones">
-                        <i class="fas fa-tags"></i>
-                        <span>Promociones</span>
+                    <a class="vdd-link" th:href="@{/vendedor/historial}">
+                        <span class="vd-ico slate"><i class="fas fa-clock-rotate-left"></i></span>
+                        <span><b>Historial de ventas</b><small>Busca y filtra por fecha</small></span>
+                        <i class="fas fa-chevron-right"></i>
                     </a>
-                    <a class="quick-link" href="/vendedor/recomendaciones">
-                        <i class="fas fa-lightbulb"></i>
-                        <span>Recomendaciones</span>
+                    <a class="vdd-link" th:href="@{/vendedor/productos}">
+                        <span class="vd-ico"><i class="fas fa-boxes-stacked"></i></span>
+                        <span><b>Productos</b><small>Precios, stock y fotos</small></span>
+                        <i class="fas fa-chevron-right"></i>
                     </a>
-                    <a class="quick-link" href="/vendedor/ventas/emitir">
-                        <i class="fas fa-receipt"></i>
-                        <span>Emitir Boletas</span>
+                    <a class="vdd-link" th:href="@{/vendedor/promociones}">
+                        <span class="vd-ico warn"><i class="fas fa-tags"></i></span>
+                        <span><b>Promociones</b><small>Descuentos vigentes</small></span>
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                    <a class="vdd-link" th:href="@{/vendedor/recomendaciones}">
+                        <span class="vd-ico violet"><i class="fas fa-lightbulb"></i></span>
+                        <span><b>Recomendaciones</b><small>Sugerencias para clientes</small></span>
+                        <i class="fas fa-chevron-right"></i>
                     </a>
                 </div>
             </section>
 
-            <!-- Script JS de inicialización y gráficos -->
-            <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+            <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
             <script th:src="@{/Js/dashboard-vendedor.js}"></script>
         </div>
     </body>

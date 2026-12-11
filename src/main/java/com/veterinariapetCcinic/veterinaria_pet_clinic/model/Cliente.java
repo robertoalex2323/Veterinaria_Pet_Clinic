@@ -17,6 +17,14 @@ public class Cliente {
     
     @Column(nullable = false, length = 100)
     private String nombre;
+
+    /** Tipo de documento: DNI o CE (carné de extranjería). Ver {@link DocumentoIdentidad}. */
+    @Column(name = "documento_tipo", length = 3)
+    private String documentoTipo;
+
+    /** Número de documento. Único y no se puede modificar una vez registrado. */
+    @Column(name = "documento_numero", unique = true, length = 12)
+    private String documentoNumero;
     
     @Column(nullable = false, unique = true, length = 20)
     private String telefono;
@@ -38,7 +46,8 @@ public class Cliente {
     @JsonIgnoreProperties({"cliente", "hibernateLazyInitializer", "handler"})
     private List<Mascota> mascotas = new ArrayList<>();
     
-    @OneToMany(mappedBy = "cliente", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    // Sin cascade: los pagos son registros contables y no se borran junto con el cliente
+    @OneToMany(mappedBy = "cliente", fetch = FetchType.LAZY)
     @JsonIgnoreProperties({"cliente", "hibernateLazyInitializer", "handler"})
     private List<Pago> pagos = new ArrayList<>();
     
@@ -53,6 +62,23 @@ public class Cliente {
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
     
+    public String getDocumentoTipo() { return documentoTipo; }
+    public void setDocumentoTipo(String documentoTipo) { this.documentoTipo = documentoTipo; }
+
+    public String getDocumentoNumero() { return documentoNumero; }
+    public void setDocumentoNumero(String documentoNumero) { this.documentoNumero = documentoNumero; }
+
+    /** true si ya tiene documento registrado (a partir de ahí no se puede cambiar). */
+    public boolean isTieneDocumento() {
+        return documentoNumero != null && !documentoNumero.isBlank();
+    }
+
+    /** "DNI 12345678" / "CE 001234567", o null si no tiene documento. */
+    public String getDocumentoTexto() {
+        if (!isTieneDocumento()) return null;
+        return (documentoTipo != null ? documentoTipo : DocumentoIdentidad.DNI) + " " + documentoNumero;
+    }
+
     public String getTelefono() { return telefono; }
     public void setTelefono(String telefono) { this.telefono = telefono; }
     

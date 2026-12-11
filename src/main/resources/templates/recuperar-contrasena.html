@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recuperar contraseña - Veterinaria Pet Clinic</title>
+    <link rel="stylesheet" th:href="@{/Css/login.css}">
+    <link rel="stylesheet" th:href="@{/Css/recuperar-contrasena.css}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="icon" type="image/x-icon" th:href="@{/Imagen/Iconos/logo.png}" />
+    <!-- Decoración navideña: solo se activa del 1 de diciembre al 6 de enero -->
+    <link rel="stylesheet" th:href="@{/Css/navidad.css}">
+</head>
+<body>
+
+<div class="login-container">
+
+    <!-- ===== PANEL IZQUIERDO ===== -->
+    <div class="login-left">
+        <div class="logo-wrapper">
+            <img th:src="@{/Imagen/Iconos/logo.png}" alt="Logo Pet Clinic" class="logo">
+        </div>
+        <h1 class="brand-name">Pet Clinic</h1>
+        <p class="brand-sub">Recupera el acceso a tu cuenta en tres pasos</p>
+
+        <ul class="features-list">
+            <li>
+                <span class="feature-icon"><i class="fa-solid fa-user"></i></span>
+                <span>Indica tu usuario o correo</span>
+            </li>
+            <li>
+                <span class="feature-icon"><i class="fa-solid fa-envelope-open-text"></i></span>
+                <span>Ingresa el código que te enviamos</span>
+            </li>
+            <li>
+                <span class="feature-icon"><i class="fa-solid fa-lock"></i></span>
+                <span>Crea tu nueva contraseña</span>
+            </li>
+        </ul>
+
+        <div class="left-footer">
+            <span th:text="${'© ' + #dates.year(#dates.createNow()) + ' Veterinaria Pet Clinic'}">© 2026 Veterinaria Pet Clinic</span>
+        </div>
+    </div>
+
+    <!-- ===== PANEL DERECHO ===== -->
+    <div class="login-right">
+        <div class="login-card">
+
+            <!-- Indicador de pasos -->
+            <ol class="rc-steps" aria-label="Progreso">
+                <li th:classappend="${paso > 1 ? 'done' : (paso == 1 ? 'active' : '')}">
+                    <span class="rc-step-dot"><i th:if="${paso > 1}" class="fa-solid fa-check"></i><span th:unless="${paso > 1}">1</span></span>
+                    <span class="rc-step-label">Cuenta</span>
+                </li>
+                <li th:classappend="${paso > 2 ? 'done' : (paso == 2 ? 'active' : '')}">
+                    <span class="rc-step-dot"><i th:if="${paso > 2}" class="fa-solid fa-check"></i><span th:unless="${paso > 2}">2</span></span>
+                    <span class="rc-step-label">Código</span>
+                </li>
+                <li th:classappend="${paso == 3 ? 'active' : ''}">
+                    <span class="rc-step-dot">3</span>
+                    <span class="rc-step-label">Contraseña</span>
+                </li>
+            </ol>
+
+            <div th:if="${error}" class="alert alert-error" role="alert">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span th:text="${error}">Error</span>
+            </div>
+            <div th:if="${info}" class="alert alert-success" role="status">
+                <i class="fa-solid fa-circle-check"></i>
+                <span th:text="${info}">Info</span>
+            </div>
+
+            <!-- ================= PASO 1: cuenta ================= -->
+            <th:block th:if="${paso == 1}">
+                <div class="card-header">
+                    <div class="paw-badge"><i class="fa-solid fa-key"></i></div>
+                    <h2>¿Olvidaste tu contraseña?</h2>
+                    <p>Ingresa tu usuario o el correo registrado en tu cuenta. Te enviaremos un código de verificación.</p>
+                </div>
+
+                <form th:action="@{/recuperar-contrasena}" method="POST" class="rc-form">
+                    <input type="hidden" name="_csrf" th:value="${_csrf != null ? _csrf.token : ''}" />
+                    <div class="input-group">
+                        <label for="usuario">Usuario o correo</label>
+                        <div class="input-field">
+                            <i class="fa-regular fa-user input-icon"></i>
+                            <input type="text" id="usuario" name="usuario" maxlength="100"
+                                   placeholder="Ingrese su usuario o correo" autocomplete="username" required autofocus>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-login">
+                        <span class="btn-text">Enviar código</span>
+                        <i class="fa-solid fa-paper-plane btn-arrow"></i>
+                    </button>
+                </form>
+
+                <div class="card-secure">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span>¿Tu cuenta no tiene correo registrado? Pide al administrador que restablezca tu contraseña.</span>
+                </div>
+            </th:block>
+
+            <!-- ================= PASO 2: código ================= -->
+            <th:block th:if="${paso == 2}">
+                <div class="card-header">
+                    <div class="paw-badge"><i class="fa-solid fa-envelope-open-text"></i></div>
+                    <h2>Revisa tu correo</h2>
+                    <p>Si la cuenta está habilitada, enviamos un código de 6 dígitos al correo registrado.
+                        Revisa también la carpeta de spam.</p>
+                </div>
+
+                <form th:action="@{/recuperar-contrasena/codigo}" method="POST" class="rc-form" id="formCodigo">
+                    <input type="hidden" name="_csrf" th:value="${_csrf != null ? _csrf.token : ''}" />
+                    <input type="hidden" name="codigo" id="codigo">
+
+                    <label class="rc-label" for="digito1">Código de verificación</label>
+                    <div class="rc-otp" role="group" aria-label="Código de 6 dígitos">
+                        <input th:each="i : ${#numbers.sequence(1, 6)}" th:id="|digito${i}|"
+                               type="text" inputmode="numeric" pattern="[0-9]" maxlength="1"
+                               autocomplete="one-time-code" class="rc-otp-input"
+                               th:attr="aria-label=|Dígito ${i}|">
+                    </div>
+                    <p class="rc-hint">
+                        El código vence en <strong th:text="|${minutosValidez} minutos|">10 minutos</strong>.
+                        Tienes <strong th:text="${maxIntentos}">5</strong> intentos.
+                    </p>
+
+                    <button type="submit" class="btn-login" id="btnVerificar" disabled>
+                        <span class="btn-text">Verificar código</span>
+                        <i class="fa-solid fa-arrow-right btn-arrow"></i>
+                    </button>
+                </form>
+
+                <form th:action="@{/recuperar-contrasena/reenviar}" method="POST" class="rc-resend">
+                    <input type="hidden" name="_csrf" th:value="${_csrf != null ? _csrf.token : ''}" />
+                    <span>¿No te llegó?</span>
+                    <button type="submit" id="btnReenviar" class="rc-link-btn"
+                            th:attr="data-segundos=${segundosReenvio}">Reenviar código</button>
+                </form>
+
+                <div class="rc-back-row">
+                    <a th:href="@{/recuperar-contrasena}" class="forgot-link">
+                        <i class="fa-solid fa-pen"></i> Usar otro usuario o correo
+                    </a>
+                </div>
+            </th:block>
+
+            <!-- ================= PASO 3: nueva contraseña ================= -->
+            <th:block th:if="${paso == 3}">
+                <div class="card-header">
+                    <div class="paw-badge"><i class="fa-solid fa-lock"></i></div>
+                    <h2>Crea tu nueva contraseña</h2>
+                    <p>Código verificado. Escribe tu nueva contraseña dos veces para confirmarla.</p>
+                </div>
+
+                <form th:action="@{/recuperar-contrasena/nueva}" method="POST" class="rc-form" id="formNueva">
+                    <input type="hidden" name="_csrf" th:value="${_csrf != null ? _csrf.token : ''}" />
+
+                    <div class="input-group">
+                        <label for="password">Nueva contraseña</label>
+                        <div class="input-field">
+                            <i class="fa-solid fa-lock input-icon"></i>
+                            <input type="password" id="password" name="password" minlength="6" maxlength="72"
+                                   placeholder="Mínimo 6 caracteres" autocomplete="new-password" required autofocus>
+                            <button type="button" class="toggle-btn" data-toggle="password" aria-label="Mostrar contraseña">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                        <div class="rc-strength" aria-hidden="true"><span id="barraFuerza"></span></div>
+                        <span class="rc-strength-text" id="textoFuerza"></span>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="confirmacion">Confirmar contraseña</label>
+                        <div class="input-field">
+                            <i class="fa-solid fa-lock input-icon"></i>
+                            <input type="password" id="confirmacion" name="confirmacion" minlength="6" maxlength="72"
+                                   placeholder="Repite la contraseña" autocomplete="new-password" required>
+                            <button type="button" class="toggle-btn" data-toggle="confirmacion" aria-label="Mostrar contraseña">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                        <span class="field-error" id="errorConfirmacion"></span>
+                    </div>
+
+                    <button type="submit" class="btn-login">
+                        <span class="btn-text">Guardar contraseña</span>
+                        <i class="fa-solid fa-check btn-arrow"></i>
+                    </button>
+                </form>
+            </th:block>
+
+            <div class="rc-back-row">
+                <a th:href="@{/login}" class="forgot-link"><i class="fa-solid fa-arrow-left"></i> Volver al inicio de sesión</a>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<script th:src="@{/Js/recuperar-contrasena.js}"></script>
+<script th:src="@{/Js/navidad.js}" data-guirnalda data-nieve=".login-left"></script>
+</body>
+</html>
